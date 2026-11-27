@@ -61,7 +61,7 @@ function reduceChat(state: SessionState, event: RpcEvent, options: ReducerOption
 		case "dialog_sending": return { ...state, dialogs: state.dialogs?.map((dialog) => dialog.id === event.id ? { ...dialog, sending: true } : dialog) };
 		case "dialog_uncertain": return { ...state, dialogs: state.dialogs?.map((dialog) => dialog.id === event.id ? { ...dialog, sending: true, error: "回包写入结果不明，为避免重复操作不会重发。请重连以恢复交互。" } : dialog) };
 		case "dialog_expired":
-		case "dialog_replied": return { ...state, dialogs: state.dialogs?.filter((dialog) => dialog.id !== event.id), ...(event.type === "dialog_expired" ? { notices: [...state.notices, { id: nextId("notice"), kind: "warning" as const, text: "等待已超时，pi 将按默认值处理" }] } : {}) };
+		case "dialog_replied": return { ...state, dialogs: state.dialogs?.filter((dialog) => dialog.id !== event.id), ...(event.type === "dialog_expired" ? { notices: [...state.notices, { id: nextId("notice"), kind: "warning" as const, text: "等待已超时，将按默认值处理" }] } : {}) };
 		case "agent_end": return state;
 		case "prompt_start": {
 			const startedAt = timestamp(event.startedAt);

@@ -152,7 +152,7 @@ export class PiRpc {
 		if (data.type === "bridge_exit") {
 			for (const pending of this.pending.values()) {
 				window.clearTimeout(pending.timer);
-				pending.reject(new Error(String(data.message ?? "pi process exited")));
+				pending.reject(new Error(String(data.message ?? "engine process exited")));
 			}
 			this.pending.clear();
 		}

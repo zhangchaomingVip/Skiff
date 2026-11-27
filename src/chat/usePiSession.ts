@@ -338,7 +338,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				if (!current()) return;
 				if (selected.sessionFile) {
 					const result = await rpc.request<{ cancelled?: boolean }>({ type: "switch_session", sessionPath: selected.sessionFile });
-					if (result.cancelled) throw new Error("pi 扩展取消了对话切换，未载入该对话。");
+					if (result.cancelled) throw new Error("后台扩展取消了对话切换，未载入该对话。");
 				}
 				if (!current()) return;
 				const requested = preferredModel.current?.chatId === selected.id ? preferredModel.current.model ?? selected.model : selected.model;
@@ -463,7 +463,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 					accepted = !(await rpc.request<{ cancelled?: boolean }>({ type: "fork", entryId: expected.target.entryId })).cancelled;
 				} else accepted = await forkTurn(rpc, stateRef.current.messages, id);
 				if (!ownsRpc(rpc)) return false;
-				if (!accepted) { fail("pi 扩展取消了消息操作。"); return false; }
+				if (!accepted) { fail("后台扩展取消了消息操作。"); return false; }
 				forked = true;
 				const [transcript, data, entries] = await Promise.all([rpc.request<{ messages: unknown }>({ type: "get_messages" }), rpc.request<Record<string, unknown>>({ type: "get_state" }), rpc.request<SessionEntries>({ type: "get_entries" }).catch(() => undefined)]);
 				if (!ownsRpc(rpc)) return false;
@@ -542,7 +542,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 			} catch (error) {
 				if (ownsRpc(rpc)) {
 					if (!running && promptRef.current === prompt && startsRef.current === startVersion) { runStarted.current = undefined; streamingRef.current = false; setState((s) => reduce(s, { type: "prompt_cancel", promptId: prompt.id })); }
-					fail(`发送未被确认（请确认 pi 支持当前投递方式）：${error instanceof Error ? error.message : String(error)}`);
+					fail(`发送未被确认（后台引擎可能不支持当前投递方式）：${error instanceof Error ? error.message : String(error)}`);
 				}
 				return false;
 			} finally { if (ownsRpc(rpc)) { submissionsRef.current--; setPending(submissionsRef.current > 0); } }
@@ -618,7 +618,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 		replyDialog: async (id, reply) => await dialogsRef.current?.reply(id, reply) ?? false,
 		abort: async (options) => {
 			const rpc = rpcRef.current;
-			if (!connected || !ownsRpc(rpc) || !rpc || stoppingRef.current) { if (options?.strict) throw new Error("尚未确认 pi 已停止，请重新连接后再试"); return; }
+			if (!connected || !ownsRpc(rpc) || !rpc || stoppingRef.current) { if (options?.strict) throw new Error("尚未确认引擎已停止，请重新连接后再试"); return; }
 			if (!options?.strict && !streamingRef.current && runStarted.current === undefined && !queueSize(queueRef.current)) return;
 			stoppingRef.current = true;
 			const turnId = stateRef.current.activeRun?.turnId;
@@ -666,7 +666,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				stoppingRef.current = false;
 					setState((s) => ({ ...reduce(s, { type: "stop_finished", success: stopped && cleared && wasRunning && !browserStopFailed, turnId }), ...(!cleared ? { notices: [...s.notices, { id: crypto.randomUUID(), kind: "warning" as const, text: "未能确认队列已清空；本次停止未获完整确认。" }] } : {}) }));
 			} }
-			if (options?.strict && (!stopped || !cleared)) throw new Error("未能确认 pi 运行与队列已停止，请重试停止");
+			if (options?.strict && (!stopped || !cleared)) throw new Error("未能确认引擎运行与队列已停止，请重试停止");
 		},
 		setModel: async (model) => {
 			const rpc = rpcRef.current;

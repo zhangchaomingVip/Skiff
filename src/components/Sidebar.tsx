@@ -311,11 +311,11 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(search.toLowerCase()) || chats.some((chat) => chat.projectId === project.id && chat.title.toLowerCase().includes(search.toLowerCase()))), [projects, chats, search]);
 	return (
 		<aside className="sidebar" aria-label="项目与对话导航" data-connected={connected}>
-			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? "永久删除对话" : "删除对话"} description={deleting.kind === "purge" ? `永久删除 ${deleting.name}？${deleting.hasFile ? "将直接删除 pi 会话目录中的对话文件，无法恢复。" : "该对话还没有 pi 会话文件，只会移除侧栏索引。"}` : `从侧栏删除 ${deleting.name} 及其专用浏览器登录数据，pi 会话文件会保留。`} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
+			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? "永久删除对话" : "删除对话"} description={deleting.kind === "purge" ? `永久删除 ${deleting.name}？${deleting.hasFile ? "将直接删除会话目录中的对话文件，无法恢复。" : "该对话还没有会话文件，只会移除侧栏索引。"}` : `从侧栏删除 ${deleting.name} 及其专用浏览器登录数据，会话文件会保留。`} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
 			{removingProject && <ProjectRemoveDialog name={removingProject.name} chatCount={removingProject.chatCount} sessionCount={removingProject.sessionCount} onHide={() => onHideProject(removingProject.id)} onPurge={() => void onPurgeProject(removingProject.id)} onClose={() => setRemovingProject(undefined)} />}
 			{bulkDeleting && <Dialog className="project-dialog" aria-label="批量删除对话" onClose={() => setBulkDeleting(false)}>
 				<div className="dialog-heading"><h2>删除 {bulkCount} 个对话</h2><IconButton aria-label="关闭批量删除确认" onClick={() => setBulkDeleting(false)}><Icon name="close" /></IconButton></div>
-				<p>从侧栏移除：删除侧栏索引及专用浏览器登录数据，pi 会话文件保留。永久删除：同时删除 pi 会话目录中的对话文件，无法恢复。</p>
+				<p>从侧栏移除：删除侧栏索引及专用浏览器登录数据，会话文件保留。永久删除：同时删除会话目录中的对话文件，无法恢复。</p>
 				<div className="dialog-actions">
 					<Button aria-label="取消批量删除" onClick={() => setBulkDeleting(false)}>取消</Button>
 					<Button disabled={bulkActionsDisabled} title={bulkHint} aria-label="从侧栏移除所选对话" onClick={() => { setBulkDeleting(false); bulkRemove(); }}>从侧栏移除</Button>

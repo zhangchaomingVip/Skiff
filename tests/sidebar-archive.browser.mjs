@@ -62,7 +62,7 @@ try {
 	await purgedRow.click({ button: "right" });
 	const purgeMenu = page.getByRole("menu");
 	await purgeMenu.getByRole("button", { name: "永久删除", exact: true }).click();
-	await page.getByText(/将直接删除 pi 会话目录中的对话文件，无法恢复/).waitFor();
+	await page.getByText(/将直接删除会话目录中的对话文件，无法恢复/).waitFor();
 	await page.getByRole("button", { name: "确认删除" }).click();
 	await waitUntil(() => ![...document.querySelectorAll(".chat-row")].some((row) => row.textContent.includes("其他项目会话")), "Permanently deleted chat remained in the sidebar");
 	const purge = await page.evaluate(() => ({

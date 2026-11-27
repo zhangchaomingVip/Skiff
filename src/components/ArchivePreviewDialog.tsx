@@ -28,7 +28,7 @@ export function ArchivePreviewDialog({ chat, project, busy, onRestore, onDelete,
 			return () => { cancelled = true; };
 		}
 		if (!sessionFile) {
-			setPreview({ status: "error", message: "归档记录缺少 pi 会话文件。" });
+			setPreview({ status: "error", message: "归档记录缺少会话文件。" });
 			return () => { cancelled = true; };
 		}
 		const rpc = new PiRpc(`archive_${crypto.randomUUID()}`);

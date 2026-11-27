@@ -42,7 +42,7 @@ export function AboutSettings() {
 		</div>
 		<div className="settings-group">
 			{path("应用数据", info.dataDir, "复制路径")}
-			{path("pi 配置", info.piDir, "复制路径")}
+			{path("引擎数据", info.piDir, "复制路径")}
 		</div>
 		<p className="about-license">MIT License · © 2026 zhangchaomingVip</p>
 	</section>;

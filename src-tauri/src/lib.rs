@@ -320,7 +320,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 		}
 		let _ = app_out.emit(&format!("rpc://{id_out}"), serde_json::json!({
 			"type": "bridge_exit",
-			"message": "pi 进程已退出，请检查 pi 安装与配置后重新连接。"
+			"message": "与后台引擎的连接已断开，请重新连接。若反复出现，请在「设置 · 关于」中复制引擎数据路径后反馈。"
 		}).to_string());
 		drop(browser_observer);
 	});

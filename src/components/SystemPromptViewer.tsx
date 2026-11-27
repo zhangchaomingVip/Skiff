@@ -110,7 +110,7 @@ export function SystemPromptViewer({ sessionPath }: { sessionPath?: string }) {
 	const stats = useMemo(() => measurePrompt(fullText), [fullText]);
 	const active = hovered ?? focused;
 	const canRead = !!fullText || sections.length > 0;
-	const message = !sessionPath ? "当前对话还没有 pi 会话文件。"
+	const message = !sessionPath ? "当前对话还没有会话文件。"
 		: loading ? "正在读取当前对话的系统提示词…"
 		: canRead ? "当前快照仅包含完整提示词。"
 		: "当前会话没有可显示的系统提示词段落。";
