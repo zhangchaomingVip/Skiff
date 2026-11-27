@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { SKIFF_IDENTITY_PROMPT } from "../src/chat/prompt.ts";
 import { assembleSystemPrompt } from "../src/chat/systemPrompt.ts";
 
 const require = createRequire(import.meta.url);
@@ -143,7 +142,7 @@ try {
 		assert.equal(await body.textContent(), assembleSystemPrompt(snapshot));
 		assert.equal(await body.evaluate((node) => node.scrollHeight > node.clientHeight), true);
 		assert.deepEqual(await reader.getByRole("group", { name: "筛选提示词段落" }).getByRole("button").allTextContents(), [
-			"全部", "角色定位", "可用工具", "行为规则", "帮助文档", "附加说明", "项目上下文", "技能清单", "工作目录", "extension_note",
+			"全部", "角色定位", "可用工具", "行为规则", "Skiff 文档", "附加说明", "项目上下文", "技能清单", "工作目录", "extension_note",
 		]);
 		await page.screenshot({ path: join(output, `prompt-reader-${theme}.png`), animations: "disabled" });
 		await page.keyboard.press("Escape");
@@ -199,7 +198,7 @@ try {
 		}
 		const custom = "请使用中文。\n保留这条多行自定义指令。";
 		await editor.fill(custom);
-		assert.equal(await save(), `${SKIFF_IDENTITY_PROMPT}\n\n${custom}`);
+		assert.equal(await save(), custom, "Saving must send only the user instructions, never a duplicated identity");
 		await open();
 		assert.equal(await editor.inputValue(), custom, "Reopening shows only the saved user instructions");
 		await dialog.getByRole("button", { name: "清空", exact: true }).click();
@@ -217,7 +216,7 @@ try {
 		assert.equal(await dialog.evaluate((node) => node.scrollWidth > node.clientWidth), false);
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 		await page.screenshot({ path: join(output, `prompt-${theme}-600.png`) });
-		assert.equal(await save(), SKIFF_IDENTITY_PROMPT, "Clearing must preserve built-in identity at session startup");
+		assert.equal(await save(), "", "Clearing must send no addendum; the identity lives in the prompt extension");
 		assert.equal(await page.evaluate(() => localStorage.getItem("skiff.prompt.append")), "");
 	}
 	assert.deepEqual(errors, []);

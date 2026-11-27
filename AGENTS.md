@@ -7,6 +7,7 @@ Skiff is an AI desktop shell built with React, TypeScript, Vite, and Tauri 2 (Ru
 - `src/components/`: UI; `src/chat/`: session state, message parsing, and event reducer.
 - `src/rpc/RpcClient.ts`: frontend RPC bridge; `src-tauri/src/`: native logic, pi lifecycle, and provider configuration.
 - `src-tauri/src/families.rs`: relay/route config and pi projection; `src-tauri/src/pi_extensions/model_families.js`: the runtime adapter that dispatches each relay to the pi API matching its protocol.
+- `src-tauri/src/agent_docs/`: pages the prompt's docs section points at (installed to `<app data>/agent-docs`); add one only when a real user task needs it.
 - `src/tokens.css`: design tokens; reuse existing tokens and UI components.
 - `tests/`: automated tests and mock bridge previews; `features/` and `docs/`: designs and research.
 

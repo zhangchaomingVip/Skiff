@@ -8,6 +8,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
+mod agent_docs;
 mod families;
 mod providers;
 mod search;
@@ -243,6 +244,13 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 		for (k, v) in env {
 			cmd.env(k, v);
 		}
+	}
+	// Skiff owns the documentation the prompt points at, so the prompt never names the
+	// engine's own install directory. Installed before spawning; the prompt extension
+	// reads the path from SKIFF_AGENT_DOCS and leaves pi's section alone without it.
+	match app.path().app_data_dir().map_err(|error| error.to_string()).and_then(|root| agent_docs::ensure(&root)) {
+		Ok(docs) => { cmd.env("SKIFF_AGENT_DOCS", &docs); }
+		Err(error) => eprintln!("[skiff] agent docs unavailable: {error}"),
 	}
 	// Credentials belong to this pi process, never to a model-visible prompt or inherited stale runtime.
 	cmd.env_remove("SKIFF_BROWSER_RUNTIME");

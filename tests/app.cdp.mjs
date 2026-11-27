@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { SKIFF_IDENTITY_PROMPT } from "../src/chat/prompt.ts";
+import { SKIFF_PREAMBLE } from "../src-tauri/src/pi_extensions/system_prompt.js";
 import { verifyGitTree } from "./git-tree.cdp.mjs";
 import { verifyGitCommit } from "./git-commit.cdp.mjs";
 import { verifyFileContextMenu } from "./file-context-menu.cdp.mjs";
@@ -330,7 +330,7 @@ try {
 
 	if (!requests.length) throw new Error("UI 渲染了回复，但本地 mock 没有收到请求，链路不完整。");
 	if (requests[0].model !== MODEL_ID) throw new Error(`pi 请求了错误的模型：${requests[0].model}`);
-	assert.ok(requests[0].systemText.includes(SKIFF_IDENTITY_PROMPT), "Built-in identity must reach the provider even with an explicitly empty preference");
+	assert.ok(requests[0].systemText.includes(SKIFF_PREAMBLE), "Built-in identity must reach the provider even with an explicitly empty preference");
 
 	if (statisticsOnly) {
 		await verifySessionStatistics(page, root, artifacts);
@@ -373,7 +373,7 @@ try {
 	await page.click(".send-btn", { timeout: 60_000 });
 	await page.waitForFunction((reply) => [...document.querySelectorAll(".md")].filter((node) => node.textContent.includes(reply)).length >= 2, REPLY, { timeout: 90_000 });
 	assert.equal(requests.length, 2);
-	assert.ok(requests[1].systemText.includes(SKIFF_IDENTITY_PROMPT), "Identity must survive saving user instructions and reconnecting");
+	assert.ok(requests[1].systemText.includes(SKIFF_PREAMBLE), "Identity must survive saving user instructions and reconnecting");
 	assert.ok(requests[1].systemText.includes(customPrompt.replace(/\n/g, " ")), "Multiline user instructions must survive the native CLI argument path");
 	assert.equal(await page.evaluate(() => localStorage.getItem("skiff.prompt.append")), customPrompt);
 	for (const request of requests) {

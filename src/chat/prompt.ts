@@ -1,8 +1,5 @@
-/** User-editable instructions; independent of Skiff's built-in identity. */
+/** User-editable instructions; the built-in identity lives in the prompt extension. */
 export const DEFAULT_APPEND_PROMPT = "";
-
-/** Product identity stays model-independent so switches and failover cannot stale it. */
-export const SKIFF_IDENTITY_PROMPT = "You are the AI assistant in Skiff, a desktop app powered by the pi coding-agent harness.";
 
 const STORAGE_KEY = "skiff.prompt.append";
 
@@ -22,8 +19,7 @@ export function loadAppendPrompt(): string {
 
 /** Compose at startup without persisting built-in instructions into the user's editor. */
 export function buildAppendPrompt(): string {
-	const userPrompt = loadAppendPrompt();
-	return userPrompt.trim() ? `${SKIFF_IDENTITY_PROMPT}\n\n${userPrompt}` : SKIFF_IDENTITY_PROMPT;
+	return loadAppendPrompt();
 }
 
 export function saveAppendPrompt(text: string): void {

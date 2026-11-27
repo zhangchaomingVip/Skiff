@@ -12,7 +12,7 @@ const SECTION_LABELS = new Map([
 	["preamble", "角色定位"],
 	["tools", "可用工具"],
 	["rules", "行为规则"],
-	["docs", "帮助文档"],
+	["docs", "Skiff 文档"],
 	["addendum", "附加说明"],
 	["project_context", "项目上下文"],
 	["skills", "技能清单"],

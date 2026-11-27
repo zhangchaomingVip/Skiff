@@ -496,7 +496,7 @@ export default function setup(pi) {
 		// 只保留唯一会“静默出错”的提醒：时间过滤依赖平台元数据，摘要数字是模型聚合。
 		// 其余约束都在参数 description、运行时校验或输出注解里，写多了反而稀释内置规则。
 		promptGuidelines: [
-			"搜索时效内容（尤其 X）时同时给 time_range；结果里的日期和「摘要」里的数字都要回原文核对",
+			"When searching time-sensitive topics (especially X), always pass time_range; verify every date and every number quoted from a summary against the source page.",
 		],
 		parameters: {
 			type: "object",
