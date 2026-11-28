@@ -1,4 +1,4 @@
-import { useModelFamily } from "../chat/familyContext";
+import { useModelContext } from "../chat/modelContext";
 import type { Delivery } from "../chat/interactions";
 import { TextArea, IconButton, Button } from "./ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -68,7 +68,7 @@ export function Composer({
 	getCommands: () => Promise<PiCommand[]>;
 	onAttachmentsChange?: (images: ImageAttachment[], files: TextAttachment[], replacementId?: string) => void;
 }) {
-	const { configurationHint } = useModelFamily();
+	const { configurationHint } = useModelContext();
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const sendingRef = useRef(false);
 	const textRef = useRef(text);

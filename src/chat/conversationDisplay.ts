@@ -27,7 +27,7 @@ export function conversationTime(chat: Conversation, now = Date.now()): string {
 
 export function conversationTooltip(chat: Conversation): string {
 	const route = conversationRoute(chat);
-	return [conversationLabel(chat), ...(chat.createdAt === undefined ? [] : [`创建于 ${new Date(chat.createdAt).toLocaleString("zh-CN")}`]), `更新于 ${new Date(chat.updatedAt).toLocaleString("zh-CN")}`, route ? `${route.familyName} · ${route.relayName} · ${route.modelId} · 账户${route.billingAccountId?.trim() || "未标注"}` : "线路待更新"].join("\n");
+	return [conversationLabel(chat), ...(chat.createdAt === undefined ? [] : [`创建于 ${new Date(chat.createdAt).toLocaleString("zh-CN")}`]), `更新于 ${new Date(chat.updatedAt).toLocaleString("zh-CN")}`, route ? `${route.relayName} · ${route.modelId} · 账户${route.billingAccountId?.trim() || "未标注"}` : "供应商待更新"].join("\n");
 }
 
 export function calendarGroup(timestamp: number, now = Date.now()): string {

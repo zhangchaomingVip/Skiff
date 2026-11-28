@@ -1,5 +1,5 @@
 import type { DiscoveredModel } from "../rpc/modelDiscovery";
-import { blankModel, providerModel } from "./useModelFamilies";
+import { blankModel, providerModel } from "./useProviders";
 
 /** Only the provider's metadata can override defaults; prices start unconfigured. */
 export function modelFromDiscovery(discovered: DiscoveredModel) {
@@ -11,6 +11,6 @@ export function modelFromDiscovery(discovered: DiscoveredModel) {
 		modelId: discovered.id.trim(),
 		contextWindow,
 		maxTokens: Math.min(positiveInteger(discovered.maxTokens) ?? defaults.maxTokens, defaults.maxTokens, contextWindow),
-		vision: discovered.vision ?? false,
+		vision: discovered.vision ?? true,
 	}), tools: discovered.tools ?? true, reasoning: discovered.reasoning ?? true, streaming: discovered.streaming ?? true };
 }

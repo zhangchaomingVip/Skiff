@@ -1,27 +1,24 @@
 import { useId, useRef } from "react";
-import { formatContextWindow } from "../chat/modelFamilies";
-import { DEFAULT_THINKING_LEVELS, THINKING_LEVELS, type ModelFamily, type ModelSpec, type ProviderModel } from "../chat/useModelFamilies";
+import { formatContextWindow } from "../chat/modelOffers";
+import { DEFAULT_THINKING_LEVELS, THINKING_LEVELS, type ModelSpec, type ProviderModel } from "../chat/useProviders";
 import { Icon } from "./Icon";
 import { Button, Dialog, IconButton, Input, Select } from "./ui";
 
 type ProviderModelConfigDialogProps = {
 	model: ModelSpec & Partial<ProviderModel>;
-	familyId?: string;
-	families: ModelFamily[];
 	providerEnabled: boolean;
 	disabled: boolean;
 	onPatch: (value: Partial<ProviderModel>) => void;
-	onFamilyChange: (familyId: string) => void;
 	onClose: () => void;
 };
 
-export function ProviderModelConfigDialog({ model, familyId, families, providerEnabled, disabled, onPatch, onFamilyChange, onClose }: ProviderModelConfigDialogProps) {
+export function ProviderModelConfigDialog({ model, providerEnabled, disabled, onPatch, onClose }: ProviderModelConfigDialogProps) {
 	const id = useId();
-	const familySelect = useRef<HTMLSelectElement>(null);
+	const maxTokens = useRef<HTMLInputElement>(null);
 	const reasoning = model.reasoning !== false;
 	const thinkingLevels = model.thinkingLevels ?? DEFAULT_THINKING_LEVELS;
 	const alias = model.alias.trim();
-	return <Dialog className="provider-model-config-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-model-id`} initialFocus={familySelect} onClose={onClose}>
+	return <Dialog className="provider-model-config-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-model-id`} initialFocus={maxTokens} onClose={onClose}>
 		<header className="provider-model-config-header">
 			<div><h2 id={`${id}-title`}>配置模型{alias ? ` · ${alias}` : ""}</h2><p id={`${id}-model-id`}>{model.modelId || "未设置模型 ID"}</p></div>
 			<IconButton variant="ghost" aria-label="关闭模型配置" onClick={onClose}><Icon name="close" /></IconButton>
@@ -32,15 +29,14 @@ export function ProviderModelConfigDialog({ model, familyId, families, providerE
 				<section className="provider-model-config-section" aria-labelledby={`${id}-basic`}>
 					<h3 id={`${id}-basic`}>基本属性</h3>
 					<div className="provider-model-config-grid">
-						<label className="provider-model-config-field">模型家族<Select ref={familySelect} value={familyId ?? ""} disabled={disabled} onChange={(event) => onFamilyChange(event.target.value)}><option value="">未分组</option>{families.map((family) => <option key={family.id} value={family.id}>{family.displayName}</option>)}</Select></label>
-						<label className="provider-model-config-field">最大输出 Token<Input type="number" required min={1} max={model.contextWindow} step={1} value={model.maxTokens || ""} disabled={disabled} aria-describedby={`${id}-output-hint`} onChange={(event) => onPatch({ maxTokens: Number(event.target.value) })} /><small id={`${id}-output-hint`}>单次回复的最大生成上限</small></label>
+						<label className="provider-model-config-field">最大输出 Token<Input ref={maxTokens} type="number" required min={1} max={model.contextWindow} step={1} value={model.maxTokens || ""} disabled={disabled} aria-describedby={`${id}-output-hint`} onChange={(event) => onPatch({ maxTokens: Number(event.target.value) })} /><small id={`${id}-output-hint`}>单次回复的最大生成上限</small></label>
 					</div>
 					<div className="provider-model-config-context"><span>上下文窗口 <strong>{formatContextWindow(model.contextWindow)}</strong></span><small>在模型列表中编辑</small></div>
 				</section>
 				<section className="provider-model-config-section" aria-labelledby={`${id}-capabilities`}>
 					<h3 id={`${id}-capabilities`}>能力特性</h3>
 					<div className="provider-model-config-grid">
-						{([["reasoning", "推理支持"], ["vision", "图片输入"], ["tools", "工具调用"], ["streaming", "流式输出"]] as const).map(([key, label]) => <label className="provider-model-config-capability" data-disabled={disabled || undefined} key={key}><span>{label}</span><span className="switch"><input type="checkbox" role="switch" checked={model[key] ?? key !== "vision"} disabled={disabled} onChange={(event) => onPatch({ [key]: event.target.checked })} /><span className="slider" /></span></label>)}
+						{([["reasoning", "推理支持"], ["vision", "图片输入"], ["tools", "工具调用"], ["streaming", "流式输出"]] as const).map(([key, label]) => <label className="provider-model-config-capability" data-disabled={disabled || undefined} key={key}><span>{label}</span><span className="switch"><input type="checkbox" role="switch" checked={model[key] ?? true} disabled={disabled} onChange={(event) => onPatch({ [key]: event.target.checked })} /><span className="slider" /></span></label>)}
 					</div>
 					{reasoning && <div className="provider-model-config-thinking" role="group" aria-labelledby={`${id}-thinking`}>
 						<span id={`${id}-thinking`}>可用推理等级（在对话中可调）</span>

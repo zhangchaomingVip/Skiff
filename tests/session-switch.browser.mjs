@@ -137,12 +137,12 @@ async function regressions() {
 	check(await row(1).isEnabled() && await page.locator('.project-select').first().isEnabled(), "生成中侧栏与项目入口可用");
 	await page.getByRole("button", { name: "停止生成", exact: true }).click();
 	await page.waitForFunction(() => !window.switchFixture.currentSession.state.isStreaming);
-	await page.evaluate(() => { const f = window.switchFixture; f.hold("set_model"); void f.derivedState.selectModel({ provider: "skiff-relay-r2-deepseek", id: "deepseek-chat", routeId: "route-deepseek-r2", offerId: "route-deepseek-r2/deepseek-chat" }); });
+	await page.evaluate(() => { const f = window.switchFixture; f.hold("set_model"); void f.derivedState.selectModel({ provider: "skiff-relay-r2", id: "deepseek-chat", routeId: "route-deepseek-r2", offerId: "r2/deepseek-chat" }); });
 	await page.waitForFunction(() => window.switchFixture.held());
 	check(await row(1).isEnabled(), "修改模型请求未完成时仍允许导航");
 	await page.evaluate(() => window.switchFixture.release());
 	await page.waitForFunction(() => !window.switchFixture.currentSession.pending);
-	await page.waitForFunction(() => JSON.parse(localStorage.getItem("skiff.workspace.v1")).chats.find((c) => c.id === "s2").selectedModel.provider === "skiff-relay-r2-deepseek");
+	await page.waitForFunction(() => JSON.parse(localStorage.getItem("skiff.workspace.v1")).chats.find((c) => c.id === "s2").selectedModel.provider === "skiff-relay-r2");
 	await select(1); await ready("s1"); await select(2); await ready("s2");
 	check(await page.evaluate(() => {
 		const chats = JSON.parse(localStorage.getItem("skiff.workspace.v1")).chats;
@@ -150,7 +150,7 @@ async function regressions() {
 	}), "文件、模型选择、RouteSnapshot、RouteEvent 和计时按会话持久化");
 	await page.goto(`${origin}/tests/session-switch.html?restore=1`); await ready("s2");
 	check(await page.evaluate(() => {
-		const f = window.switchFixture; return f.currentSession.state.model.provider === "skiff-relay-r2-deepseek" && f.currentSession.state.messages[1].routeSnapshot.relayName === "fixture-s2" && f.derivedState.routeEvents.length === 2;
+		const f = window.switchFixture; return f.currentSession.state.model.provider === "skiff-relay-r2" && f.currentSession.state.messages[1].routeSnapshot.relayName === "fixture-s2" && f.derivedState.routeEvents.length === 2;
 	}), "重载后模型与会话归属元数据仍正确");
 	await clean();
 	await open();

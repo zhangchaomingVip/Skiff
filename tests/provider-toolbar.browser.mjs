@@ -15,7 +15,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
 const dialog = () => page.locator(".settings-workspace");
 const button = (name) => page.locator(".settings-workspace, .settings-nav").getByRole("button", { name, exact: true });
-const config = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("list_model_families"));
+const config = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("list_providers"));
 const shot = (name) => page.screenshot({ animations: "disabled", path: new URL(`${name}.png`, output).pathname.replace(/^\/([A-Z]:)/, "$1") });
 
 try {

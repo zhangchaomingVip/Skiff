@@ -45,7 +45,6 @@ try {
 		assert.equal(await config.getByRole("switch", { name: "图片输入", exact: true }).isChecked(), true);
 		assert.equal(await config.getByRole("switch", { name: "工具调用", exact: true }).isChecked(), false);
 		assert.equal(await config.getByRole("switch", { name: "推理支持", exact: true }).isChecked(), false);
-		await config.getByRole("combobox", { name: "模型家族", exact: true }).selectOption("");
 		await config.getByRole("button", { name: "完成", exact: true }).click();
 		assert.equal((await priceRequests()).length, 0, "Discovery only calls the supplier, even for custom IDs");
 		await button("保存").click();
@@ -53,7 +52,6 @@ try {
 		const before = await savedModels();
 		const discovered = before.find((model) => model.modelId === "Vendor/Private-v9-special");
 		assert.equal(discovered.maxTokens, 2048);
-		assert.equal(discovered.familyId, "");
 		assert.equal(discovered.inputCost, 0);
 		assert.equal(before.find((model) => model.modelId === "bare-alias").contextWindow, 128000);
 		await page.evaluate(() => {
@@ -72,7 +70,7 @@ try {
 		await button("保存").click();
 		await button("编辑 官方直连").waitFor();
 		const after = await savedModels();
-		assert.deepEqual(withoutPrices(after), withoutPrices(before), "Explicit sync never imports models or changes identity, limits, family, alias, switches or capabilities");
+		assert.deepEqual(withoutPrices(after), withoutPrices(before), "Explicit sync never imports models or changes identity, limits, alias, switches or capabilities");
 		assert.equal(after.find((model) => model.modelId === "Vendor/Private-v9-special").inputCost, 7.2);
 		assert.equal(after.find((model) => model.modelId === "bare-alias").inputCost, 0);
 		await page.evaluate(() => { window.skiffPreview.referencePrices.fail = true; });

@@ -77,9 +77,7 @@ try {
 		assert.equal(await config.locator(".provider-model-config-context strong").textContent(), "1M");
 		assert.equal(await config.getByRole("spinbutton", { name: /上下文/ }).count(), 0, "There is only one editable context field");
 		assert.equal(await config.locator("fieldset, legend").count(), 0);
-		const family = config.getByRole("combobox", { name: "模型家族", exact: true });
-		assert.equal(await family.evaluate((element) => element === document.activeElement), true);
-		await family.selectOption("kimi");
+		assert.equal(await config.getByRole("spinbutton", { name: /^最大输出 Token/ }).evaluate((element) => element === document.activeElement), true, "Focus starts on the first editable field");
 		await config.getByRole("spinbutton", { name: /^最大输出 Token/ }).fill("16000");
 		for (const [name, checked] of [["图片输入", true], ["工具调用", false], ["流式输出", false]]) {
 			const toggle = config.getByRole("switch", { name, exact: true });
@@ -130,7 +128,6 @@ try {
 		await done();
 		await settings.getByRole("textbox", { name: /^模型 ID / }).last().fill("manual-model");
 		await openConfig("manual-model");
-		await config.getByRole("combobox", { name: "模型家族", exact: true }).selectOption("");
 		await config.getByRole("switch", { name: "推理支持", exact: true }).uncheck();
 		await config.getByRole("spinbutton", { name: "输入单价 / 百万 token", exact: true }).fill("");
 		await done();
@@ -150,7 +147,6 @@ try {
 		await button("获取模型列表").click();
 		await page.waitForFunction(() => !!window.finishModelDiscovery);
 		await openConfig("deepseek-chat");
-		assert.equal(await family.inputValue(), "kimi");
 		await config.getByRole("spinbutton", { name: /^最大输出 Token/ }).fill("15000");
 		await page.evaluate(() => window.finishModelDiscovery());
 		await page.waitForFunction(() => !!document.querySelector('[data-model-id="discovered-model"]'));
@@ -163,7 +159,7 @@ try {
 		await button("编辑 官方直连").waitFor();
 		const persisted = await saved();
 		const edited = persisted.find((model) => model.modelId === "deepseek-chat");
-		for (const [key, value] of Object.entries({ familyId: "kimi", alias: "配置测试模型", contextWindow: 1000000, maxTokens: 16000, vision: true, reasoning: true, tools: false, streaming: false, currency: "USD", inputCost: 2.25, outputCost: 4.5, cacheReadCost: 0.125, cacheWriteCost: 0.75 })) assert.equal(edited[key], value, `${key} survives save`);
+		for (const [key, value] of Object.entries({ alias: "配置测试模型", contextWindow: 1000000, maxTokens: 16000, vision: true, reasoning: true, tools: false, streaming: false, currency: "USD", inputCost: 2.25, outputCost: 4.5, cacheReadCost: 0.125, cacheWriteCost: 0.75 })) assert.equal(edited[key], value, `${key} survives save`);
 		assert.deepEqual(edited.thinkingLevels, ["low", "xhigh", "max"]);
 		assert.equal(persisted.find((model) => model.modelId === "manual-model").inputCost, 0, "Blank pricing stores zero");
 		assert.equal(persisted.find((model) => model.modelId === "manual-model").reasoning, false);

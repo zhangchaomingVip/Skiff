@@ -99,8 +99,8 @@ function idleTimeout(timeoutMs, parentSignal) {
 }
 
 export default function modelFamilies(pi) {
-	const runtimeFile = process.env.SKIFF_FAMILY_RUNTIME_FILE;
-	let runtime = process.env.SKIFF_FAMILY_RUNTIME ?? "[]";
+	const runtimeFile = process.env.SKIFF_PROVIDER_RUNTIME_FILE;
+	let runtime = process.env.SKIFF_PROVIDER_RUNTIME ?? "[]";
 	if (runtimeFile) {
 		try { runtime = readFileSync(runtimeFile, "utf8"); } catch { /* fall back to the small environment form */ }
 	}

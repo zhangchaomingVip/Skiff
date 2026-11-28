@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
 mod agent_docs;
-mod families;
+mod provider_config;
 mod providers;
 mod search;
 mod history;
@@ -256,7 +256,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 	cmd.env_remove("SKIFF_BROWSER_RUNTIME");
 	let mut browser_lease = None;
 	if let Some(dir) = get_pi_agent_dir() {
-		families::prepare_runtime(&dir, &mut cmd)?;
+		provider_config::prepare_runtime(&dir, &mut cmd)?;
 		// Explicit loading scopes prompt customization to Skiff, including
 		// sessions using unmanaged providers with no configured family routes.
 		let extension = dir.join("skiff-system-prompt.js");
@@ -310,7 +310,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 			if let (Some(dir), Ok(event)) = (&metadata_dir, serde_json::from_str::<serde_json::Value>(&line)) {
 				if event["type"] == "message_end" && event["message"]["role"] == "assistant" {
 					if let Ok(_guard) = providers::CONFIG_LOCK.lock() {
-						if let Ok(config) = families::load_plain(dir) {
+						if let Ok(config) = provider_config::load_plain(dir) {
 							if settings_metadata::record_response(dir, &config, &event, &mut seen_responses) { let _ = app_out.emit("settings-metadata-changed", ()); }
 						}
 					}
@@ -689,14 +689,14 @@ pub fn run() {
 			project_workbench::commit_project_files, project_workbench::rollback_project_files,
 			statistics::read_session_statistics,
 			history::set_history_workspace, history::read_session_history, history::delete_session_file,
-			families::list_model_families, families::list_model_runtime,
-			families::save_relay, families::delete_relay, families::set_relay_enabled,
-			families::preview_relay_batch, families::batch_relays, families::test_settings_connection,
+			provider_config::list_providers, provider_config::list_model_runtime,
+			provider_config::save_relay, provider_config::delete_relay, provider_config::set_relay_enabled,
+			provider_config::preview_relay_batch, provider_config::batch_relays, provider_config::test_settings_connection,
 			settings_metadata::list_settings_metadata,
-			families::test_provider_connection, families::cancel_provider_test, families::discover_relay_models, families::probe_relay_endpoint,
-			families::fetch_pricing_page, families::extract_pricing_table,
-		families::generate_chat_title,
-			families::fetch_public_catalog, families::set_usd_cny_rate, families::create_family,
+			provider_config::test_provider_connection, provider_config::cancel_provider_test, provider_config::discover_relay_models, provider_config::probe_relay_endpoint,
+			provider_config::fetch_pricing_page, provider_config::extract_pricing_table,
+		provider_config::generate_chat_title,
+			provider_config::fetch_public_catalog, provider_config::set_usd_cny_rate,
 			search::get_web_search_status, search::validate_web_search, search::save_web_search_key, search::set_web_search_provider, search::clear_web_search_key, search::install_web_search_extension
 		])
 		.on_window_event(|window, event| {

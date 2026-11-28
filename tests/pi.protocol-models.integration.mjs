@@ -40,8 +40,8 @@ try {
 	const providers = apis.map((api) => ({ providerKey: `skiff-relay-${api}`, api, baseUrl: `http://127.0.0.1:${server.address().port}/${api}/v1`, keyEnv: "SKIFF_TEST_PROTOCOL_KEY", timeoutSeconds: 5,
 		models: [false, true].map((enabled) => ({ id: api.startsWith("google") ? `gemini-2.5-flash-${enabled}` : api === "anthropic-messages" ? `claude-test-${enabled}` : `gpt-test-${enabled}`, name: String(enabled), streaming: enabled, tools: enabled, reasoning: false, input: ["text"], contextWindow: 32000, maxTokens: 500, cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } })) }));
 	await writeFile(join(directory, "settings.json"), JSON.stringify({ retry: { enabled: false } }));
-	child = spawn(process.execPath, [cli, "--mode", "rpc", "--no-extensions", "--extension", resolve("src-tauri/src/pi_extensions/model_families.js"), "--no-skills", "--no-approve", "--no-context-files", "--offline"], {
-		cwd: directory, env: { ...process.env, PI_CODING_AGENT_DIR: directory, PI_OFFLINE: "1", SKIFF_TEST_PROTOCOL_KEY: "dummy-protocol-key", SKIFF_FAMILY_RUNTIME: JSON.stringify(providers) }, stdio: ["pipe", "pipe", "pipe"],
+	child = spawn(process.execPath, [cli, "--mode", "rpc", "--no-extensions", "--extension", resolve("src-tauri/src/pi_extensions/provider_runtime.js"), "--no-skills", "--no-approve", "--no-context-files", "--offline"], {
+		cwd: directory, env: { ...process.env, PI_CODING_AGENT_DIR: directory, PI_OFFLINE: "1", SKIFF_TEST_PROTOCOL_KEY: "dummy-protocol-key", SKIFF_PROVIDER_RUNTIME: JSON.stringify(providers) }, stdio: ["pipe", "pipe", "pipe"],
 	});
 	const pending = new Map(); const events = []; let sequence = 0; let stderr = "";
 	child.stderr.on("data", (chunk) => { stderr += chunk; });

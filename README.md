@@ -100,7 +100,7 @@ node tests/pi.integration.mjs <pi安装目录>/dist/bundle/cli.js
 | UI 组件 | `src/components/` | 聊天、模型选择、提供商设置、工作区、生成、浏览器 |
 | 会话状态 | `src/chat/` | RPC 会话 hook、消息解析、事件 reducer、usage/成本统计 |
 | RPC 桥 | `src/rpc/RpcClient.ts` | 前端与 Rust 的通信 |
-| 原生层 | `src-tauri/src/` | pi 进程生命周期、多协议线路投影（`families.rs`）、Git、生成、AI 浏览器 |
+| 原生层 | `src-tauri/src/` | pi 进程生命周期、多协议供应商模型投影（`provider_config.rs`）、Git、生成、AI 浏览器 |
 | pi 适配 | `src-tauri/src/pi_extensions/` | 运行时注入 pi 的系统提示词、浏览器与联网搜索扩展 |
 
 设计令牌集中在 `src/tokens.css`；功能设计与验收记录见 `features/`（如 `002-chat-capabilities`、`004-model-families`、`025-agent-browser`），调研与诊断文档见 `docs/`。

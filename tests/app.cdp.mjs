@@ -132,8 +132,8 @@ const mockPort = server.address().port;
 const root = await mkdtemp(join(tmpdir(), "skiff-cdp-"));
 const agentDir = join(root, "agent");
 await mkdir(agentDir);
-const families = {
-	version: 5,
+const providerConfig = {
+	version: 7,
 	relays: [{
 		id: "local-mock",
 		name: "CDP 本地验证",
@@ -144,27 +144,16 @@ const families = {
 		enabled: true,
 		billingAccountId: "",
 		excludedModelIds: [],
-		unassignedModels: [],
-	}],
-	families: [{
-		id: "glm",
-		displayName: "GLM",
-		routes: [{
-			id: "local-mock-glm",
-			relayId: "local-mock",
-			enabled: true,
-			models: [{ modelId: MODEL_ID, alias: "cdp-test", inputCost: statisticsOnly ? 30 : 0, outputCost: statisticsOnly ? 60 : 0, cacheReadCost: 0, cacheWriteCost: 0, currency: "CNY", maxTokens: 8192, contextWindow: 128000 }],
-			streaming: true,
-			tools: true,
-			vision: browserToolsOnly,
-			reasoning: false,
+		models: [{
+			modelId: MODEL_ID, alias: "cdp-test", inputCost: statisticsOnly ? 30 : 0, outputCost: statisticsOnly ? 60 : 0,
+			cacheReadCost: 0, cacheWriteCost: 0, currency: "CNY", maxTokens: 8192, contextWindow: 128000,
+			enabled: true, streaming: true, tools: true, reasoning: false, vision: browserToolsOnly,
+			thinkingLevels: ["minimal", "low", "medium", "high"],
 		}],
 	}],
-	autoFailover: false,
-	autoRetry: false,
 	usdCnyRate: 7.2,
 };
-await writeFile(join(agentDir, "skiff-families.json"), JSON.stringify(families, null, "\t"));
+await writeFile(join(agentDir, "skiff-families.json"), JSON.stringify(providerConfig, null, "\t"));
 if (retryOnly) await writeFile(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: true, maxRetries: 5, baseDelayMs: 250, maxAgentDelayMs: 1000, provider: { maxRetries: 0 } } }));
 
 // --- 拉起桌面 dev 实例（CDP 调试端口 + 临时数据目录）----------------------------

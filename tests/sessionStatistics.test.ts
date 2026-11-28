@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cacheHitRate, calendarWeeks, collectStatistics, groupStatistics, heatLevel, rangeStart, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type StatisticsProjection } from "../src/chat/sessionStatistics";
 import { snapshotForOffer } from "../src/chat/routeSnapshot";
-import type { RuntimeOffer } from "../src/chat/modelFamilies";
+import type { RuntimeOffer } from "../src/chat/modelOffers";
 import type { Conversation, Project } from "../src/chat/workspace";
 
 const now = new Date(2026, 10, 19, 12).getTime();

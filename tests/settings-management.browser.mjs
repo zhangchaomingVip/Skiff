@@ -14,7 +14,7 @@ const errors = []; page.on("pageerror", (error) => errors.push(String(error)));
 const settings = () => page.locator(".settings-workspace");
 const button = (name) => page.locator(".settings-workspace, .settings-nav").getByRole("button", { name, exact: true });
 const bridge = (command, args) => page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), { command, args });
-const config = () => bridge("list_model_families");
+const config = () => bridge("list_providers");
 const metadata = () => bridge("list_settings_metadata");
 const shot = (name) => page.screenshot({ animations: "disabled", path: new URL(`management-${name}.png`, output).pathname.replace(/^\/([A-Z]:)/, "$1") });
 const ready = () => page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
@@ -189,7 +189,7 @@ try {
 	const providerOrderBeforeUse = await settings().locator(".provider-relay-row").evaluateAll((nodes) => nodes.map((node) => node.querySelector(".provider-edit-button")?.getAttribute("aria-label")));
 	await page.evaluate(async () => {
 		const instanceId = [...window.skiffPreview.processes.keys()][0];
-		await window.__TAURI_INTERNALS__.invoke("rpc_send", { instanceId, message: JSON.stringify({ type: "set_model", provider: "skiff-relay-r3-kimi", modelId: "kimi-k2", id: "use-model" }) });
+		await window.__TAURI_INTERNALS__.invoke("rpc_send", { instanceId, message: JSON.stringify({ type: "set_model", provider: "skiff-relay-r3", modelId: "kimi-k2", id: "use-model" }) });
 		await window.__TAURI_INTERNALS__.invoke("rpc_send", { instanceId, message: JSON.stringify({ type: "prompt", message: "local mock only", id: "use-prompt" }) });
 	});
 	await page.waitForFunction(() => window.skiffPreview.metadata.usage.length === 1);

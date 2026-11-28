@@ -14,7 +14,7 @@ import "../src/components/ui.css";
 
 preparePreview(window);
 const workspace = JSON.parse(localStorage.getItem("skiff.workspace.v1"));
-for (const chat of workspace.chats) chat.selectedModel = { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" };
+for (const chat of workspace.chats) chat.selectedModel = { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" };
 localStorage.setItem("skiff.workspace.v1", JSON.stringify(workspace));
 const mock = installMockPi(window, localStorage, "sidebar");
 const invoke = window.__TAURI_INTERNALS__.invoke;
@@ -30,7 +30,7 @@ window.__TAURI_INTERNALS__.invoke = async (command, args) => {
 		holdRestore = false;
 		return; // No reply: navigation must cancel this request without waiting 35s.
 	}
-	if (command === "list_model_families" || command === "list_model_runtime") await delay(80);
+	if (command === "list_providers" || command === "list_model_runtime") await delay(80);
 	return invoke(command, args);
 };
 const root = createRoot(document.getElementById("root"));
@@ -136,7 +136,6 @@ try {
 		assert(nav, `Settings nav entry ${label} missing`);
 		nav.click();
 	};
-	// The failover toggle lives in 路线 (routes), next to the family cards.
 	await openSettings("路线");
 	await until(() => [...document.querySelectorAll("label")].some((item) => item.textContent.includes("失败时自动切换")), "Route settings not shown");
 	[...document.querySelectorAll("label")].find((item) => item.textContent.includes("失败时自动切换")).querySelector("input").click();
@@ -150,7 +149,7 @@ try {
 	const beforeRemoval = count("rpc_start");
 	click('[aria-label="停用 官方直连"]');
 	await until(() => count("rpc_start") > beforeRemoval && ready(), "Disabled route not refreshed");
-	assert(document.querySelector(".model-trigger")?.title.includes("硅基低价") && document.querySelector(".model-trigger")?.title.includes("deepseek-chat"), "Invalid model did not fall back within family");
+	assert(document.querySelector(".model-trigger")?.title.includes("硅基低价") && document.querySelector(".model-trigger")?.title.includes("deepseek-chat"), "Invalid model did not fall back within its provider");
 	assert(document.querySelector('[aria-label="Skiff 的消息"]')?.textContent.includes("预览任务已完成"), "Fallback lost history");
 	record("停用当前供应商后保留历史，并回退到同家族可用线路");
 	root.render(null);

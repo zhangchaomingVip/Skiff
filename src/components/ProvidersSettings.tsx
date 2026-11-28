@@ -10,10 +10,9 @@ import { syncModelPrices } from "../chat/pricingPage";
 import { modelFromDiscovery } from "../chat/modelDiscoveryDefaults";
 import { slowOrFailedModels, testModelsConcurrently } from "../chat/providerConnection";
 import { filterPresets, hostOf, matchPreset, PRESET_KINDS, type ProviderPreset } from "../chat/providerPresets";
-import { discoveredFamily, suggestFamilyId, suggestedFamilyLabel } from "../chat/providerRoutes";
 import { fetchPublicCatalog } from "../rpc/pricingPage";
-import { formatContextWindow } from "../chat/modelFamilies";
-import { blankModel, blankRelay, FAMILY_LABELS, maskKey, RELAY_PROTOCOLS, validateModels, type ModelFamily, type ModelSpec, type RelayProtocol, type ProviderModel, providerModel, type RelaySpec, type TestResult } from "../chat/useModelFamilies";
+import { formatContextWindow } from "../chat/modelOffers";
+import { blankModel, blankRelay, maskKey, RELAY_PROTOCOLS, validateModels, type ModelSpec, type RelayProtocol, type ProviderModel, providerModel, type RelaySpec, type TestResult } from "../chat/useProviders";
 import { filterSettingsProviders, providerSourceLabel, settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../chat/settingsModels";
 import type { SettingsLocation } from "./settingsNavigation";
 import { DisclosureLabel } from "./Disclosure";
@@ -32,7 +31,7 @@ type Draft =
 	| { kind: "pick" }
 	| { kind: "relay"; relay: RelaySpec; isNew: boolean; preset?: ProviderPreset };
 
-type ProviderModelDraft = { familyId?: string; model: ModelSpec & Partial<ProviderModel>; contextWindowText?: string };
+type ProviderModelDraft = { model: ModelSpec & Partial<ProviderModel>; contextWindowText?: string };
 const parseContextWindow = (text: string): number | undefined => {
 	const match = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*([km]?)\s*$/i.exec(text);
 	if (!match) return undefined;
@@ -43,7 +42,7 @@ const parseContextWindow = (text: string): number | undefined => {
 const resolvedProviderModel = (entry: ProviderModelDraft): ProviderModelDraft => {
 	if (entry.contextWindowText === undefined) return entry;
 	const contextWindow = parseContextWindow(entry.contextWindowText);
-	return contextWindow === undefined ? entry : { familyId: entry.familyId, model: { ...entry.model, contextWindow, maxTokens: Math.min(entry.model.maxTokens, contextWindow) } };
+	return contextWindow === undefined ? entry : { model: { ...entry.model, contextWindow, maxTokens: Math.min(entry.model.maxTokens, contextWindow) } };
 };
 const providerEditorSnapshot = (relay: RelaySpec, models: ProviderModelDraft[]) => JSON.stringify([{ ...relay, excludedModelIds: [...(relay.excludedModelIds ?? [])].sort() }, models]);
 
@@ -69,15 +68,14 @@ const PROVIDER_SOURCE_TABS: readonly ProviderSourceTab[] = [
 ];
 
 /**
- * Providers alone: one access point per row (endpoint plus one API key, reused
- * by every route on it). Adding starts from a vendor directory (search + kind
+ * Providers alone: one access point per row (endpoint plus one API key, shared
+ * by every model on it). Adding starts from a vendor directory (search + kind
  * sections); the editor asks for the key over the preset's endpoint and
- * requires one live connection test before a new provider can be saved. Model
- * edits in this form are projected back onto their family routes when saved.
+ * requires one live connection test before a new provider can be saved. Models,
+ * their capabilities and their prices belong to the provider itself.
  */
 export type ProvidersSettingsProps = {
 	relays: RelaySpec[];
-	families: ModelFamily[];
 	usdCnyRate: number;
 	configError?: string;
 	onSaveRelay: (relay: RelaySpec, testRequestIds?: string[]) => Promise<RelaySpec | undefined>;
@@ -88,13 +86,11 @@ export type ProvidersSettingsProps = {
 	onTest: (baseUrl: string, apiKey: string, modelId: string, timeoutSeconds: number, requestId?: string, protocol?: RelayProtocol, relay?: RelaySpec, draft?: boolean) => Promise<TestResult>;
 	onCancelTest: (requestId: string) => Promise<unknown>;
 	onDiscover: (baseUrl: string, apiKey: string, protocol?: RelayProtocol) => Promise<DiscoveredModel[]>;
-	/** Creates an empty family for models no existing family claims. */
-	onCreateFamily: (id: string, displayName: string) => Promise<boolean>;
 	focusLocation?: SettingsLocation;
 	onLockChange: (locked: boolean, pending: boolean) => void;
 };
 
-export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, ProvidersSettingsProps>(function ProvidersSettingsContent({ relays, families, usdCnyRate, configError, onPreviewBatch, onBatch, onSaveRelay, onDeleteRelay, onSetRelayEnabled, onTest, onCancelTest, onDiscover, onCreateFamily, focusLocation, onLockChange }, ref) {
+export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, ProvidersSettingsProps>(function ProvidersSettingsContent({ relays, usdCnyRate, configError, onPreviewBatch, onBatch, onSaveRelay, onDeleteRelay, onSetRelayEnabled, onTest, onCancelTest, onDiscover, focusLocation, onLockChange }, ref) {
 	const [syncingPrices, setSyncingPrices] = useState(false);
 	const [query, setQuery] = useState("");
 	const [listQuery, setListQuery] = useState("");
@@ -105,8 +101,6 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 	const setEditorSection = (id: ProviderEditorSectionId, open: boolean) => setEditorSections((previous) => ({ ...previous, [id]: open }));
 
 	const metadata = useSettingsMetadata(relays);
-	// Custom families carry their own displayName; built-ins fall back to the label map.
-	const familyLabel = (familyId: string) => families.find((family) => family.id === familyId)?.displayName ?? FAMILY_LABELS[familyId] ?? familyId;
 	const [batch, setBatch] = useState(false);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [batchAction, setBatchAction] = useState<BatchOperation>();
@@ -133,7 +127,6 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 	const originalEditorState = useRef<string>();
 	const [discoveringModels, setDiscoveringModels] = useState(false);
 	const [modelListNotice, setModelListNotice] = useState<string>();
-	const [creatingFamilies, setCreatingFamilies] = useState(false);
 	const [testing, setTesting] = useState(false);
 	const [probingEndpoint, setProbingEndpoint] = useState(false);
 	const [endpointResult, setEndpointResult] = useState<TestResult>();
@@ -238,7 +231,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		setNotice(undefined);
 		setError(undefined); setReveal(false); setEditorSections(initialEditorSections);
 		if (relay) {
-			const configured = (relay.models ?? []).map((model) => ({ familyId: model.familyId, model: { ...model } }));
+			const configured = (relay.models ?? []).map((model) => ({ model: { ...model } }));
 			const models = configured;
 			originalEditorState.current = providerEditorSnapshot(relay, models);
 			setProviderModels(models);
@@ -304,13 +297,9 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		} finally { setSyncingPrices(false); }
 	};
 
-	const mergeDiscoveredModels = (models: DiscoveredModel[], relay: RelaySpec, preset?: ProviderPreset) => {
+	const mergeDiscoveredModels = (models: DiscoveredModel[], relay: RelaySpec) => {
 		const seen = new Set(providerModels.map((entry) => entry.model.modelId));
 		const excluded = new Set(relay.excludedModelIds ?? []);
-		const familyForId = (modelId: string) => {
-			const inferred = discoveredFamily(modelId) ?? suggestFamilyId(modelId);
-			return families.some((family) => family.id === inferred) ? inferred : preset?.familyId;
-		};
 		const fresh = models.filter((model) => { const id = model.id.trim(); return id && !seen.has(id) && !excluded.has(id); });
 		setProviderModels((previous) => {
 			const merged = [...previous];
@@ -318,16 +307,12 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			for (const discovered of fresh) {
 				const modelId = discovered.id.trim();
 				if (!modelId || mergedIds.has(modelId) || excluded.has(modelId)) continue;
-				const familyId = familyForId(modelId);
-				merged.push({ familyId, model: modelFromDiscovery(discovered) });
+				merged.push({ model: modelFromDiscovery(discovered) });
 				mergedIds.add(modelId);
 			}
 			return merged;
 		});
-		// Models outside every known family join the list too: they save with the
-		// provider and remain selectable without a family.
-		const unassigned = fresh.filter((model) => !familyForId(model.id)).length;
-		setModelListNotice(`获取到 ${models.length} 个模型，新增 ${fresh.length} 个${unassigned ? `；${unassigned} 个暂无所属家族` : ""}。`);
+		setModelListNotice(`获取到 ${models.length} 个模型，新增 ${fresh.length} 个。`);
 	};
 
 	const discoverProviderModels = async () => {
@@ -340,43 +325,12 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			if (request !== modelDiscoveryRequest.current) return;
 			if (!models.length) { setError("接口未返回模型"); return; }
 			setDiscoveredModels(models);
-			mergeDiscoveredModels(models, current.relay, current.preset);
+			mergeDiscoveredModels(models, current.relay);
 		} catch (e) {
 			if (request === modelDiscoveryRequest.current) setError(String(e));
 		} finally {
 			if (request === modelDiscoveryRequest.current) setDiscoveringModels(false);
 		}
-	};
-
-	// Unassigned models whose vendor prefix names a missing family, e.g. every
-	// `gpt-*` id on an endpoint with no GPT family yet.
-	const suggestedFamilies = useMemo(() => {
-		const counts = new Map<string, number>();
-		for (const entry of providerModels) {
-			if (entry.familyId) continue;
-			const id = suggestFamilyId(entry.model.modelId);
-			if (!id || families.some((family) => family.id === id)) continue;
-			counts.set(id, (counts.get(id) ?? 0) + 1);
-		}
-		return [...counts].map(([id, count]) => ({ id, count }));
-	}, [providerModels, families]);
-	const createSuggestedFamilies = async () => {
-		if (creatingFamilies || !suggestedFamilies.length) return;
-		setCreatingFamilies(true);
-		try {
-			const created: string[] = [];
-			for (const { id } of suggestedFamilies) {
-				if (families.some((family) => family.id === id)) continue;
-				if (await onCreateFamily(id, suggestedFamilyLabel(id))) created.push(id);
-			}
-			if (!created.length) { setModelListNotice("家族已存在，请为模型选择所属家族。"); return; }
-			setProviderModels((previous) => previous.map((entry) => {
-				if (entry.familyId) return entry;
-				const id = suggestFamilyId(entry.model.modelId);
-				return id && created.includes(id) ? { ...entry, familyId: id } : entry;
-			}));
-			setModelListNotice(`已创建家族 ${created.map(suggestedFamilyLabel).join("、")}，相关模型已归入，保存供应商后生效。`);
-		} finally { setCreatingFamilies(false); }
 	};
 
 	const patchProviderModel = (index: number, value: Partial<ProviderModel>) => {
@@ -387,8 +341,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			if (row !== index) return entry;
 			const model = { ...entry.model, ...value };
 			if (value.contextWindow !== undefined && model.maxTokens > value.contextWindow) model.maxTokens = value.contextWindow;
-			const familyId = value.modelId === undefined ? entry.familyId : discoveredFamily(value.modelId.trim()) ?? entry.familyId;
-			return { ...entry, familyId, model };
+			return { ...entry, model };
 		}));
 	};
 
@@ -418,9 +371,9 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			if (request !== testRequest.current) return;
 			if (!models.length) { setConnectionTestError("接口未返回模型，无法测试连接"); return; }
 			setDiscoveredModels(models);
-			mergeDiscoveredModels(models, relay, draft.preset);
+			mergeDiscoveredModels(models, relay);
 			const available = models.filter((model) => !excludedTestModels.includes(model.id));
-			const preferred = testModel && available.some((m) => m.id === testModel) ? testModel : (available.find((m) => discoveredFamily(m.id))?.id ?? available[0]?.id);
+			const preferred = testModel && available.some((m) => m.id === testModel) ? testModel : available[0]?.id;
 			const batch = all ? available.map((m) => m.id) : selected ? available.filter((m) => selected.includes(m.id)).map((m) => m.id) : [preferred].filter((id): id is string => !!id);
 			if (!batch.length) { setConnectionTestError("请至少选择一个模型"); return; }
 			setTestBatch(batch);
@@ -508,24 +461,11 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		if (!/^https?:\/\//i.test(relay.baseUrl.trim())) { setError("接口地址必须以 http:// 或 https:// 开头"); return; }
 		if (relays.some((item) => item.id !== relay.id && item.name.trim().toLowerCase() === relay.name.trim().toLowerCase())) { setError("名称不能重复"); return; }
 		if (draft.isNew && !connectionPassed) { setError("请先在模型区通过模型测试再保存"); return; }
-		if (draft.isNew && !providerModels.length) { setError("请至少添加一个模型"); return; }
-		if (providerModels.some((entry) => !entry.model.modelId.trim())) { setError("模型 ID 不能为空"); return; }
-		const modelIds = providerModels.map((entry) => entry.model.modelId.trim());
-		if (new Set(modelIds).size !== modelIds.length) { setError("供应商内模型 ID 不能重复"); return; }
-		// Family-less models save on the relay instead of a route: the picker
-		// hides them until they gain a family, but the provider itself is usable.
-		const unassigned = models.filter((entry) => !entry.familyId).map((entry) => entry.model);
-		if (unassigned.length) {
-			const unassignedError = validateModels(unassigned);
-			if (unassignedError) { setError(unassignedError); return; }
-		}
-		for (const family of families) {
-			const modelError = validateModels(models.filter((entry) => entry.familyId === family.id).map((entry) => entry.model));
-			if (modelError && providerModels.some((entry) => entry.familyId === family.id)) { setError(modelError); return; }
-		}
+		const modelError = validateModels(models.map((entry) => entry.model));
+		if (modelError) { setError(modelError); return; }
 		setPending(true); setError(undefined);
 		try {
-			const saved = await onSaveRelay({ ...relay, excludedModelIds: [], unassignedModels: [], models: models.map((entry) => providerModel(entry.model, entry.familyId)) }, [...completedTests.current]);
+			const saved = await onSaveRelay({ ...relay, excludedModelIds: [], unassignedModels: [], models: models.map((entry) => providerModel(entry.model)) }, [...completedTests.current]);
 			if (saved) {
 				setNotice(`已保存「${saved.name}」及 ${models.length} 个模型。`);
 
@@ -536,7 +476,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		} finally { setPending(false); }
 	};
 
-	// Count configured, included API IDs once per provider across all families.
+	// Count the models configured on each provider.
 	const relayModelCount = (relayId: string) => relays.find((relay) => relay.id === relayId)?.models?.length ?? 0;
 	const relayTestModels = useMemo(() => new Map(relays.flatMap((relay) => relay.models?.[0] ? [[relay.id, relay.models[0].modelId] as const] : [])), [relays]);
 	const testRelayFromRow = async (relay: RelaySpec) => {
@@ -576,7 +516,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		copyFeedbackTimer.current = window.setTimeout(() => setCopyStatus((current) => current?.relayId === relay.id ? undefined : current), 2000);
 	};
 
-	const batchImpact = providerBatchImpact(relays, families, selected);
+	const batchImpact = providerBatchImpact(relays, selected);
 	return <div ref={contentRef} className={`settings-editor providers-settings ${draft ? "is-editing" : ""}`}>
 		{draft?.kind === "pick" ? (
 			<div className="provider-sheet">
@@ -629,7 +569,6 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 						<div className="editor-head">
 							<ProviderIcon id={preset?.id ?? ""} name={relay.name} size={20} />
 							<h2 id="providers-title">{draft.isNew ? (preset ? preset.name : "自定义供应商") : relay.name}</h2>
-							{preset?.familyId && <span className="provider-tag">{FAMILY_LABELS[preset.familyId]} 家族</span>}
 							<span className="grow" />
 							{site && <button type="button" className="editor-site" onClick={() => openLink(site)} title={site}>{hostOf(site)} ↗</button>}
 							<IconButton type="button"  onClick={closeDraft} disabled={pending} aria-label="返回列表"><Icon name="close" /></IconButton>
@@ -695,11 +634,11 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 								{testStopped && <span className="test-result" role="status">已停止测试，已完成的结果已保留。</span>}
 								{connectionTestError && <span className="test-result bad" role="alert">模型测试失败 · {connectionTestError}</span>}
 								<div className="provider-model-table">
-									<div className="provider-model-editor-columns" aria-hidden="true"><span>模型 ID / 家族</span><span>上下文</span><span>显示名</span><span>测试</span><span>启用</span><span>配置</span><span>删除</span></div>
+									<div className="provider-model-editor-columns" aria-hidden="true"><span>模型 ID / 能力</span><span>上下文</span><span>显示名</span><span>测试</span><span>启用</span><span>配置</span><span>删除</span></div>
 								{providerModels.map((entry, index) => <div className="provider-model-editor-row" data-model-id={entry.model.modelId} key={index}>
 									<div className="provider-model-id-cell">
 										<Input aria-label={`模型 ID ${index + 1}`} value={entry.model.modelId} maxLength={256} placeholder="模型 ID" onChange={(event) => patchProviderModel(index, { modelId: event.target.value })} disabled={pending || testing} />
-										<div className="provider-model-meta">{entry.familyId ? <small>{familyLabel(entry.familyId)}</small> : <small className="provider-model-family-needed" title="未分组模型仍可选择和使用">未配置家族</small>}{([["vision", "视觉"], ["reasoning", "推理"], ["tools", "工具"]] as const).map(([key, label]) => (entry.model[key] ?? key !== "vision") && <span className="provider-model-capability-badge" key={key}>{label}</span>)}</div>
+										<div className="provider-model-meta">{([["vision", "视觉"], ["reasoning", "推理"], ["tools", "工具"]] as const).map(([key, label]) => (entry.model[key] ?? true) && <span className="provider-model-capability-badge" key={key}>{label}</span>)}</div>
 									</div>
 									<Input aria-label={`模型 ${index + 1} 上下文窗口`} title="例如 128k、1M；1k = 1000 token，1M = 1000000 token；不带单位时按 token 计算" type="text" required pattern={"\\s*(?:\\d+(?:\\.\\d+)?|\\.\\d+)\\s*[kKmM]?\\s*"} placeholder="128k / 1M" value={entry.contextWindowText ?? formatContextWindow(entry.model.contextWindow)} onChange={(event) => {
 										const text = event.target.value;
@@ -713,11 +652,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 									</div>)}
 									</div>
 									{modelListNotice && <small className="provider-model-list-notice" role="status">{modelListNotice}</small>}
-								{!!suggestedFamilies.length && <div className="provider-family-suggest" role="status">
-									<span>发现新家族：{suggestedFamilies.map(({ id, count }) => `${suggestedFamilyLabel(id)}（${count} 个模型）`).join("、")}。未分组模型可正常使用，也可创建家族便于展示。</span>
-									<Button type="button" variant="secondary" size="compact" disabled={pending || testing || creatingFamilies} onClick={() => void createSuggestedFamilies()}>{creatingFamilies ? "创建中…" : "一键创建家族"}</Button>
-								</div>}
-								<Button type="button" variant="ghost" size="compact" className="provider-model-add" disabled={pending || testing} onClick={() => setProviderModels((previous) => [...previous, { familyId: preset?.familyId, model: blankModel() }])}><Icon name="plus" size={14} />添加模型</Button>
+								<Button type="button" variant="ghost" size="compact" className="provider-model-add" disabled={pending || testing} onClick={() => setProviderModels((previous) => [...previous, { model: blankModel() }])}><Icon name="plus" size={14} />添加模型</Button>
 							</div>
 							{!!relay.excludedModelIds?.length && <div className="connection-exclusions"><span>已剔除 {relay.excludedModelIds.length} 个模型（保存后生效）</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions(relay.excludedModelIds ?? [], false)}>恢复全部</Button><details><summary>查看剔除名单</summary>{relay.excludedModelIds.map((model) => <div key={model}><span>{model}</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions([model], false)}>恢复</Button></div>)}</details></div>}
 							{showTestModels && <section className="connection-models" aria-label="选择测试模型">
@@ -888,12 +823,9 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		)}
 		{draft?.kind === "relay" && editingModelIndex !== null && editingModel && <ProviderModelConfigDialog
 			model={editingModel.model}
-			familyId={editingModel.familyId}
-			families={families}
 			providerEnabled={draft.relay.enabled}
 			disabled={pending || testing}
 			onPatch={(value) => patchProviderModel(editingModelIndex, value)}
-			onFamilyChange={(familyId) => setProviderModels((previous) => previous.map((entry, index) => index === editingModelIndex ? { ...entry, familyId } : entry))}
 			onClose={() => setEditingModelIndex(null)}
 		/>}
 		{batchAction && <ProviderBatchDialog operation={batchAction} ids={selected} initialImpact={batchImpact} onPreview={onPreviewBatch} onCommit={async (ids, operation, token) => {

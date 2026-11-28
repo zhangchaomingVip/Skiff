@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { modelFromDiscovery } from "../src/chat/modelDiscoveryDefaults.ts";
-import { blankModel } from "../src/chat/useModelFamilies.ts";
+import { blankModel } from "../src/chat/useProviders.ts";
 
 test("provider IDs are kept verbatim and missing metadata uses editable defaults", () => {
 	for (const id of ["deepseek-v4-1-flash-1017-uncensored", "vendor/custom-alias", "private model"]) {
@@ -9,7 +9,7 @@ test("provider IDs are kept verbatim and missing metadata uses editable defaults
 		assert.equal(model.modelId, id);
 		assert.equal(model.contextWindow, blankModel().contextWindow);
 		assert.equal(model.maxTokens, blankModel().maxTokens);
-		assert.equal(model.vision, false);
+		assert.equal(model.vision, true);
 		assert.equal(model.tools, true);
 		assert.equal(model.reasoning, true);
 		assert.equal(model.inputCost, 0);

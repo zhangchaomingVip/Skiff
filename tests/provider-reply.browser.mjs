@@ -18,9 +18,9 @@ try {
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		await page.evaluate(async () => {
 			const invoke = window.__TAURI_INTERNALS__.invoke;
-			const config = await invoke("list_model_families");
+			const config = await invoke("list_providers");
 			const relay = config.relays.find((relay) => relay.name === "官方直连");
-			const model = config.families.flatMap((family) => family.routes).find((route) => route.relayId === relay.id).models[0];
+			const model = relay.models[0];
 			window.__TAURI_INTERNALS__.invoke = async (command, args) => {
 				if (command === "list_settings_metadata") return { version: 1, tests: [{ relayId: relay.id, modelId: model.modelId, completedAt: Date.now(), configVersion: "old-http-only", ok: true, latencyMs: 12, status: 200, errorCategory: null, configChanged: true }], usage: [] };
 				if (command === "test_provider_connection") return { ok: false, latencyMs: 20, status: 200, error: "接口返回了 HTML 网页，未收到模型回复；请检查 Base URL 是否包含 /v1 等接口前缀" };
@@ -31,7 +31,7 @@ try {
 		const settings = page.locator(".settings-workspace");
 		await page.getByRole("button", { name: "供应商", exact: true }).click();
 		const row = settings.locator(".provider-relay-row").filter({ hasText: "官方直连" }).first();
-		await row.getByText("· 需重新测试", { exact: true }).waitFor();
+		await row.getByText("待测试", { exact: true }).waitFor();
 		assert.equal(await row.locator(".provider-row-test-status.is-success").count(), 0);
 		await page.screenshot({ path: join(output, `stale-${theme}.png`) });
 		await settings.getByRole("button", { name: "编辑 官方直连", exact: true }).click();

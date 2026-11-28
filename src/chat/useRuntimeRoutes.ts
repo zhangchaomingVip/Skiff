@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { usePiSession } from "./usePiSession";
 import type { Conversation } from "./workspace";
-import type { FamiliesConfig } from "./useModelFamilies";
+import type { ProvidersConfig } from "./useProviders";
 import { useSessionValue } from "./useSessionValue";
-import { modelsFromOffers, resolveSelection, type RuntimeOffer } from "./modelFamilies";
+import { modelsFromOffers, resolveSelection, type RuntimeOffer } from "./modelOffers";
 import type { ModelInfo } from "./types";
 
 /** Exact provider/model reconciliation. Legacy route IDs only resolve migration aliases. */
-export function useRuntimeRoutes(session: ReturnType<typeof usePiSession>, chat: Conversation, offers: readonly RuntimeOffer[], configuration: { config?: FamiliesConfig; ready: boolean; deferReload?: boolean }, updateChat: (id: string, patch: Partial<Conversation>) => void) {
+export function useRuntimeRoutes(session: ReturnType<typeof usePiSession>, chat: Conversation, offers: readonly RuntimeOffer[], configuration: { config?: ProvidersConfig; ready: boolean; deferReload?: boolean }, updateChat: (id: string, patch: Partial<Conversation>) => void) {
 	const { state, actions, owner, isCurrent } = session;
 	const [notice, setNotice] = useSessionValue<string | undefined>(owner, isCurrent, () => undefined);
-	const applied = useRef<FamiliesConfig>();
+	const applied = useRef<ProvidersConfig>();
 	const requested = chat.selectedModel;
 	const resolved = resolveSelection(requested, [...offers]);
 	const model = useMemo(() => resolved.offer ? modelsFromOffers([resolved.offer])[0] : undefined, [resolved.offer]);

@@ -1,20 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { BatchOperation, RelayBatchPreview } from "./settingsManagement";
 import { SETTINGS_METADATA_EVENT } from "./useSettingsMetadata";
-import type { RuntimeOffer } from "./modelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
 import type { Currency } from "./types";
 import type { DiscoveredModel } from "../rpc/modelDiscovery";
-
-const FAMILY_IDS = ["deepseek", "kimi", "glm", "auto"] as const;
-export type FamilyId = (typeof FAMILY_IDS)[number];
 
 /** pi's thinking levels, lowest first; `off` is always available and implicit. */
 export const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
-/** Levels pi offers when a model declares nothing, so the UI matches it. */
-export const DEFAULT_THINKING_LEVELS: ThinkingLevel[] = ["minimal", "low", "medium", "high"];
+/** New models start with every level selected, so nothing is hidden after a save. */
+export const DEFAULT_THINKING_LEVELS: ThinkingLevel[] = [...THINKING_LEVELS];
 
 /** Keeps pi's order and drops duplicates or unknown values from stored data. */
 export function normalizeThinkingLevels(levels: readonly string[] | undefined): ThinkingLevel[] {
@@ -22,16 +19,11 @@ export function normalizeThinkingLevels(levels: readonly string[] | undefined): 
 	return THINKING_LEVELS.filter((level) => accepted.has(level));
 }
 
-/** What a model actually advertises: its own choice, else the route default. */
-export function resolveThinkingLevels(levels: readonly string[] | undefined, routeLevels: readonly string[] | undefined): ThinkingLevel[] {
-	return levels?.length ? normalizeThinkingLevels(levels) : normalizeThinkingLevels(routeLevels);
-}
-
 export interface ModelSpec {
 	modelId: string;
-	/** Undefined retains the legacy route default; a boolean overrides it. */
+	/** Undefined falls back to image input being enabled. */
 	vision?: boolean;
-	/** Undefined inherits the route's levels; a list overrides them. */
+	/** Undefined falls back to every level being available. */
 	thinkingLevels?: ThinkingLevel[];
 	alias: string;
 	inputCost: number;
@@ -78,7 +70,6 @@ export const DEFAULT_RELAY_PROTOCOL: RelayProtocol = "openai";
 
 /** A model and its capabilities belong directly to one provider. */
 export interface ProviderModel extends ModelSpec {
-	familyId: string;
 	enabled: boolean;
 	streaming: boolean;
 	tools: boolean;
@@ -87,7 +78,7 @@ export interface ProviderModel extends ModelSpec {
 	legacyProviderKeys?: string[];
 }
 
-export const providerModel = (model: ModelSpec, familyId = ""): ProviderModel => ({ enabled: true, streaming: true, tools: true, reasoning: true, vision: false, thinkingLevels: [...DEFAULT_THINKING_LEVELS], ...model, familyId });
+export const providerModel = (model: ModelSpec): ProviderModel => ({ enabled: true, streaming: true, tools: true, reasoning: true, vision: true, thinkingLevels: [...DEFAULT_THINKING_LEVELS], ...model });
 
 export interface RelaySpec {
 	models?: ProviderModel[];
@@ -103,41 +94,13 @@ export interface RelaySpec {
 	/** Official model prices are multiplied by this factor; absent keeps legacy prices. */
 	priceMultiplier?: number;
 	excludedModelIds?: string[];
-	/** Legacy migration input; current provider models can remain ungrouped. */
+	/** Legacy migration input; every configured model now lives in `models`. */
 	unassignedModels?: ModelSpec[];
 }
 
-/** A route binds one relay to one family with its served models. */
-export interface RouteSpec {
-	id: string;
-	relayId: string;
-	enabled: boolean;
-	models: ModelSpec[];
-	streaming: boolean;
-	tools: boolean;
-	vision: boolean;
-	reasoning: boolean;
-	/** Default thinking levels for every model on this route. */
-	thinkingLevels?: ThinkingLevel[];
-}
-
-export interface ModelFamily {
-	id: string;
-	displayName: string;
-	routes: RouteSpec[];
-}
-
-export interface RelayRouteSpec {
-	familyId: string;
-	route: RouteSpec;
-}
-
-export interface FamiliesConfig {
+export interface ProvidersConfig {
 	version: number;
 	relays: RelaySpec[];
-	families: ModelFamily[];
-	autoFailover: boolean;
-	autoRetry: boolean;
 	usdCnyRate: number;
 }
 
@@ -148,14 +111,8 @@ export interface TestResult {
 	error: string | null;
 }
 
-export const FAMILY_LABELS: Record<string, string> = { deepseek: "DeepSeek", kimi: "Kimi", glm: "GLM", auto: "Auto" };
-
 export function blankRelay(): RelaySpec {
 	return { id: "", name: "", baseUrl: "", apiKey: "", protocol: DEFAULT_RELAY_PROTOCOL, timeoutSeconds: 300, enabled: true, billingAccountId: "", excludedModelIds: [] };
-}
-
-export function blankRoute(relayId = ""): RouteSpec {
-	return { id: "", relayId, enabled: true, models: [blankModel()], streaming: true, tools: true, vision: false, reasoning: false };
 }
 
 /** Keeps the last four characters visible, the way API keys are shown elsewhere. */
@@ -175,15 +132,13 @@ export function maskBaseUrl(baseUrl: string): string {
 	}
 }
 
-const hasFamily = (config: FamiliesConfig | undefined, id: string) => !!config?.families?.some((family) => family.id === id);
-
 /**
  * Owns provider/model configuration. The picker and settings page share
  * this state so both stay in sync without extra invokes.
  */
-export function useModelFamilies() {
+export function useProviders() {
 	const mutationPending = useRef(false);
-	const [config, setConfig] = useState<FamiliesConfig>();
+	const [config, setConfig] = useState<ProvidersConfig>();
 	const [offers, setOffers] = useState<RuntimeOffer[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string>();
@@ -192,7 +147,7 @@ export function useModelFamilies() {
 		setLoading(true); setError(undefined);
 		try {
 			const [next, runtime] = await Promise.all([
-				invoke<FamiliesConfig>("list_model_families"),
+				invoke<ProvidersConfig>("list_providers"),
 				invoke<RuntimeOffer[]>("list_model_runtime"),
 			]);
 			setConfig(next); setOffers(runtime);
@@ -207,7 +162,7 @@ export function useModelFamilies() {
 		mutationPending.current = true;
 		setError(undefined);
 		try {
-			const next = await invoke<FamiliesConfig>(command, args);
+			const next = await invoke<ProvidersConfig>(command, args);
 			// Provider keys come from Rust's sanitiser, so re-read the runtime view
 			// instead of rebuilding it here.
 			const runtime = await invoke<RuntimeOffer[]>("list_model_runtime");
@@ -219,17 +174,8 @@ export function useModelFamilies() {
 		} finally { mutationPending.current = false; }
 	}, []);
 
-	// Built-in families always render first in their fixed order; families the
-	// user created later follow in creation order.
-	const families = useMemo(() => {
-		const stored = config?.families ?? [];
-		const builtIn = FAMILY_IDS.map((id) => stored.find((family) => family.id === id) ?? { id, displayName: FAMILY_LABELS[id], routes: [] });
-		return [...builtIn, ...stored.filter((family) => !(FAMILY_IDS as readonly string[]).includes(family.id))];
-	}, [config]);
-	const complete = FAMILY_IDS.every((id) => hasFamily(config, id));
-
 	return {
-		config, families, relays: config?.relays ?? [], offers, loading, error, complete,
+		config, relays: config?.relays ?? [], offers, loading, error,
 		fallback: false,
 		usdCnyRate: config?.usdCnyRate ?? 7.2,
 		refresh,
@@ -239,7 +185,7 @@ export function useModelFamilies() {
 		saveRelay: async (relay: RelaySpec, testRequestIds: string[] = []) => {
 			setError(undefined);
 			try {
-				const next = await invoke<FamiliesConfig>("save_relay", { relay, testRequestIds });
+				const next = await invoke<ProvidersConfig>("save_relay", { relay, testRequestIds });
 				const runtime = await invoke<RuntimeOffer[]>("list_model_runtime");
 				setConfig(next); setOffers(runtime);
 				return next.relays.find((item) => item.name.trim().toLowerCase() === relay.name.trim().toLowerCase());
@@ -250,7 +196,6 @@ export function useModelFamilies() {
 		deleteRelay: (relayId: string) => run("delete_relay", { relayId }),
 		setRelayEnabled: (relayId: string, enabled: boolean) => run("set_relay_enabled", { relayId, enabled }),
 		setUsdCnyRate: (rate: number) => run("set_usd_cny_rate", { rate }),
-		createFamily: (id: string, displayName: string) => run("create_family", { id, displayName }),
 		test: async (baseUrl: string, apiKey: string, modelId: string, timeoutSeconds: number, requestId?: string, protocol?: RelayProtocol, relay?: RelaySpec, draft = false) => {
 			const result = relay
 				? await invoke<TestResult>("test_settings_connection", { relay: { ...relay, baseUrl, apiKey, timeoutSeconds, protocol }, modelId, requestId: requestId ?? crypto.randomUUID(), draft })

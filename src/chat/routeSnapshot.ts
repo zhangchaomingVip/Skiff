@@ -1,14 +1,11 @@
 import type { ChatMessage, ModelInfo, RouteSnapshot } from "./types";
-import type { RuntimeOffer } from "./modelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
 
-/** Copy only non-secret route and price metadata into an immutable reply snapshot. */
+/** Copy only non-secret provider and price metadata into an immutable reply snapshot. */
 export function snapshotForOffer(offer: RuntimeOffer): RouteSnapshot {
 	return {
 		offerId: offer.offerId,
-		routeId: offer.routeId,
 		providerKey: offer.providerKey,
-		familyId: offer.familyId,
-		familyName: offer.familyName,
 		modelId: offer.modelId,
 		alias: offer.alias,
 		relayId: offer.relayId,
@@ -27,8 +24,7 @@ export function snapshotForResponse(response: { provider?: string; model?: strin
 	const provider = response.provider ?? current?.provider;
 	const modelId = response.model ?? current?.modelId ?? current?.id;
 	if (!provider || !modelId) return undefined;
-	const offer = offers.find((candidate) => candidate.providerKey === provider && candidate.modelId === modelId && (!current?.routeId || candidate.routeId === current.routeId))
-		?? offers.find((candidate) => candidate.providerKey === provider && candidate.modelId === modelId);
+	const offer = offers.find((candidate) => candidate.providerKey === provider && candidate.modelId === modelId);
 	return offer ? snapshotForOffer(offer) : undefined;
 }
 

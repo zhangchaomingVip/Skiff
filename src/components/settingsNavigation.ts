@@ -20,4 +20,4 @@ export type SettingsDeferred = Partial<Record<SettingsCategory | "prompt", strin
 export const isMacPlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** Precise, in-dialog destination; never persisted as a routing preference. */
-export type SettingsLocation = { familyId?: string; relayId?: string; modelId?: string };
+export type SettingsLocation = { relayId?: string; modelId?: string };

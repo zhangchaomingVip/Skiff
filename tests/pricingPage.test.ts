@@ -240,10 +240,10 @@ test("price sync refills only the price fields of catalog-known models", () => {
 	];
 	const stale = { modelId: "kimi-k2.7-code", alias: "", inputCost: 6.84, outputCost: 28.8, cacheReadCost: 6.84, cacheWriteCost: 6.84, currency: "CNY" as const, contextWindow: 131072, maxTokens: 8192, vision: false };
 	const entries = [
-		{ familyId: "kimi", model: stale },
-		{ familyId: "deepseek", model: { ...stale, modelId: "deepseek-flash" } },
-		{ familyId: "glm", model: { ...stale, modelId: "glm-5.1" } },
-		{ familyId: "kimi", model: { ...stale, modelId: "  " } },
+		{ model: stale },
+		{ model: { ...stale, modelId: "deepseek-flash" } },
+		{ model: { ...stale, modelId: "glm-5.1" } },
+		{ model: { ...stale, modelId: "  " } },
 	];
 	const synced = syncModelPrices(entries, catalog, 7.2);
 	assert.deepEqual(synced.matched, ["kimi-k2.7-code", "deepseek-flash"]);
@@ -266,14 +266,12 @@ test("price sync refills only the price fields of catalog-known models", () => {
 });
 
 
-test("reference price sync ignores display families and never changes model identity or capabilities", () => {
+test("reference price sync matches by API id and never changes model identity or capabilities", () => {
 	const model = { modelId: "vendor/gpt-custom", alias: "Private", currency: "USD" as const, inputCost: 9, outputCost: 18, cacheReadCost: 3, cacheWriteCost: 9, contextWindow: 65536, maxTokens: 2048, vision: true, tools: false };
 	const reference = { provider: "openai", modelId: model.modelId, name: "Reference", inputCost: 1, outputCost: 2, cacheReadCost: 0.2, cacheWriteCost: 1, currency: "USD", contextWindow: 1, maxTokens: 1, vision: false, tools: true, reasoning: false, status: null };
-	for (const familyId of [undefined, "", "unrelated-family"]) {
-		const result = syncModelPrices([{ familyId, model }], [reference], 7.2);
-		assert.deepEqual(result.matched, [model.modelId]);
-		assert.deepEqual(result.entries[0].model, { ...model, currency: "CNY", inputCost: 7.2, outputCost: 14.4, cacheReadCost: 1.44, cacheWriteCost: 7.2 });
-	}
+	const result = syncModelPrices([{ model }], [reference], 7.2);
+	assert.deepEqual(result.matched, [model.modelId]);
+	assert.deepEqual(result.entries[0].model, { ...model, currency: "CNY", inputCost: 7.2, outputCost: 14.4, cacheReadCost: 1.44, cacheWriteCost: 7.2 });
 	const unknown = { ...model, modelId: "gpt-custom-uncensored" };
 	assert.equal(syncModelPrices([{ model: unknown }], [reference], 7.2).entries[0].model, unknown);
 	const duplicate = { ...reference, provider: "other", inputCost: 999 };

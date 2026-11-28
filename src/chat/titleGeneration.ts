@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { DERIVE_TITLE_MAX_LENGTH } from "./conversationDisplay";
-import { resolveSelection, type RuntimeOffer } from "./modelFamilies";
+import { resolveSelection, type RuntimeOffer } from "./modelOffers";
 import { splitAttachments } from "./textAttachments";
 import type { ChatMessage } from "./types";
 

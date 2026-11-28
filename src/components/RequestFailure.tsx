@@ -1,5 +1,5 @@
 import type { SessionState } from "../chat/types";
-import { classifyProviderFailure } from "../chat/modelFamilies";
+import { classifyProviderFailure } from "../chat/modelOffers";
 import { ProcessDisclosure } from "./ProcessDisclosure";
 import { ToolDetailSection, ToolDetailText } from "./ToolDetailSection";
 import { Button } from "./ui";

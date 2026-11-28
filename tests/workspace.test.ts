@@ -13,13 +13,15 @@ test("selected model keeps legacy provider/id and optional pinned offer identity
 
 test("route snapshot metadata is normalized and strips unknown or malformed fields", () => {
 	assert.deepEqual(normalizeRouteSnapshots([{
-		offerId: "route/deepseek-chat", providerKey: "provider", familyId: "deepseek", familyName: "DeepSeek", modelId: "deepseek-chat",
+		offerId: "route/deepseek-chat", providerKey: "provider", modelId: "deepseek-chat",
 		relayId: "r1", relayName: "官方", billingAccountId: "wallet-a", currency: "CNY", inputCost: 1, outputCost: 4,
 		apiKey: "must-drop",
 	}, null, { providerKey: "broken" }]), [{
-		offerId: "route/deepseek-chat", providerKey: "provider", familyId: "deepseek", familyName: "DeepSeek", modelId: "deepseek-chat",
+		offerId: "route/deepseek-chat", providerKey: "provider", modelId: "deepseek-chat",
 		relayId: "r1", relayName: "官方", billingAccountId: "wallet-a", currency: "CNY", inputCost: 1, outputCost: 4,
 	}, null, null]);
+	assert.deepEqual(normalizeRouteSnapshots([{ providerKey: "provider", modelId: "m", relayId: "r1", relayName: "官方", currency: "CNY", inputCost: 1, outputCost: 4, familyId: "deepseek", familyName: "DeepSeek" }])?.[0],
+		{ providerKey: "provider", modelId: "m", relayId: "r1", relayName: "官方", currency: "CNY", inputCost: 1, outputCost: 4 }, "v6 family fields are dropped from old snapshots");
 	assert.equal(normalizeRouteSnapshots("bad"), undefined);
 });
 

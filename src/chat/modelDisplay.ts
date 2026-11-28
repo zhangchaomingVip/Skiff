@@ -1,19 +1,6 @@
 import type { BrandName } from "../components/BrandIcon";
 import type { ChatMessage, ModelInfo } from "./types";
 
-/** Families whose marks ship with the app. */
-const FAMILY_BRANDS: { id: BrandName; label: string }[] = [
-	{ id: "deepseek", label: "DeepSeek" },
-	{ id: "kimi", label: "Kimi" },
-	{ id: "glm", label: "GLM" },
-];
-
-/** Resolves a pi provider key (skiff-<family>-<channel>) back to its family. */
-export function familyFromProvider(provider?: string): { id: BrandName; label: string } | undefined {
-	if (!provider?.startsWith("skiff-")) return undefined;
-	return FAMILY_BRANDS.find((family) => provider.startsWith(`skiff-${family.id}-`));
-}
-
 /** Brand mark for a provider/model, matched on any identifying string. */
 export function modelBrand(...parts: (string | undefined)[]): BrandName | undefined {
 	const text = parts.filter(Boolean).join(" ").toLowerCase();

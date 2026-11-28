@@ -16,10 +16,9 @@ import { usePiSessions } from "./chat/usePiSessions";
 import { useSessionRef } from "./chat/useSessionValue";
 import { showVoyageIcon } from "./taskbarIcon";
 import { MAX_PROJECTS, isArchived, isHiddenProject, useWorkspace, visibleConversations, visibleProjects } from "./chat/workspace";
-import { useModelFamilies } from "./chat/useModelFamilies";
-import { ModelFamilyContext } from "./chat/familyContext";
-import { familyFromProvider } from "./chat/modelDisplay";
-import { reconcile } from "./chat/modelFamilies";
+import { useProviders } from "./chat/useProviders";
+import { ModelContext } from "./chat/modelContext";
+import { reconcile } from "./chat/modelOffers";
 import type { ModelInfo } from "./chat/types";
 import { VoyageWorkspace, useVoyagePanel } from "./components/VoyageWorkspace";
 import { Sidebar } from "./components/Sidebar";
@@ -77,8 +76,8 @@ export default function App() {
 	// opened, so an open chat never keeps its project looking selected.
 	const [selectedProjectId, setSelectedProjectId] = useState<string>();
 	const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>();
-	const modelFamilies = useModelFamilies();
-	const pool = usePiSessions(activeChat?.id, visibleChats, shownProjects, modelFamilies.offers, { config: modelFamilies.error ? undefined : modelFamilies.config, ready: !modelFamilies.loading, deferReload: !!settingsCategory }, library.updateChat);
+	const providerConfig = useProviders();
+	const pool = usePiSessions(activeChat?.id, visibleChats, shownProjects, providerConfig.offers, { config: providerConfig.error ? undefined : providerConfig.config, ready: !providerConfig.loading, deferReload: !!settingsCategory }, library.updateChat);
 	useProjectGitActivity(pool.messages, pool.agentRunningIds, allChats, shownProjects);
 	const { session } = pool;
 	const { state, connected, actions } = session;
@@ -146,7 +145,7 @@ export default function App() {
 	const search = useWebSearch(actions, connected, session.reconnect, session.owner, session.isCurrent);
 	const busy = state.isStreaming || session.pending;
 	const [recentOfferIds, setRecentOfferIds] = useState<string[]>(loadRecentOffers);
-	const validOfferIds = useMemo(() => new Set(modelFamilies.offers.map((offer) => offer.offerId).filter((id): id is string => !!id)), [modelFamilies.offers]);
+	const validOfferIds = useMemo(() => new Set(providerConfig.offers.map((offer) => offer.offerId).filter((id): id is string => !!id)), [providerConfig.offers]);
 	useEffect(() => {
 		const pruned = normalizeRecentOfferIds(recentOfferIds, validOfferIds);
 		if (pruned.length !== recentOfferIds.length || pruned.some((id, index) => id !== recentOfferIds[index])) setRecentOfferIds(pruned);
@@ -154,8 +153,8 @@ export default function App() {
 	}, [recentOfferIds, validOfferIds]);
 	const orderedOffers = useMemo(() => {
 		const rank = new Map(recentOfferIds.map((id, index) => [id, index]));
-		return modelFamilies.offers.map((offer, index) => ({ offer, index })).sort((a, b) => (rank.get(a.offer.offerId ?? "") ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.offer.offerId ?? "") ?? Number.MAX_SAFE_INTEGER) || a.index - b.index).map(({ offer }) => offer);
-	}, [modelFamilies.offers, recentOfferIds]);
+		return providerConfig.offers.map((offer, index) => ({ offer, index })).sort((a, b) => (rank.get(a.offer.offerId ?? "") ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.offer.offerId ?? "") ?? Number.MAX_SAFE_INTEGER) || a.index - b.index).map(({ offer }) => offer);
+	}, [providerConfig.offers, recentOfferIds]);
 	const pendingRecentOffer = useSessionRef<{ id: string; assistantCount: number }>(session.owner, () => undefined);
 	useEffect(() => {
 		const assistantCount = state.messages.filter((message) => message.role === "assistant").length;
@@ -176,9 +175,9 @@ export default function App() {
 	const settingsRestrictions = useMemo<SettingsRestrictions>(() => ({
 		browser: locked ? "正在加载对话，请稍后再试" : undefined,
 		prompt: locked ? "正在加载对话，请稍后再试" : undefined,
-		providers: locked || modelFamilies.loading ? "正在加载对话或更新配置，请稍后再试" : undefined,
+		providers: locked || providerConfig.loading ? "正在加载对话或更新配置，请稍后再试" : undefined,
 		archives: locked ? "正在加载对话或切换工作区，请稍后再试" : undefined,
-	}), [locked, modelFamilies.loading]);
+	}), [locked, providerConfig.loading]);
 	const settingsDeferred = useMemo<SettingsDeferred>(() => ({
 		browser: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
 		prompt: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
@@ -292,15 +291,15 @@ export default function App() {
 			library.deleteProject(id);
 		});
 	}, [allChats, library, navigationDisabled, pool.canClose]);
-	const displayModels = useMemo(() => modelFamilies.fallback ? state.availableModels : orderedOffers.length ? reconcile(state.model, orderedOffers, state.availableModels) : [], [state.model, state.availableModels, orderedOffers, modelFamilies.fallback]);
+	const displayModels = useMemo(() => providerConfig.fallback ? state.availableModels : orderedOffers.length ? reconcile(state.model, orderedOffers, state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback]);
 	const displayModel = activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
 	const pricingModels = useMemo(() => {
-		if (modelFamilies.fallback) return state.availableModels;
+		if (providerConfig.fallback) return state.availableModels;
 		return orderedOffers.map((offer): ModelInfo => ({
-			provider: offer.providerKey, id: offer.modelId, modelId: offer.modelId, name: offer.alias || offer.modelId, offerId: offer.offerId, routeId: offer.routeId, familyId: offer.familyId, familyName: offer.familyName, relayId: offer.relayId, providerName: offer.relayName,
+			provider: offer.providerKey, id: offer.modelId, modelId: offer.modelId, name: offer.alias || offer.modelId, offerId: offer.offerId, relayId: offer.relayId, providerName: offer.relayName,
 			cost: { input: offer.inputCost, output: offer.outputCost, cacheRead: offer.cacheReadCost, cacheWrite: offer.cacheWriteCost }, currency: offer.currency,
 		}));
-	}, [orderedOffers, modelFamilies.fallback, state.availableModels]);
+	}, [orderedOffers, providerConfig.fallback, state.availableModels]);
 	const selectModel = useCallback(async (model: ModelInfo) => {
 		const selected = await actions.setModel(model);
 		if (selected && session.isCurrent() && model.offerId) setRecentOfferIds((ids) => rememberOffer(ids, model.offerId!, validOfferIds));
@@ -327,7 +326,7 @@ export default function App() {
 		// was last opened. New chats should inherit the model that is actually
 		// active in the current session, rather than replaying that stale ID and
 		// making pi reject the new session during startup.
-		const selectedModel = !modelFamilies.error && !modelFamilies.loading && displayModel && modelFamilies.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
+		const selectedModel = !providerConfig.error && !providerConfig.loading && displayModel && providerConfig.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
 			provider: displayModel.provider,
 			id: displayModel.id,
 			modelId: displayModel.modelId ?? displayModel.id,
@@ -342,7 +341,7 @@ export default function App() {
 		library.createChat(activeProject.id, selectedModel, new Set(allChats.filter((chat) => !pool.canClose(chat.id) || hasDraft(drafts.get(chat.id))).map((chat) => chat.id)));
 		if (reuseEmptyDraft) session.reconnect(selectedModel ? { provider: selectedModel.provider, id: selectedModel.id, modelId: selectedModel.modelId ?? selectedModel.id,  ...(selectedModel.offerId ? { offerId: selectedModel.offerId } : {}) } : undefined);
 		if (window.innerWidth <= 760) setSidebarOpen(false);
-	}, [library, navigationDisabled, activeProject, activeChat, displayModel, modelFamilies.offers, modelFamilies.error, modelFamilies.loading, allChats, pool.canClose, session.reconnect]);
+	}, [library, navigationDisabled, activeProject, activeChat, displayModel, providerConfig.offers, providerConfig.error, providerConfig.loading, allChats, pool.canClose, session.reconnect]);
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
@@ -364,7 +363,7 @@ export default function App() {
 
 	const send = async (text: string, images?: ImageAttachment[], delivery?: Delivery) => {
 		if (!activeChat || lifecycleLock.current) return false;
-		if (!modelFamilies.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
+		if (!providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
 		const accepted = await actions.prompt(text, images, delivery);
 		if (accepted && displayModel?.offerId) pendingRecentOffer.current = { id: displayModel.offerId, assistantCount: state.messages.filter((message) => message.role === "assistant").length };
 		if (accepted) library.updateChat(activeChat.id, { updatedAt: Date.now() });
@@ -406,26 +405,17 @@ export default function App() {
 		setActivePreviewId((active) => active === id ? next[Math.min(index, next.length - 1)]?.id : active);
 	}, [previewTabs]);
 
-	// Selecting a channel updates the current session immediately; the dialog
-	// only needs to close, because changing the configuration must never restart
-	// a running conversation.
-	const familyContext = useMemo(() => ({
+	// Selecting a provider model updates the current session immediately; the
+	// dialog only needs to close, because changing the configuration must never
+	// restart a running conversation.
+	const modelContext = useMemo(() => ({
 		configurationHint: session.modelBlocked,
 		models: displayModels,
 		pricingModels,
 		current: displayModel,
 		select: selectModel,
-		familyOf: (model: ModelInfo) => {
-			// Route keys are opaque: resolve the family through the offers first.
-			const offer = modelFamilies.offers.find((offer) => (model.offerId && offer.offerId === model.offerId) || (model.routeId && offer.routeId === model.routeId && offer.modelId === model.id) || (offer.providerKey === model.provider && offer.modelId === model.id));
-			if (offer) return { id: offer.familyId, name: offer.familyName };
-			const owner = familyFromProvider(model.provider);
-			if (!owner) return undefined;
-			const family = modelFamilies.families.find((item) => item.id === owner.id);
-			return { id: owner.id, name: family?.displayName ?? owner.label };
-		},
 		manage: () => openSettings("providers"),
-	}), [modelFamilies.offers, modelFamilies.families, displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked]);
+	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked]);
 
 	// The header belongs to the chat column so the rail divider can run from the
 	// title bar to the bottom edge, the way Codex splits its panes. The folder mark
@@ -453,10 +443,10 @@ export default function App() {
 	</>;
 
 	// Code and Design mount settings in different shells; both render this one element.
-	const settingsWorkspace = settingsCategory && <SettingsWorkspace onRetryModels={() => void modelFamilies.refresh()} initialCategory={settingsCategory} images={generationStudio.images} videos={generationStudio.videos} prompt={{ sessionPath: session.sessionFile, onSaved: () => { setSettingsCategory(undefined); session.reconnect(); } }} restrictions={settingsRestrictions} deferred={settingsDeferred} providers={{ configError: modelFamilies.error, relays: modelFamilies.relays, families: modelFamilies.families, usdCnyRate: modelFamilies.usdCnyRate, onPreviewBatch: modelFamilies.previewRelayBatch, onBatch: modelFamilies.batchRelays, onSaveRelay: modelFamilies.saveRelay, onDeleteRelay: modelFamilies.deleteRelay, onSetRelayEnabled: modelFamilies.setRelayEnabled, onTest: modelFamilies.test, onCancelTest: modelFamilies.cancelTest, onDiscover: modelFamilies.discover, onCreateFamily: modelFamilies.createFamily }} statistics={{ chats: allChats, projects: library.workspace?.projects ?? [], offers: modelFamilies.offers, workspaceMode }} archives={{ chats: archivedChats, projects: library.workspace?.projects ?? [], busy: locked, canClose: pool.canClose, onRestore: restoreArchivedChat, onDelete: deleteArchivedChat }} search={search} onCategoryChange={rememberSettingsCategory} onClose={() => setSettingsCategory(undefined)} />;
+	const settingsWorkspace = settingsCategory && <SettingsWorkspace onRetryModels={() => void providerConfig.refresh()} initialCategory={settingsCategory} images={generationStudio.images} videos={generationStudio.videos} prompt={{ sessionPath: session.sessionFile, onSaved: () => { setSettingsCategory(undefined); session.reconnect(); } }} restrictions={settingsRestrictions} deferred={settingsDeferred} providers={{ configError: providerConfig.error, relays: providerConfig.relays, usdCnyRate: providerConfig.usdCnyRate, onPreviewBatch: providerConfig.previewRelayBatch, onBatch: providerConfig.batchRelays, onSaveRelay: providerConfig.saveRelay, onDeleteRelay: providerConfig.deleteRelay, onSetRelayEnabled: providerConfig.setRelayEnabled, onTest: providerConfig.test, onCancelTest: providerConfig.cancelTest, onDiscover: providerConfig.discover }} statistics={{ chats: allChats, projects: library.workspace?.projects ?? [], offers: providerConfig.offers, workspaceMode }} archives={{ chats: archivedChats, projects: library.workspace?.projects ?? [], busy: locked, canClose: pool.canClose, onRestore: restoreArchivedChat, onDelete: deleteArchivedChat }} search={search} onCategoryChange={rememberSettingsCategory} onClose={() => setSettingsCategory(undefined)} />;
 
 	return (
-		<ModelFamilyContext.Provider value={familyContext}>
+		<ModelContext.Provider value={modelContext}>
 		{pool.runtimes}
 		<div className={`app ${sidebarOpen || settingsCategory ? "with-sidebar" : ""} ${settingsCategory ? "settings-open" : ""}`} data-workspace-mode={workspaceMode}>
 			<TitleBar nav={<TitleBarNav>{!settingsCategory && <WorkspaceModeSwitcher mode={workspaceMode} onChange={switchWorkspaceMode} />}</TitleBarNav>} />
@@ -481,7 +471,7 @@ export default function App() {
 			{retrieval.historyView && <HistorySearchDialog {...retrieval.historyView} onClose={retrieval.closeHistory} />}
 			{shownProjects.length > MAX_PROJECTS ? <ProjectListLimit projects={shownProjects} onRemove={(ids) => { for (const id of ids) library.hideProject(id); }} /> : projectDialogOpen && <ProjectDialog projects={shownProjects} hidden={hiddenProjects} onAdd={library.addProject} onRestore={library.restoreProject} onClose={() => setProjectDialogOpen(false)} />}
 		</div>
-		</ModelFamilyContext.Provider>
+		</ModelContext.Provider>
 	);
 }
 

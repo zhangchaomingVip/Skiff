@@ -1,13 +1,13 @@
-import type { ModelFamily, RelaySpec } from "./useModelFamilies";
+import type { RelaySpec } from "./useProviders";
 import { providerSourceLabel } from "./settingsModels";
 
 export type SettingsTestRecord = {
 	relayId: string; modelId: string; completedAt: number; configVersion: string;
 	ok: boolean; latencyMs: number; status: number | null; errorCategory: string | null; configChanged: boolean;
 };
-export type SettingsUsage = { relayId: string; routeId: string; usedAt: number };
+export type SettingsUsage = { relayId: string; usedAt: number };
 export type SettingsMetadata = { version: number; tests: SettingsTestRecord[]; usage: SettingsUsage[] };
-export type RelayBatchPreview = { token: string; names: string[]; routeCount: number };
+export type RelayBatchPreview = { token: string; names: string[]; modelCount: number };
 export type BatchOperation = "enable" | "disable" | "delete";
 export type ProviderSort = "config" | "name" | "recent" | "status";
 export const PROVIDER_GROUPS = ["官方直连", "中转", "本机", "自定义"] as const;
@@ -56,6 +56,6 @@ export function settingsTestDisplay(test?: SettingsTestRecord, now = Date.now())
 	if (test.configChanged) return { label: "需重新测试", title: detail, tone: "muted" as const };
 	return { label: `${test.ok ? "✓" : "×"} ${test.latencyMs} ms · ${relative}`, title: detail, tone: test.ok ? "success" as const : "error" as const };
 }
-export function providerBatchImpact(relays: readonly RelaySpec[], _families: readonly ModelFamily[], ids: readonly string[]) {
-	return { names: relays.filter((relay) => ids.includes(relay.id)).map((relay) => relay.name), routeCount: relays.filter((relay) => ids.includes(relay.id)).reduce((count, relay) => count + (relay.models?.length ?? 0), 0) };
+export function providerBatchImpact(relays: readonly RelaySpec[], ids: readonly string[]) {
+	return { names: relays.filter((relay) => ids.includes(relay.id)).map((relay) => relay.name), modelCount: relays.filter((relay) => ids.includes(relay.id)).reduce((count, relay) => count + (relay.models?.length ?? 0), 0) };
 }

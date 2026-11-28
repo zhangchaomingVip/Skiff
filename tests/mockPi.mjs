@@ -52,8 +52,8 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 	let sequence = 0;
 	let failSend = false;
 	let settleOnNextClearQueue = false;
-	const providerKey = (familyId, relayId) => `skiff-relay-${relayId}-${familyId}`;
-	// Families ship with two DeepSeek routes (over two relays) so QA can exercise the switcher.
+	// pi's thinking levels, lowest first; the ladder a model can advertise.
+	const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"];
 	const referencePrices = { models: [], stale: false, fail: false };
 	const discovery = { models: undefined };
 	const relays = [
@@ -61,65 +61,52 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		{ id: "r2", name: "硅基低价", baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-mock-1111efgh", timeoutSeconds: 60, enabled: true, billingAccountId: "wallet-b" },
 		{ id: "r3", name: "官方", baseUrl: "https://api.moonshot.cn/v1", apiKey: "sk-mock-2222ijkl", timeoutSeconds: 60, enabled: true, billingAccountId: "wallet-a" },
 	];
-	const route = (familyId, relayId, models, capabilities = {}) => ({ id: `route-${familyId}-${relayId}`, relayId, enabled: true, models, streaming: true, tools: true, vision: false, reasoning: false, ...capabilities });
-	const families = [
-		{ id: "deepseek", displayName: "DeepSeek", routes: [
-			route("deepseek", "r1", [
-				{ modelId: "deepseek-flash", alias: "", inputCost: 1, outputCost: 4, cacheReadCost: 1, cacheWriteCost: 1, currency: "CNY", maxTokens: 4096, contextWindow: 32000 },
-				{ modelId: "deepseek-chat", alias: "", inputCost: 0.3, outputCost: 1.2, cacheReadCost: 0.3, cacheWriteCost: 0.3, currency: "CNY", maxTokens: 8192, contextWindow: 128000 },
-				{ modelId: "deepseek-reasoner", alias: "", inputCost: 5, outputCost: 20, cacheReadCost: 5, cacheWriteCost: 5, currency: "USD", maxTokens: 16384, contextWindow: 256000, thinkingLevels: ["minimal", "low", "medium", "high", "xhigh", "max"] },
-			], { reasoning: true }),
-			route("deepseek", "r2", [{ modelId: "deepseek-ai/DeepSeek-V3", alias: "", inputCost: 0.14, outputCost: 0.28, cacheReadCost: 0.14, cacheWriteCost: 0.14, currency: "CNY", maxTokens: 8192, contextWindow: 128000 }]),
-		] },
-		{ id: "kimi", displayName: "Kimi", routes: [
-			route("kimi", "r3", [{ modelId: "kimi-k2", alias: "", inputCost: 0.6, outputCost: 2.4, cacheReadCost: 0.6, cacheWriteCost: 0.6, currency: "CNY", maxTokens: 8192, contextWindow: 128000 }], { reasoning: true }),
-		] },
-		{ id: "glm", displayName: "GLM", routes: [
-			route("glm", "r2", [{ modelId: "glm-5.2", alias: "", inputCost: 1, outputCost: 4, cacheReadCost: 1, cacheWriteCost: 1, currency: "CNY", maxTokens: 8192, contextWindow: 128000 }, { modelId: "glm-5.1", alias: "", inputCost: 0.8, outputCost: 3, cacheReadCost: 0.8, cacheWriteCost: 0.8, currency: "CNY", maxTokens: 8192, contextWindow: 128000 }]),
-		] },
-		{ id: "auto", displayName: "Auto", routes: [] },
+	// Provider-owned models: capabilities, prices and limits live on the model itself.
+	const model = (modelId, overrides = {}) => ({ modelId, alias: "", inputCost: 1, outputCost: 4, cacheReadCost: 1, cacheWriteCost: 1, currency: "CNY", maxTokens: 4096, contextWindow: 32000, enabled: true, streaming: true, tools: true, reasoning: false, vision: false, thinkingLevels: ["minimal", "low", "medium", "high"], ...overrides });
+	const deepseekChat = (overrides = {}) => model("deepseek-chat", { inputCost: 0.3, outputCost: 1.2, cacheReadCost: 0.3, cacheWriteCost: 0.3, maxTokens: 8192, contextWindow: 128000, ...overrides });
+	const deepseekFlash = (overrides = {}) => model("deepseek-flash", { ...overrides });
+	relays[0].models = [
+		deepseekFlash({ reasoning: true }),
+		deepseekChat({ reasoning: true }),
+		model("deepseek-reasoner", { inputCost: 5, outputCost: 20, cacheReadCost: 5, cacheWriteCost: 5, currency: "USD", maxTokens: 16384, contextWindow: 256000, reasoning: true, thinkingLevels: [...THINKING_LEVELS] }),
 	];
+	relays[1].models = [
+		model("deepseek-ai/DeepSeek-V3", { inputCost: 0.14, outputCost: 0.28, cacheReadCost: 0.14, cacheWriteCost: 0.14, maxTokens: 8192, contextWindow: 128000 }),
+		model("glm-5.2", { maxTokens: 8192, contextWindow: 128000 }),
+		model("glm-5.1", { inputCost: 0.8, outputCost: 3, cacheReadCost: 0.8, cacheWriteCost: 0.8, maxTokens: 8192, contextWindow: 128000 }),
+	];
+	relays[2].models = [model("kimi-k2", { inputCost: 0.6, outputCost: 2.4, cacheReadCost: 0.6, cacheWriteCost: 0.6, maxTokens: 8192, contextWindow: 128000, reasoning: true })];
 	if (fixture) {
-		families[0].routes[1].models.push({ ...families[0].routes[0].models[1], inputCost: .14, outputCost: .28 });
-		if (fixture === "archive") families[0].routes[0].models.find((model) => model.modelId === "deepseek-chat").alias = "Skiff Long Model Alias For Layout Testing";
+		relays[1].models.splice(1, 0, deepseekChat({ inputCost: 0.14, outputCost: 0.28 }));
+		if (fixture === "archive") relays[0].models.find((entry) => entry.modelId === "deepseek-chat").alias = "Skiff Long Model Alias For Layout Testing";
 		delete relays[2].billingAccountId;
-		if (fixture === "authorization") families[0].routes[1].reasoning = true;
-		if (fixture === "empty") families.forEach((family) => { family.routes = []; });
+		if (fixture === "authorization") for (const entry of relays[1].models) if (entry.modelId === "deepseek-ai/DeepSeek-V3" || entry.modelId === "deepseek-chat") entry.reasoning = true;
+		if (fixture === "empty") for (const relay of relays) relay.models = [];
 		if (fixture === "single" || fixture === "multi") {
 			const modelId = fixture === "single" ? "deepseek-flash" : "deepseek-chat";
-			families[0].routes.forEach((item) => { item.models = item.models.filter((model) => model.modelId === modelId); });
-			families.slice(1).forEach((family) => { family.routes = []; });
+			for (const relay of relays) relay.models = relay.models.filter((entry) => entry.modelId === modelId);
 		}
-		if (fixture === "unknown") families.filter((family) => family.id !== "kimi").forEach((family) => { family.routes = []; });
+		if (fixture === "unknown") { relays[0].models = []; relays[1].models = []; }
 	}
 	if (fixture === "settings-info") {
 		relays[1].protocol = "anthropic";
 		relays[1].timeoutSeconds = 123;
 		relays[1].excludedModelIds = ["excluded/deepseek-flash"];
-		families[0].routes[0].models = [families[0].routes[0].models[1]];
-		families[0].routes[1].models = ["excluded/deepseek-flash", "first/deepseek-v4.1-flash", "second/deepseek-v4.1-flash", "manual-history"].map((modelId, index) => ({ ...families[0].routes[0].models[0], modelId, alias: index === 3 ? "历史手动模型" : "", inputCost: index, outputCost: index * 2, currency: index % 2 ? "USD" : "CNY" }));
-		relays.push({ ...relays[0], id: "local", name: "本机服务", baseUrl: "http://localhost:11434/v1", apiKey: "", enabled: false });
-		relays.push({ ...relays[0], id: "custom", name: "自定义端点", baseUrl: "https://unknown.example.com/v1", enabled: false });
-		families[0].routes.push(route("deepseek", "custom", [{ ...families[0].routes[0].models[0], modelId: "deepseek-flash" }]));
-		families[1].routes.push(route("kimi", "local", []));
-		families[3].routes = [route("auto", "r2", [{ ...families[0].routes[0].models[0], modelId: "excluded/deepseek-flash" }])];
+		relays[0].models = [deepseekChat()];
+		relays[1].models = ["excluded/deepseek-flash", "first/deepseek-v4.1-flash", "second/deepseek-v4.1-flash", "manual-history"].map((modelId, index) => deepseekChat({ modelId, alias: index === 3 ? "历史手动模型" : "", inputCost: index, outputCost: index * 2, currency: index % 2 ? "USD" : "CNY" }));
+		relays.push({ ...relays[0], id: "local", name: "本机服务", baseUrl: "http://localhost:11434/v1", apiKey: "", enabled: false, models: [] });
+		relays.push({ ...relays[0], id: "custom", name: "自定义端点", baseUrl: "https://unknown.example.com/v1", enabled: false, models: [deepseekFlash()] });
 	}
-	if (fixture === "picker") {
-		const sample = families[0].routes[0].models[0];
-		families[0].routes[0].models.push({ ...sample, modelId: "deepseek-v4-pro" });
-		families[0].routes[1].models.push(...["deepseek-v4-pro", "deepseek-flash", "deepseek-flash-1017"].map((modelId) => ({ ...sample, modelId })));
-		families[1].routes[0].models.push(...["kimi-k3", "kimi-k2.7-code"].map((modelId) => ({ ...sample, modelId })));
-		families[2].routes[0].models.push(...["glm-5.3", "glm-5.3-flash"].map((modelId) => ({ ...sample, modelId })));
-	}
-	// Convert legacy fixture input once; runtime and settings use provider-owned models.
-	for (const relay of relays) relay.models = families.flatMap((family) => family.routes.filter((route) => route.relayId === relay.id).flatMap((route) => route.models.map((model) => ({ ...model, familyId: family.id, enabled: route.enabled && !relay.excludedModelIds?.includes(model.modelId), streaming: route.streaming, tools: route.tools, vision: model.vision ?? route.vision, reasoning: route.reasoning, thinkingLevels: model.thinkingLevels ?? route.thinkingLevels ?? ["minimal", "low", "medium", "high"], legacyRouteIds: [route.id], legacyProviderKeys: [providerKey(family.id, relay.id)] }))));
 	if (fixture === "picker") {
 		const sample = relays[0].models[0];
-		families.push({ id: "community", displayName: "社区模型", routes: [] });
+		relays[0].models.push(deepseekFlash({ modelId: "deepseek-v4-pro" }));
+		relays[1].models.push(...["deepseek-v4-pro", "deepseek-flash", "deepseek-flash-1017"].map((modelId) => deepseekFlash({ modelId })));
+		relays[2].models.push(...["kimi-k3", "kimi-k2.7-code"].map((modelId) => deepseekFlash({ modelId })));
+		relays[1].models.push(...["glm-5.3", "glm-5.3-flash"].map((modelId) => deepseekFlash({ modelId })));
 		relays[0].models.push(
 			...["deepseek-v4-1-flash-1017-uncensored", "deepseek-v4.1-flash-uncensored"].map((modelId) => ({ ...sample, modelId, contextWindow: 1_000_000, vision: true, inputCost: 1.08, outputCost: 4.32 })),
-			{ ...sample, modelId: "personal-model", familyId: "community" },
-			{ ...sample, modelId: "unlisted-model", familyId: "", inputCost: 0, outputCost: 0 },
+			{ ...sample, modelId: "personal-model" },
+			{ ...sample, modelId: "unlisted-model", inputCost: 0, outputCost: 0 },
 			{ ...sample, modelId: "disabled-model", enabled: false },
 		);
 		relays.push({ ...relays[0], id: "disabled-provider", name: "停用提供商", enabled: false, models: [{ ...sample, modelId: "disabled-provider-model" }] });
@@ -127,15 +114,13 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 	}
 	const relayOf = (relayId) => relays.find((relay) => relay.id === relayId);
 	// Same ladder pi uses: a level exists only when thinkingLevelMap declares it.
-	const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"];
 	const thinkingMap = (levels) => Object.fromEntries(THINKING_LEVELS.map((level) => [level, levels?.includes(level) ? level : null]));
-	const thinkingLevelsOf = (route, model) => route.reasoning ? ["off", ...THINKING_LEVELS.filter((level) => (model.thinkingLevels ?? route.thinkingLevels ?? THINKING_LEVELS.slice(0, 4)).includes(level))] : ["off"];
-	const familyRoutes = () => families.flatMap((family) => family.routes.map((route) => ({ family, route })));
-	const offers = () => relays.filter((relay) => relay.enabled).flatMap((relay) => relay.models.filter((model) => model.enabled).map((model) => ({ ...model, offerId: `${relay.id}/${model.modelId}`, familyName: families.find((family) => family.id === model.familyId)?.displayName ?? "未分组", relayId: relay.id, relayName: relay.name, providerKey: `skiff-relay-${relay.id}`, billingAccountId: relay.billingAccountId, priceMultiplier: relay.priceMultiplier, inputCost: model.inputCost * (relay.priceMultiplier ?? 1), outputCost: model.outputCost * (relay.priceMultiplier ?? 1), cacheReadCost: model.cacheReadCost * (relay.priceMultiplier ?? 1), cacheWriteCost: model.cacheWriteCost * (relay.priceMultiplier ?? 1), thinkingLevels: thinkingLevelsOf(model, model) })));
-	const familyModels = () => offers().map((offer) => ({ ...offer, provider: offer.providerKey, id: offer.modelId, name: offer.alias || offer.modelId, input: offer.vision ? ["text", "image"] : ["text"], cost: { input: offer.inputCost, output: offer.outputCost }, thinkingLevelMap: offer.reasoning ? thinkingMap(offer.thinkingLevels) : null }));
-	const models = familyModels();
+	const thinkingLevelsOf = (entry) => entry.reasoning ? ["off", ...THINKING_LEVELS.filter((level) => entry.thinkingLevels.includes(level))] : ["off"];
+	const offers = () => relays.filter((relay) => relay.enabled).flatMap((relay) => relay.models.filter((entry) => entry.enabled).map((entry) => ({ ...entry, offerId: `${relay.id}/${entry.modelId}`, relayId: relay.id, relayName: relay.name, providerKey: `skiff-relay-${relay.id}`, billingAccountId: relay.billingAccountId, priceMultiplier: relay.priceMultiplier, inputCost: entry.inputCost * (relay.priceMultiplier ?? 1), outputCost: entry.outputCost * (relay.priceMultiplier ?? 1), cacheReadCost: entry.cacheReadCost * (relay.priceMultiplier ?? 1), cacheWriteCost: entry.cacheWriteCost * (relay.priceMultiplier ?? 1), thinkingLevels: thinkingLevelsOf(entry) })));
+	const piModels = () => offers().map((offer) => ({ ...offer, provider: offer.providerKey, id: offer.modelId, name: offer.alias || offer.modelId, input: offer.vision ? ["text", "image"] : ["text"], cost: { input: offer.inputCost, output: offer.outputCost }, thinkingLevelMap: offer.reasoning ? thinkingMap(offer.thinkingLevels) : null }));
+	const models = piModels();
 	let usdCnyRate = 7.2;
-	const familiesConfig = () => ({ version: 6, relays: structuredClone(relays), usdCnyRate, families: families.map(({ routes, ...family }) => ({ ...family, routes: [] })) });
+	const providerConfig = () => ({ version: 7, relays: structuredClone(relays), usdCnyRate });
 	const persist = () => storage?.setItem("skiff.test.sessions", JSON.stringify(saved));
 	const emit = (instanceId, event) => {
 		for (const listener of listeners.values()) {
@@ -221,11 +206,11 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				return { repositoryRoot: "D:\\workspace\\Skiff", commit: "a13fc921", changedPaths: args.paths, version: "mock-git-v2", pushed: !!args.push };
 			}
 			if (command === "rollback_project_files") return { repositoryRoot: "D:\\workspace\\Skiff", changedPaths: args.paths, version: "mock-git-v2" };
-			if (command === "set_usd_cny_rate") { usdCnyRate = args.rate; return familiesConfig(); }
-			if (command === "list_model_families") {
+			if (command === "set_usd_cny_rate") { usdCnyRate = args.rate; return providerConfig(); }
+			if (command === "list_providers") {
 				if (fixture === "loading") await new Promise(() => {});
 				if (fixture === "error") throw new Error("预览：模型目录暂时不可用，请重试");
-				return familiesConfig();
+				return providerConfig();
 			}
 			if (command === "list_model_runtime") return offers();
 			if (command === "fetch_public_catalog") {
@@ -235,14 +220,14 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			if (command === "list_settings_metadata") { syncMetadata(); return structuredClone({ version: 1, tests: metadata.tests, usage: metadata.usage }); }
 			if (command === "preview_relay_batch" || command === "batch_relays") {
 				if (!args.relayIds.length || new Set(args.relayIds).size !== args.relayIds.length || args.relayIds.some((id) => !relayOf(id))) throw new Error("所选供应商已不存在，请重新加载预览");
-				const config = familiesConfig(); const token = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(config))))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-				const impact = { token, names: args.relayIds.map((id) => relayOf(id).name), routeCount: families.flatMap((f) => f.routes).filter((r) => args.relayIds.includes(r.relayId)).length };
+				const config = providerConfig(); const token = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(config))))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+				const impact = { token, names: args.relayIds.map((id) => relayOf(id).name), modelCount: args.relayIds.reduce((count, id) => count + relayOf(id).models.length, 0) };
 				if (command === "preview_relay_batch") return impact;
 				if (failBatch) { failBatch = false; throw new Error("模拟保存失败，整批未提交"); }
 				if (token !== args.expectedToken) throw new Error("配置已变化，操作未提交，请重新确认影响预览");
-				if (args.operation === "delete") { for (let i = relays.length - 1; i >= 0; i--) if (args.relayIds.includes(relays[i].id)) relays.splice(i, 1); for (const family of families) family.routes = family.routes.filter((r) => !args.relayIds.includes(r.relayId)); }
+				if (args.operation === "delete") { for (let i = relays.length - 1; i >= 0; i--) if (args.relayIds.includes(relays[i].id)) relays.splice(i, 1); }
 				else { for (const relay of relays) if (args.relayIds.includes(relay.id)) relay.enabled = args.operation === "enable"; }
-				return familiesConfig();
+				return providerConfig();
 			}
 			if (command === "cancel_provider_test") { cancelledTests.add(args.requestId); return; }
 			if (command === "test_settings_connection") {
@@ -262,13 +247,6 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			}
 
 
-			if (command === "create_family") {
-				const id = String(args.id ?? "").trim().toLowerCase();
-				if (!/^[a-z][a-z0-9_-]{0,31}$/.test(id)) throw new Error("家族 ID 需以字母开头，仅含字母、数字、- 或 _，最长 32 个字符");
-				if (families.some((family) => family.id === id)) throw new Error(`家族已存在：${id}`);
-				families.push({ id, displayName: args.displayName ?? id, routes: [] });
-				return familiesConfig();
-			}
 			if (command === "save_relay") {
 				const incoming = args.relay;
 				if (!incoming.name?.trim() || incoming.name.trim().length > 32) throw new Error("显示名需为 1–32 个字符");
@@ -284,20 +262,19 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				const index = relays.findIndex((relay) => relay.id === incoming.id);
 				if (index < 0) relays.push(incoming); else relays[index] = incoming;
 				for (const id of args.testRequestIds ?? []) { const ticket = tickets.get(id); if (ticket) { recordTest(ticket, incoming.id); tickets.delete(id); } }
-				return familiesConfig();
+				return providerConfig();
 			}
 			if (command === "delete_relay") {
 				const index = relays.findIndex((relay) => relay.id === args.relayId);
 				if (index < 0) throw new Error("找不到要删除的中转");
 				relays.splice(index, 1);
-				for (const family of families) family.routes = family.routes.filter((route) => route.relayId !== args.relayId);
-				return familiesConfig();
+				return providerConfig();
 			}
 			if (command === "set_relay_enabled") {
 				const relay = relayOf(args.relayId);
 				if (!relay) throw new Error("找不到该中转");
 				relay.enabled = !!args.enabled;
-				return familiesConfig();
+				return providerConfig();
 			}
 
 
@@ -378,7 +355,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				case "get_available_thinking_levels": respond({ levels: session.model.thinkingLevels ?? (session.model.reasoning ? ["off", "minimal", "low", "medium", "high"] : ["off"]) }); break;
 				// Like pi, an unsupported level is clamped rather than rejected.
 				case "set_thinking_level": { const levels = session.model.thinkingLevels ?? (session.model.reasoning ? ["off", "minimal", "low", "medium", "high"] : ["off"]); session.thinkingLevel = levels.includes(request.level) ? request.level : levels.filter((level) => level !== "off").at(-1) ?? "off"; respond({}); break; }
-				case "get_available_models": respond({ models: familyModels() }); break;
+				case "get_available_models": respond({ models: piModels() }); break;
 				case "get_messages": respond({ messages: session.messages }); break;
 				case "switch_session": {
 					if (request.sessionPath === "cancelled.jsonl") { respond({ cancelled: true }); break; }
@@ -388,7 +365,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 					respond({ cancelled: false });
 					break;
 				}
-				case "set_model": session.model = familyModels().find((m) => m.id === request.modelId && m.provider === request.provider) ?? { provider: request.provider, id: request.modelId, name: request.modelId }; if (!session.model.reasoning) session.thinkingLevel = "off"; respond(session.model); break;
+				case "set_model": session.model = piModels().find((m) => m.id === request.modelId && m.provider === request.provider) ?? { provider: request.provider, id: request.modelId, name: request.modelId }; if (!session.model.reasoning) session.thinkingLevel = "off"; respond(session.model); break;
 				case "extension_ui_response": break;
 				case "clear_queue": {
 					const removed = session.queue;
@@ -454,7 +431,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 						if (offset < text.length) { session.timer = target.setTimeout(stream, fixture?.startsWith("voyage-") ? 250 : 80); return; }
 						const assistant = { role: "assistant", timestamp: Date.now(), provider: session.model.provider, model: session.model.id, content: [{ type: "text", text }], usage: { input: 77984, cacheRead: 715968, cacheWrite: 0, output: 12249, reasoning: 8035, totalTokens: 806201 } };
 						const offer = offers().find((offer) => offer.providerKey === assistant.provider && offer.modelId === assistant.model);
-						if (offer) { metadata.usage = metadata.usage.filter((item) => item.routeId !== offer.routeId); metadata.usage.push({ relayId: offer.relayId, routeId: offer.routeId, usedAt: Date.now() }); persistMetadata(); for (const listener of listeners.values()) if (listener.event === "settings-metadata-changed") callbacks.get(listener.handler)?.({ payload: null }); }
+						if (offer) { metadata.usage = metadata.usage.filter((item) => item.relayId !== offer.relayId); metadata.usage.push({ relayId: offer.relayId, usedAt: Date.now() }); persistMetadata(); for (const listener of listeners.values()) if (listener.event === "settings-metadata-changed") callbacks.get(listener.handler)?.({ payload: null }); }
 						emit(args.instanceId, { type: "message_end", message: assistant });
 						session.messages.push(assistant);
 						persist();
@@ -469,5 +446,5 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			}
 		},
 	};
-	return { designAssets, browser, generation, videos, relays, families, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
+	return { designAssets, browser, generation, videos, relays, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
 }

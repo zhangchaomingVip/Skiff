@@ -6,8 +6,6 @@
  */
 
 export interface AuthorizationRoute {
-	familyId?: string;
-	familyName?: string;
 	modelId: string;
 	offerId?: string;
 	routeId?: string;
@@ -63,7 +61,7 @@ function cleanAccountId(accountId: string | null | undefined): string | undefine
 }
 
 function routeKey(route: AuthorizationRoute): string {
-	return route.offerId ?? route.routeId ?? `${route.familyId ?? "?"}/${route.relayName}/${route.modelId}`;
+	return route.offerId ?? route.routeId ?? `${route.relayName}/${route.modelId}`;
 }
 
 /** Empty or unknown accounts are deliberately scoped to a concrete route. */
@@ -77,8 +75,7 @@ function accountLabel(route: AuthorizationRoute): string {
 }
 
 function routeLabel(route: AuthorizationRoute): string {
-	const family = route.familyName ?? route.familyId;
-	return [family, route.modelId, route.relayName].filter(Boolean).join(" · ");
+	return [route.modelId, route.relayName].filter(Boolean).join(" · ");
 }
 
 function sameKnownAccount(source: AuthorizationRoute, target: AuthorizationRoute): boolean {

@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import { billingAccountLabel, clearRouteAuthorization, createRouteAuthorizationState, requestRouteSwitch, resolveRouteAuthorization, type AuthorizationRoute } from "../src/chat/routeAuthorization.ts";
 
 const route = (relayName: string, billingAccountId: string | null | undefined, routeId = relayName): AuthorizationRoute => ({
-	familyId: "deepseek",
-	familyName: "DeepSeek",
 	modelId: "deepseek-chat",
 	offerId: `${routeId}/deepseek-chat`,
 	routeId,

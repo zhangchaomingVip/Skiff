@@ -9,11 +9,11 @@ import { reduce } from "./reducer";
 import { forkEntry, forkTurn } from "./turns";
 import { buildAppendPrompt } from "./prompt";
 import { initialSessionState, type ContextUsage, type ImageAttachment, type ModelInfo, type SessionState } from "./types";
-import type { RuntimeOffer } from "./modelFamilies";
-import { resolveSelection } from "./modelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
+import { resolveSelection } from "./modelOffers";
 import { attachHistoricalSnapshots } from "./routeSnapshot";
 import { attachHistoricalPerformances, performancesForMessages, type TurnPerformance } from "./turnPerformance";
-import type { FamiliesConfig } from "./useModelFamilies";
+import type { ProvidersConfig } from "./useProviders";
 
 export interface SessionTarget {
 	id: string;
@@ -114,7 +114,7 @@ interface SessionSnapshot {
 	state: SessionState;
 	readyId?: string;
 	loadedId?: string;
-	loadedConfig?: FamiliesConfig;
+	loadedConfig?: ProvidersConfig;
 	sessionFile?: string;
 	rawLines: string[];
 	pending: boolean;
@@ -122,7 +122,7 @@ interface SessionSnapshot {
 }
 
 /** A real pi session per conversation; transcripts stay in pi's files. */
-export function usePiSession(target?: SessionTarget, runtimeOffers: readonly RuntimeOffer[] = [], configuration?: { config?: FamiliesConfig; ready: boolean }) {
+export function usePiSession(target?: SessionTarget, runtimeOffers: readonly RuntimeOffer[] = [], configuration?: { config?: ProvidersConfig; ready: boolean }) {
 	// Reconnects serialize only this conversation's teardown and startup.
 	const previousTeardown = useRef<Promise<void>>(Promise.resolve());
 	const rpcRef = useRef<PiRpc | null>(null);
@@ -326,7 +326,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 			if (current()) setRawLines((prev) => [...prev.slice(-499), line]);
 		});
 		const preceding = previousTeardown.current;
-		let startupConfig: FamiliesConfig | undefined;
+		let startupConfig: ProvidersConfig | undefined;
 		const spawned = preceding.then(async () => {
 			if (!current()) return;
 			startupConfig = configurationRef.current?.config;
@@ -370,7 +370,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				const parsedModel = parseModels([data.model])[0];
 				// A failed set_model must never expose pi's default as an applied choice.
 				// History remains readable while the user repairs or replaces the selection.
-				const restoredModel = selectionError ? undefined : unavailableModel ? preferred : (parsedModel && preferred ? { ...parsedModel, offerId: preferred.offerId, routeId: preferred.routeId, modelId: preferred.modelId, familyId: preferred.familyId, familyName: preferred.familyName, relayId: preferred.relayId } : parsedModel);
+				const restoredModel = selectionError ? undefined : unavailableModel ? preferred : (parsedModel && preferred ? { ...parsedModel, offerId: preferred.offerId, modelId: preferred.modelId, relayId: preferred.relayId } : parsedModel);
 				const messages = attachHistoricalPerformances(attachHistoricalSnapshots(parseMessages(transcript.messages, entries), selected.routeSnapshots), targetRef.current?.turnPerformances ?? selected.turnPerformances);
 				const user = [...messages].reverse().find((message) => message.role === "user");
 				const startedAt = Boolean(data.isStreaming) ? runStarted.current ?? user?.timestamp ?? Date.now() : undefined;
@@ -679,7 +679,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				const parsed = parseModels([result])[0];
 				contextVersionRef.current++;
 				setState((s) => ({ ...s, contextUsage: undefined }));
-				setState((s) => ({ ...s, model: parsed ? { ...parsed, offerId: model.offerId, routeId: model.routeId, modelId: model.modelId ?? model.id, familyId: model.familyId, familyName: model.familyName, relayId: model.relayId } : parsed, thinkingLevels: [], thinkingLevel: undefined, lastError: undefined }));
+				setState((s) => ({ ...s, model: parsed ? { ...parsed, offerId: model.offerId, modelId: model.modelId ?? model.id, relayId: model.relayId } : parsed, thinkingLevels: [], thinkingLevel: undefined, lastError: undefined }));
 				const [data, levels] = await Promise.all([rpc.request<Record<string, unknown>>({ type: "get_state" }), rpc.request<{ levels: string[] }>({ type: "get_available_thinking_levels" }).catch(() => ({ levels: [] }))]);
 				if (!ownsRpc(rpc)) return false;
 				setState((s) => ({ ...s, thinkingLevel: String(data.thinkingLevel ?? "off"), thinkingLevels: levels.levels }));

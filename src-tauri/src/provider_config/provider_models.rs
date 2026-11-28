@@ -1,13 +1,11 @@
 use super::*;
 
-/// Provider-owned model. Legacy identities are read only compatibility aliases.
+/// Provider-owned model. Legacy route identities are read only compatibility aliases.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderModel {
 	#[serde(flatten)]
 	pub model: ModelSpec,
-	#[serde(default)]
-	pub family_id: String,
 	#[serde(default = "default_true")]
 	pub enabled: bool,
 	#[serde(default = "default_true")]
@@ -37,13 +35,21 @@ fn merge(models: &mut Vec<ProviderModel>, incoming: ProviderModel, relay: &str) 
 	Ok(())
 }
 
-/// Transactional in memory: callers only persist after the whole conversion validates.
-pub fn migrate(config: &mut FamiliesConfig) -> Result<(), String> {
-	let mut next = config.clone();
-	for family in &next.families {
+/// pi provider keys of v3–v6 files, `skiff-relay-<relay>-<family>`. Kept only so
+/// a stored selection or a historical reply still resolves to this model.
+fn legacy_provider_key(family_id: &str, relay_id: &str) -> String {
+	format!("{KEY_PREFIX}{}-{}", sanitize_component(relay_id), sanitize_component(family_id))
+}
+
+/// Folds a v3–v5 file's family routes into provider-owned models: each model
+/// picks up its route's capability and thinking defaults and records the legacy
+/// identities it used to answer to. Transactional in memory: callers only
+/// persist after the whole conversion validates.
+pub fn migrate(families: &[legacy::ModelFamily], relays: &mut [RelaySpec]) -> Result<(), String> {
+	for family in families {
 		for route in &family.routes {
-			let relay = next.relays.iter_mut().find(|relay| relay.id == route.relay_id)
-				.ok_or_else(|| format!("旧路线 {} 的供应商不存在，原配置已保留", route.id))?;
+			let relay = relays.iter_mut().find(|relay| relay.id == route.relay_id)
+				.ok_or_else(|| format!("旧线路 {} 的供应商不存在，原配置已保留", route.id))?;
 			for item in &route.models {
 				let mut model = item.clone();
 				model.vision = Some(item.vision.unwrap_or(route.vision));
@@ -52,35 +58,51 @@ pub fn migrate(config: &mut FamiliesConfig) -> Result<(), String> {
 				}
 				model = normalize_models(&[model])?.remove(0);
 				let enabled = route.enabled && !relay.excluded_model_ids.contains(&model.model_id);
-				merge(&mut relay.models, ProviderModel { model, family_id: family.id.clone(), enabled,
+				merge(&mut relay.models, ProviderModel { model, enabled,
 					streaming: route.streaming, tools: route.tools, reasoning: route.reasoning,
-					legacy_route_ids: vec![route.id.clone()], legacy_provider_keys: vec![provider_key(&family.id, &relay.id)] }, &relay.name)?;
+					legacy_route_ids: vec![route.id.clone()], legacy_provider_keys: vec![legacy_provider_key(&family.id, &relay.id)] }, &relay.name)?;
 			}
 		}
 	}
-	for relay in &mut next.relays {
+	for relay in relays.iter_mut() {
 		for model in std::mem::take(&mut relay.unassigned_models) {
 			merge(&mut relay.models, ProviderModel { enabled: !relay.excluded_model_ids.contains(&model.model_id), model,
-				family_id: String::new(), streaming: true, tools: true, reasoning: true,
-				legacy_route_ids: vec![], legacy_provider_keys: vec![] }, &relay.name)?;
+				streaming: true, tools: true, reasoning: true, legacy_route_ids: vec![], legacy_provider_keys: vec![] }, &relay.name)?;
 		}
 		for entry in &mut relay.models {
 			entry.model.max_tokens = usable_max_tokens(entry.model.max_tokens, entry.model.context_window);
 		}
 	}
-	for family in &mut next.families { family.routes.clear(); }
-	next.version = 6;
-	next.auto_failover = false;
-	next.auto_retry = false;
-	*config = next;
 	Ok(())
 }
 
 pub fn key(relay_id: &str) -> String { format!("{KEY_PREFIX}{}", sanitize_component(relay_id)) }
 
-pub fn enabled<'a>(_config: &'a FamiliesConfig, relay: &'a RelaySpec) -> impl Iterator<Item = &'a ProviderModel> {
+pub fn enabled<'a>(_config: &'a ProvidersConfig, relay: &'a RelaySpec) -> impl Iterator<Item = &'a ProviderModel> {
 	relay.models.iter().filter(move |entry| relay.enabled && entry.enabled
 		)
+}
+
+/// Levels a model offers when it declares nothing: every level pi knows, which
+/// matches what the settings dialog shows as selected.
+fn default_thinking_levels() -> Vec<String> {
+	THINKING_LEVELS.iter().map(|level| (*level).to_string()).collect()
+}
+
+/// Image input is on unless the provider or the user says otherwise.
+fn default_vision() -> bool {
+	true
+}
+
+/// DeepSeek's OpenAI-compatible API wants an empty `reasoning_content` on every
+/// replayed assistant message and its own thinking parameter shape. pi detects
+/// that from the provider name or the base URL, but Skiff registers providers as
+/// `skiff-relay-*` and relays that resell DeepSeek models use their own domain —
+/// so the model identity is the reliable signal left.
+fn uses_deepseek_compat(relay: &RelaySpec, model_id: &str) -> bool {
+	let host = relay.base_url.to_ascii_lowercase();
+	let id = model_id.to_ascii_lowercase();
+	host.contains("deepseek") || id.contains("deepseek")
 }
 
 pub fn projection(entry: &ProviderModel, relay: &RelaySpec) -> Value {
@@ -88,13 +110,13 @@ pub fn projection(entry: &ProviderModel, relay: &RelaySpec) -> Value {
 	let api = protocol_api(relay);
 	let multiplier = relay.price_multiplier.unwrap_or(1.0);
 	let mut compat = if api == "openai-completions" { json!({"supportsDeveloperRole": false}) } else { Value::Null };
-	if api == "openai-completions" && entry.family_id == "deepseek" {
+	if api == "openai-completions" && uses_deepseek_compat(relay, &item.model_id) {
 		compat["requiresReasoningContentOnAssistantMessages"] = json!(true);
 		compat["thinkingFormat"] = json!("deepseek");
 	}
-	let defaults: Vec<String> = ["minimal", "low", "medium", "high"].iter().map(|value| value.to_string()).collect();
+	let defaults = default_thinking_levels();
 	let levels = item.thinking_levels.as_deref().unwrap_or(&defaults);
-	let vision = item.vision.unwrap_or(false);
+	let vision = item.vision.unwrap_or_else(default_vision);
 	let mut projected = json!({
 		"id": item.model_id, "name": if item.alias.is_empty() { &item.model_id } else { &item.alias },
 		"api": api, "provider": key(&relay.id), "streaming": entry.streaming, "tools": entry.tools,
@@ -112,22 +134,19 @@ pub fn projection(entry: &ProviderModel, relay: &RelaySpec) -> Value {
 	projected
 }
 
-pub fn offers(config: &FamiliesConfig) -> Vec<RuntimeOffer> {
+pub fn offers(config: &ProvidersConfig) -> Vec<RuntimeOffer> {
 	let mut result = Vec::new();
 	for relay in &config.relays {
 		for entry in enabled(config, relay) {
 			let item = &entry.model;
-			let family = config.families.iter().find(|family| family.id == entry.family_id);
 			let multiplier = relay.price_multiplier.unwrap_or(1.0);
-			let levels = item.thinking_levels.clone()
-				.unwrap_or_else(|| vec!["minimal".into(), "low".into(), "medium".into(), "high".into()]);
+			let levels = item.thinking_levels.clone().unwrap_or_else(default_thinking_levels);
 			result.push(RuntimeOffer {
-				offer_id: format!("{}/{}", relay.id, item.model_id), route_id: String::new(), 
-				family_id: entry.family_id.clone(), family_name: family.map(|family| family.display_name.clone()).unwrap_or_else(|| "未分组".into()),
+				offer_id: format!("{}/{}", relay.id, item.model_id),
 				relay_id: relay.id.clone(), relay_name: relay.name.clone(), provider_key: key(&relay.id),
 				model_id: item.model_id.clone(), alias: item.alias.clone(), billing_account_id: relay.billing_account_id.clone(),
 				price_multiplier: relay.price_multiplier, streaming: entry.streaming, tools: entry.tools,
-				vision: item.vision.unwrap_or(false), reasoning: entry.reasoning,
+				vision: item.vision.unwrap_or_else(default_vision), reasoning: entry.reasoning,
 				thinking_levels: if entry.reasoning { ["off".into()].into_iter().chain(levels).collect() } else { vec!["off".into()] },
 				input_cost: item.input_cost * multiplier, output_cost: item.output_cost * multiplier,
 				cache_read_cost: item.cache_read_cost * multiplier, cache_write_cost: item.cache_write_cost * multiplier,
@@ -139,7 +158,7 @@ pub fn offers(config: &FamiliesConfig) -> Vec<RuntimeOffer> {
 	result
 }
 
-pub fn save_relay_in(dir: &Path, relay: RelaySpec) -> Result<FamiliesConfig, String> {
+pub fn save_relay_in(dir: &Path, relay: RelaySpec) -> Result<ProvidersConfig, String> {
 	apply(dir, |config| {
 		let mut relay = normalize_relay(relay, config)?;
 		if let Some(previous) = config.relays.iter().find(|previous| previous.id == relay.id) {

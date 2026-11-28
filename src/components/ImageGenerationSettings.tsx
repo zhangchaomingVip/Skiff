@@ -1,6 +1,6 @@
 import { forwardRef, useState } from "react";
 import { settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../chat/settingsModels";
-import type { RelaySpec } from "../chat/useModelFamilies";
+import type { RelaySpec } from "../chat/useProviders";
 import { defaultImageModel, imageGenerationNative, type ImageConcurrencyLimit, type ImageService, type ImageServiceInput } from "../workbench/imageGeneration";
 import { imageResolutions, imageSizePresets, maxImageSizes, parseImageSizes } from "../workbench/imageSizes";
 import type { GenerationStudio } from "../workbench/useGenerationStudio";

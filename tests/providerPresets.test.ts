@@ -48,9 +48,6 @@ test("every preset has an icon id, links and a known kind", () => {
 		assert.ok(preset.id && preset.name && preset.baseUrl && preset.website && preset.keysUrl, preset.id);
 		assert.ok(kinds.has(preset.kind), preset.id);
 	}
-	// vendor presets name the family they belong to (the three Skiff families)
-	const vendors = PROVIDER_PRESETS.filter((preset) => preset.kind === "vendor");
-	assert.ok(vendors.every((preset) => ["deepseek", "kimi", "glm"].includes(preset.familyId ?? "")));
 });
 
 test("hostOf keeps only the host", () => {

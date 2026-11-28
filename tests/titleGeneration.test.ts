@@ -9,7 +9,7 @@ import {
 	titleSummaryNeeded,
 	TITLE_PROMPT_MARKER,
 } from "../src/chat/titleGeneration.ts";
-import type { RuntimeOffer } from "../src/chat/modelFamilies.ts";
+import type { RuntimeOffer } from "../src/chat/modelOffers.ts";
 import type { ChatMessage } from "../src/chat/types.ts";
 
 const user = (text: string) => ({ id: "u1", role: "user", timestamp: 0, blocks: [{ kind: "text", text }], streaming: false }) as ChatMessage;

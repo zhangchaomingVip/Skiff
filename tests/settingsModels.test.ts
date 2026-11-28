@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { filterSettingsProviders, providerSourceLabel, settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../src/chat/settingsModels.ts";
-import { blankRelay } from "../src/chat/useModelFamilies.ts";
+import { blankRelay } from "../src/chat/useProviders.ts";
 const relay = { ...blankRelay(), id: "a", name: "Relay" };
 
 test("provider search uses only name and masked endpoint, source tags safely fall back", () => {

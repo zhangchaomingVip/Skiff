@@ -3,13 +3,10 @@ import assert from "node:assert/strict";
 import { reduce } from "../src/chat/reducer.ts";
 import { snapshotForOffer, snapshotForResponse } from "../src/chat/routeSnapshot.ts";
 import { initialSessionState, type ModelInfo } from "../src/chat/types.ts";
-import type { RuntimeOffer } from "../src/chat/modelFamilies.ts";
+import type { RuntimeOffer } from "../src/chat/modelOffers.ts";
 
 const offer: RuntimeOffer = {
 	offerId: "route-r1/deepseek-chat",
-	routeId: "route-r1",
-	familyId: "deepseek",
-	familyName: "DeepSeek",
 	relayId: "r1",
 	relayName: "官方直连",
 	providerKey: "skiff-relay-r1-deepseek",
@@ -27,8 +24,8 @@ const offer: RuntimeOffer = {
 
 test("route snapshots contain identity, account, and all prices without credentials", () => {
 	assert.deepEqual(snapshotForOffer(offer), {
-		offerId: "route-r1/deepseek-chat", routeId: "route-r1", providerKey: "skiff-relay-r1-deepseek",
-		familyId: "deepseek", familyName: "DeepSeek", modelId: "deepseek-chat", alias: "便宜版",
+		offerId: "route-r1/deepseek-chat", providerKey: "skiff-relay-r1-deepseek",
+		modelId: "deepseek-chat", alias: "便宜版",
 		relayId: "r1", relayName: "官方直连", billingAccountId: "wallet-a", currency: "CNY",
 		inputCost: 1, outputCost: 4, cacheReadCost: .2, cacheWriteCost: .5,
 	});

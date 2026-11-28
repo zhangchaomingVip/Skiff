@@ -64,8 +64,8 @@ test("models on one channel use independent prices and currencies for historical
 test("route snapshots keep historical prices after configuration changes and charge cache tiers separately", () => {
 	const historical = reply("snapshot", {
 		routeSnapshot: {
-			offerId: "route-old/deepseek-chat", routeId: "route-old", providerKey: model.provider,
-			familyId: "deepseek", familyName: "DeepSeek", modelId: model.id, relayId: "old", relayName: "旧线路",
+			offerId: "route-old/deepseek-chat", providerKey: model.provider,
+			modelId: model.id, relayId: "old", relayName: "旧线路",
 			billingAccountId: "wallet-a", currency: "CNY", inputCost: 1, outputCost: 4, cacheReadCost: .1, cacheWriteCost: .2,
 		},
 	});

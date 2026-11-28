@@ -12,8 +12,6 @@ export interface ModelInfo {
 	offerId?: string;
 	routeId?: string;
 	modelId?: string;
-	familyId?: string;
-	familyName?: string;
 	relayId?: string;
 	billingAccountId?: string;
 	name?: string;
@@ -43,13 +41,12 @@ export interface Usage {
 	cost?: { total?: number };
 }
 
-/** Immutable route and price metadata captured for a completed assistant reply. */
+/** Immutable provider and price metadata captured for a completed assistant reply. */
 export interface RouteSnapshot {
 	offerId?: string;
+	/** Legacy v6 metadata: new snapshots no longer record a route. */
 	routeId?: string;
 	providerKey: string;
-	familyId: string;
-	familyName: string;
 	modelId: string;
 	alias?: string;
 	relayId: string;

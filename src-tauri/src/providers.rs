@@ -400,7 +400,7 @@ fn prune_catalog(value: &Value) -> Vec<CatalogModel> {
 			// limit, not a default budget: importing it would have pi reserve nearly
 			// the whole context for completion and overflow on the first request.
 			let context_window = model["limit"]["context"].as_u64().unwrap_or(0);
-			let max_tokens = crate::families::usable_max_tokens(model["limit"]["output"].as_u64().unwrap_or(0), context_window);
+			let max_tokens = crate::provider_config::usable_max_tokens(model["limit"]["output"].as_u64().unwrap_or(0), context_window);
 			models.push(CatalogModel {
 				provider: short.to_string(),
 				model_id: id.clone(),

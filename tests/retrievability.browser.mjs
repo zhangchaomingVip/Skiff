@@ -143,8 +143,8 @@ try {
 	await wait(() => !document.querySelector(".route-authorization"));
 	await wait(() => !document.querySelector('.chat-row.selected [aria-label="需要确认"]'));
 	const models = await page.evaluate(() => [...window.retrievalFixture.mock.processes.values()].map((process) => ({ file: process.file, provider: process.model.provider })));
-	assert.equal(models.find((process) => process.file === "s0.jsonl").provider, "skiff-relay-r2-deepseek");
-	assert.equal(models.find((process) => process.file === "s1.jsonl").provider, "skiff-relay-r1-deepseek");
+	assert.equal(models.find((process) => process.file === "s0.jsonl").provider, "skiff-relay-r2");
+	assert.equal(models.find((process) => process.file === "s1.jsonl").provider, "skiff-relay-r1");
 	assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("skiff.workspace.v1")).chats.find((chat) => chat.id === "s0").routeEvents.at(-1).failureKind), "server");
 	evidence.checks.push("new chat differs from home and never reuses nonempty drafts; background error creates owner-scoped authorization while another chat is active");
 	// Application actions must clear drafts before a pending debounce can write again.

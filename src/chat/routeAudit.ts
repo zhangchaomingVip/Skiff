@@ -1,9 +1,8 @@
-import type { ProviderFailureKind } from "./modelFamilies";
+import type { ProviderFailureKind } from "./modelOffers";
 
 export interface AuditRouteRef {
 	offerId?: string;
 	routeId?: string;
-	familyId?: string;
 	modelId: string;
 	relayId?: string;
 	relayName: string;
@@ -37,7 +36,6 @@ function copyRoute(route: AuditRouteRef | undefined): AuditRouteRef | undefined 
 	return {
 		...(route.offerId ? { offerId: route.offerId } : {}),
 		...(route.routeId ? { routeId: route.routeId } : {}),
-		...(route.familyId ? { familyId: route.familyId } : {}),
 		modelId: route.modelId,
 		...(route.relayId ? { relayId: route.relayId } : {}),
 		relayName: route.relayName,
@@ -75,7 +73,6 @@ function normalizeRouteRef(value: unknown): AuditRouteRef | undefined {
 	return copyRoute({
 		...(typeof route.offerId === "string" ? { offerId: route.offerId } : {}),
 		...(typeof route.routeId === "string" ? { routeId: route.routeId } : {}),
-		...(typeof route.familyId === "string" ? { familyId: route.familyId } : {}),
 		modelId: route.modelId,
 		...(typeof route.relayId === "string" ? { relayId: route.relayId } : {}),
 		relayName: route.relayName,

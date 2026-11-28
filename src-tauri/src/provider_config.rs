@@ -1,4 +1,5 @@
-//! Provider-owned models; family routes are read only migration data.
+//! Provider-owned models. Relays and their models are the whole configuration;
+//! the retired family layer survives only as migration input (see `legacy`).
 
 pub(crate) mod provider_models;
 pub use provider_models::ProviderModel;
@@ -15,10 +16,7 @@ use serde_json::{json, Value};
 use super::crypto;
 use super::providers;
 
-/// The families are fixed by design: users add relays and routes, never families.
-pub const FAMILY_IDS: [&str; 4] = ["deepseek", "kimi", "glm", "auto"];
-
-/// Route projection prefix; keys look like `skiff-relay-<relay>-<family>`.
+/// Provider projection prefix; keys look like `skiff-relay-<relay>`.
 const KEY_PREFIX: &str = "skiff-relay-";
 /// Anything under this prefix is managed by Skiff and may be garbage-collected.
 const MANAGED_PREFIX: &str = "skiff-";
@@ -98,16 +96,6 @@ fn normalize_thinking_levels(levels: Option<&[String]>) -> Result<Vec<String>, S
 	Ok(THINKING_LEVELS.iter().filter(|level| accepted.contains(**level)).map(|level| (*level).to_string()).collect())
 }
 
-pub fn family_display(id: &str) -> &'static str {
-	match id {
-		"deepseek" => "DeepSeek",
-		"kimi" => "Kimi",
-		"glm" => "GLM",
-		"auto" => "Auto",
-		_ => "未知家族",
-	}
-}
-
 fn default_true() -> bool {
 	true
 }
@@ -117,7 +105,7 @@ fn default_timeout() -> u64 {
 }
 
 fn default_schema_version() -> u64 {
-	6
+	7
 }
 
 /// Fallback USD→CNY rate for the public catalog; user-adjustable, not fetched online.
@@ -165,7 +153,7 @@ pub struct ModelSpec {
 #[serde(rename_all = "camelCase")]
 pub struct RelaySpec {
 	pub id: String,
-	/// Unique across relays; shown in settings, route rows and the picker.
+	/// Unique across relays; shown in settings and the picker.
 	pub name: String,
 	pub base_url: String,
 	/// Plain text in memory and on the IPC boundary; sealed on disk.
@@ -187,9 +175,8 @@ pub struct RelaySpec {
 	pub price_multiplier: Option<f64>,
 	#[serde(default)]
 	pub excluded_model_ids: Vec<String>,
-	/// Discovered models that belong to no family yet. They stay attached to the
-	/// relay (never projected, never offered) so a provider can be saved before
-	/// the family it needs exists.
+	/// Legacy v3–v5 input: models discovered before they belonged to a route.
+	/// Migration folds them into `models`; new saves always leave it empty.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub unassigned_models: Vec<ModelSpec>,
 	#[serde(default)]
@@ -198,85 +185,31 @@ pub struct RelaySpec {
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RouteSpec {
-	#[serde(default)]
-	pub id: String,
-	pub relay_id: String,
-	#[serde(default = "default_true")]
-	pub enabled: bool,
-	#[serde(default)]
-	pub models: Vec<ModelSpec>,
-	#[serde(default = "default_true")]
-	pub streaming: bool,
-	#[serde(default)]
-	pub tools: bool,
-	#[serde(default)]
-	pub vision: bool,
-	#[serde(default)]
-	pub reasoning: bool,
-	/// Thinking levels offered by every model of this route unless a model
-	/// overrides it. Empty keeps pi's historical five-level set.
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub thinking_levels: Vec<String>,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ModelFamily {
-	pub id: String,
-	pub display_name: String,
-	/// Array order is the family's priority for initial selection and failover.
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub routes: Vec<RouteSpec>,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FamiliesConfig {
+pub struct ProvidersConfig {
 	#[serde(default = "default_schema_version")]
 	pub version: u64,
 	#[serde(default)]
 	pub relays: Vec<RelaySpec>,
-	#[serde(default)]
-	pub families: Vec<ModelFamily>,
-	#[serde(default, skip_serializing)]
-	pub auto_failover: bool,
-	#[serde(default, skip_serializing)]
-	pub auto_retry: bool,
 	/// USD→CNY conversion applied when prefilling official catalog prices.
 	#[serde(default = "default_usd_cny_rate")]
 	pub usd_cny_rate: f64,
 }
 
-impl Default for FamiliesConfig {
+impl Default for ProvidersConfig {
 	fn default() -> Self {
-		FamiliesConfig {
+		ProvidersConfig {
 			version: default_schema_version(),
 			relays: Vec::new(),
-			auto_failover: false,
-				auto_retry: false,
 			usd_cny_rate: default_usd_cny_rate(),
-			families: FAMILY_IDS
-				.iter()
-				.map(|id| ModelFamily {
-					id: id.to_string(),
-					display_name: family_display(id).to_string(),
-					routes: Vec::new(),
-				})
-				.collect(),
 		}
 	}
 }
 
-/// One selectable (family, relay, model) entry, resolved for the picker and router.
+/// One selectable (relay, model) entry, resolved for the picker and router.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeOffer {
 	pub offer_id: String,
-	#[serde(skip_serializing)]
-	pub route_id: String,
-	pub family_id: String,
-	pub family_name: String,
 	pub relay_id: String,
 	pub relay_name: String,
 	pub provider_key: String,
@@ -370,72 +303,130 @@ fn migrate_value_to_v5(value: &mut Value) {
 }
 
 /// Raw view: keys still carry their on-disk ciphertext.
-pub fn load(dir: &Path) -> Result<FamiliesConfig, String> {
+pub fn load(dir: &Path) -> Result<ProvidersConfig, String> {
 	let path = config_path(dir);
 	if !path.exists() {
 		return Ok(Default::default());
 	}
-	let bytes = std::fs::read(&path).map_err(|_| "无法读取家族配置".to_string())?;
+	let bytes = std::fs::read(&path).map_err(|_| "无法读取供应商配置".to_string())?;
 	let mut value: Value = serde_json::from_slice(&bytes)
-		.map_err(|_| "家族配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
-	if value["version"].as_u64().unwrap_or(1) < 3 { return Err("此配置早于路线配置版本，请先升级旧版配置；原文件已保留".into()); }
-	let old_version = value["version"].as_u64().unwrap_or(3);
-	if old_version > 6 { return Err("配置版本高于当前支持版本，原文件已保留".into()); }
+		.map_err(|_| "供应商配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
+	let old_version = value["version"].as_u64().unwrap_or(1);
+	if old_version < 3 { return Err("此配置早于当前配置版本，请先升级旧版配置；原文件已保留".into()); }
+	if old_version > 7 { return Err("配置版本高于当前支持版本，原文件已保留".into()); }
 	if old_version < 5 { migrate_value_to_v5(&mut value); }
-	let mut config: FamiliesConfig = serde_json::from_value(value)
-		.map_err(|_| "家族配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
-	// Older files may predate a family; reinstate it empty rather than dropping it.
-	for id in FAMILY_IDS {
-		if !config.families.iter().any(|family| family.id == id) {
-			config.families.push(ModelFamily {
-				id: id.to_string(),
-				display_name: family_display(id).to_string(),
-				routes: Vec::new(),
-			});
-		}
-	}
-	config.families.sort_by_key(|family| FAMILY_IDS.iter().position(|id| *id == family.id).unwrap_or(usize::MAX));
-	// Older files (and hand edits) may store an output ceiling equal to the
-	// whole window; clamp on read so projections, offers and the settings UI
-	// agree. The repair persists on the next save.
-	for family in &mut config.families {
-		for route in &mut family.routes {
-			for model in &mut route.models {
-				model.max_tokens = usable_max_tokens(model.max_tokens, model.context_window);
-			}
-		}
-	}
-	for relay in &mut config.relays {
-		for model in &mut relay.unassigned_models {
-			model.max_tokens = usable_max_tokens(model.max_tokens, model.context_window);
-		}
-	}
-	if old_version < 6 {
-		provider_models::migrate(&mut config)?;
+	// v3–v6 files still describe models through family routes. Convert them
+	// once, keep the source bytes, then read the rewritten file so the returned
+	// value always matches what is on disk.
+	if old_version < 7 {
+		let config = legacy::read(&value)?;
 		validate_config(&config)?;
-		let mut backup = dir.join("skiff-families.pre-v6.bak.json");
-		if backup.exists() && std::fs::read(&backup).map_err(|_| "无法读取原配置备份")? != bytes {
-			backup = dir.join(format!("skiff-families.pre-v6.{}.bak.json", next_id()));
-		}
-		if !backup.exists() {
-			use std::io::Write;
-			let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&backup).map_err(|_| "无法备份原配置")?;
-			file.write_all(&bytes).and_then(|_| file.sync_all()).map_err(|_| "无法备份原配置")?;
-		}
+		keep_backup(dir, &bytes)?;
 		save(dir, &config)?;
+	}
+	let value: Value = serde_json::from_slice(&std::fs::read(&path).map_err(|_| "无法读取供应商配置".to_string())?)
+		.map_err(|_| "供应商配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
+	let mut config: ProvidersConfig = serde_json::from_value(value)
+		.map_err(|_| "供应商配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
+	// Hand edits may store an output ceiling equal to the whole window; clamp on
+	// read so projections, offers and the settings UI agree.
+	for relay in &mut config.relays {
+		relay.unassigned_models.clear();
+		for entry in &mut relay.models {
+			entry.model.max_tokens = usable_max_tokens(entry.model.max_tokens, entry.model.context_window);
+		}
 	}
 	validate_config(&config)?;
 	Ok(config)
 }
 
+/// Keeps the pre-migration bytes for one round trip; a different older backup
+/// keeps its content and gets a numbered sibling instead.
+fn keep_backup(dir: &Path, bytes: &[u8]) -> Result<(), String> {
+	let mut backup = dir.join("skiff-families.pre-v7.bak.json");
+	if backup.exists() && std::fs::read(&backup).map_err(|_| "无法读取原配置备份")? != bytes {
+		backup = dir.join(format!("skiff-families.pre-v7.{}.bak.json", next_id()));
+	}
+	if !backup.exists() {
+		use std::io::Write;
+		let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&backup).map_err(|_| "无法备份原配置")?;
+		file.write_all(bytes).and_then(|_| file.sync_all()).map_err(|_| "无法备份原配置")?;
+	}
+	Ok(())
+}
+
+/// Shapes of v3–v6 files. Read only: nothing here is written back, so the
+/// retired family layer never returns to a configuration.
+mod legacy {
+	use super::*;
+
+	#[derive(Deserialize)]
+	#[serde(rename_all = "camelCase")]
+	pub struct ModelFamily {
+		pub id: String,
+		#[serde(default)]
+		pub routes: Vec<RouteSpec>,
+	}
+
+	#[derive(Deserialize)]
+	#[serde(rename_all = "camelCase")]
+	pub struct RouteSpec {
+		#[serde(default)]
+		pub id: String,
+		pub relay_id: String,
+		#[serde(default = "default_true")]
+		pub enabled: bool,
+		#[serde(default)]
+		pub models: Vec<ModelSpec>,
+		#[serde(default = "default_true")]
+		pub streaming: bool,
+		#[serde(default)]
+		pub tools: bool,
+		#[serde(default)]
+		pub vision: bool,
+		#[serde(default)]
+		pub reasoning: bool,
+		#[serde(default)]
+		pub thinking_levels: Vec<String>,
+	}
+
+	#[derive(Deserialize)]
+	#[serde(rename_all = "camelCase")]
+	struct Config {
+		relays: Vec<RelaySpec>,
+		#[serde(default)]
+		families: Vec<ModelFamily>,
+		#[serde(default = "default_usd_cny_rate")]
+		usd_cny_rate: f64,
+	}
+
+	/// v6 files already keep their models on the relay; older ones carry them on
+	/// family routes, which `provider_models::migrate` folds into the relay.
+	pub fn read(value: &Value) -> Result<ProvidersConfig, String> {
+		let legacy: Config = serde_json::from_value(value.clone())
+			.map_err(|_| "供应商配置不是有效 JSON，请修复或删除 skiff-families.json".to_string())?;
+		let mut relays = legacy.relays;
+		if value["version"].as_u64().unwrap_or(6) < 6 {
+			provider_models::migrate(&legacy.families, &mut relays)?;
+		}
+		for relay in &mut relays {
+			relay.unassigned_models.clear();
+			for entry in &mut relay.models {
+				entry.model.max_tokens = usable_max_tokens(entry.model.max_tokens, entry.model.context_window);
+			}
+		}
+		Ok(ProvidersConfig { version: default_schema_version(), relays, usd_cny_rate: legacy.usd_cny_rate })
+	}
+}
+
 /// Plaintext view for IPC and for anything that will be re-saved.
-pub fn load_plain(dir: &Path) -> Result<FamiliesConfig, String> {
+pub fn load_plain(dir: &Path) -> Result<ProvidersConfig, String> {
 	let mut config = load(dir)?;
 	unsealed(&mut config)?;
 	Ok(config)
 }
 
-fn unsealed(config: &mut FamiliesConfig) -> Result<(), String> {
+fn unsealed(config: &mut ProvidersConfig) -> Result<(), String> {
 	for relay in &mut config.relays {
 		if relay.api_key.is_empty() {
 			continue;
@@ -447,7 +438,7 @@ fn unsealed(config: &mut FamiliesConfig) -> Result<(), String> {
 }
 
 /// Persists the config (sealing keys) and mirrors it into pi's configuration.
-pub fn save(dir: &Path, config: &FamiliesConfig) -> Result<(), String> {
+pub fn save(dir: &Path, config: &ProvidersConfig) -> Result<(), String> {
 	let mut stored = config.clone();
 	for relay in &mut stored.relays {
 		if relay.api_key.is_empty() || crypto::is_sealed(&relay.api_key) {
@@ -458,7 +449,7 @@ pub fn save(dir: &Path, config: &FamiliesConfig) -> Result<(), String> {
 		}
 	}
 	std::fs::create_dir_all(dir).map_err(|_| "无法创建配置目录".to_string())?;
-	let encoded = serde_json::to_value(&stored).map_err(|_| "无法编码家族配置")?;
+	let encoded = serde_json::to_value(&stored).map_err(|_| "无法编码供应商配置")?;
 	let paths = [dir.join("models.json"), dir.join("auth.json"), config_path(dir)];
 	let backups = paths.iter().map(|path| {
 		if path.exists() { std::fs::read(path).map(Some).map_err(|_| "无法备份配置".to_string()) } else { Ok(None) }
@@ -554,7 +545,7 @@ fn sanitize_component(id: &str) -> String {
 }
 
 /// Validates one relay, resolving the name against the other relays.
-fn normalize_relay(mut relay: RelaySpec, config: &FamiliesConfig) -> Result<RelaySpec, String> {
+fn normalize_relay(mut relay: RelaySpec, config: &ProvidersConfig) -> Result<RelaySpec, String> {
 	let name = display_name(&relay.name)?;
 	if config.relays.iter().any(|other| other.id != relay.id && other.name.eq_ignore_ascii_case(&name)) {
 		return Err("中转名称不能重复".into());
@@ -579,7 +570,6 @@ fn normalize_relay(mut relay: RelaySpec, config: &FamiliesConfig) -> Result<Rela
 	let normalized = normalize_models(&relay.models.iter().map(|entry| entry.model.clone()).collect::<Vec<_>>())?;
 	for (entry, model) in relay.models.iter_mut().zip(normalized) {
 		entry.model = model;
-		if !entry.family_id.is_empty() && !config.families.iter().any(|family| family.id == entry.family_id) { return Err("模型家族不存在".into()); }
 	}
 	relay.protocol = Some(normalize_protocol(relay.protocol.as_deref()));
 	Ok(relay)
@@ -604,14 +594,14 @@ pub(crate) fn usable_max_tokens(max_tokens: u64, context_window: u64) -> u64 {
 	(context_window / 2).min(FALLBACK_MAX_OUTPUT).max(1)
 }
 
-/// Validates the models of one route and their uniqueness within the route.
+/// Validates a provider's models and their uniqueness within the provider.
 fn normalize_models(models: &[ModelSpec]) -> Result<Vec<ModelSpec>, String> {
 	let mut normalized = Vec::with_capacity(models.len());
 	let mut ids = std::collections::HashSet::new();
 	for model in models {
 		let model_id = validate_model_id(&model.model_id)?;
 		if !ids.insert(model_id.clone()) {
-			return Err("同一线路内模型 ID 不能重复".into());
+			return Err("同一供应商内模型 ID 不能重复".into());
 		}
 		if model.context_window == 0 || model.max_tokens == 0 || model.max_tokens > model.context_window {
 			return Err("上下文窗口和默认最大输出必须为正整数，且最大输出不能超过上下文窗口".into());
@@ -638,47 +628,22 @@ fn normalize_models(models: &[ModelSpec]) -> Result<Vec<ModelSpec>, String> {
 			Ok(normalized)
 }
 
-fn validate_config(config: &FamiliesConfig) -> Result<(), String> {
+fn validate_config(config: &ProvidersConfig) -> Result<(), String> {
 	let mut ids = std::collections::HashSet::new();
 	for relay in &config.relays {
 		if relay.id.is_empty() || !ids.insert(provider_models::key(&relay.id)) { return Err("供应商 ID 重复或无效，原配置已保留".into()); }
-		for entry in &relay.models {
-			if !entry.family_id.is_empty() && !config.families.iter().any(|family| family.id == entry.family_id) { return Err("模型家族不存在".into()); }
-		}
-	}
-
-	for relay in &config.relays {
 		if relay.price_multiplier.is_some_and(|value| !value.is_finite() || value < 0.0) {
 			return Err("价格倍率必须为非负数".into());
 		}
+		// Model IDs must stay unique per provider: the projected (provider, model)
+		// pair is what pi addresses.
 		normalize_models(&relay.models.iter().map(|entry| entry.model.clone()).collect::<Vec<_>>())?;
 		let multiplier = relay.price_multiplier.unwrap_or(1.0);
 		if relay.models.iter().map(|entry| &entry.model).any(|model| [model.input_cost, model.output_cost, model.cache_read_cost, model.cache_write_cost].iter().any(|cost| !(cost * multiplier).is_finite())) {
 			return Err("模型单价与价格倍率的乘积超出范围".into());
 		}
 	}
-	let mut route_ids = std::collections::HashSet::new();
-	let mut offer_ids = std::collections::HashSet::new();
-	for family in &config.families {
-		for route in &family.routes {
-			if route.id.trim().is_empty() || !route_ids.insert(route.id.clone()) {
-				return Err("线路 ID 必须全局唯一".into());
-			}
-			normalize_models(&route.models)?;
-			for model in &route.models {
-				if !offer_ids.insert(format!("{}/{}", route.id, model.model_id)) {
-					return Err("可选项 ID 必须全局唯一".into());
-				}
-			}
-		}
-	}
 	Ok(())
-}
-
-/// Validates one route, including model-ID uniqueness across every route of
-/// the same relay: the projected (provider, model) pair must stay unambiguous.
-pub fn provider_key(family_id: &str, relay_id: &str) -> String {
-	format!("{KEY_PREFIX}{}-{family_id}", sanitize_component(relay_id))
 }
 
 fn key_env(key: &str) -> String {
@@ -713,32 +678,32 @@ pub fn prepare_runtime(dir: &Path, cmd: &mut std::process::Command) -> Result<()
 	}
 	eprintln!("[skiff] prepare_runtime: {} enabled provider(s) to project", routes.len());
 	if routes.is_empty() {
-		eprintln!("[skiff] prepare_runtime: no enabled routes; pi will start without managed providers");
+		eprintln!("[skiff] prepare_runtime: no enabled relay; pi will start without managed providers");
 		return Ok(());
 	}
-	let extension = dir.join("skiff-family-runtime.js");
-	let source = include_str!("pi_extensions/model_families.js");
+	let extension = dir.join("skiff-provider-runtime.js");
+	let source = include_str!("pi_extensions/provider_runtime.js");
 	if std::fs::read_to_string(&extension).ok().as_deref() != Some(source) {
-		std::fs::write(&extension, source).map_err(|_| "无法安装模型家族请求适配器")?;
+		std::fs::write(&extension, source).map_err(|_| "无法安装供应商请求适配器")?;
 	}
 	let budget_extension = dir.join("payload-budget.js");
 	let budget_source = include_str!("pi_extensions/payload-budget.js");
 	if std::fs::read_to_string(&budget_extension).ok().as_deref() != Some(budget_source) {
 		std::fs::write(&budget_extension, budget_source).map_err(|_| "无法安装请求体预算适配器")?;
 	}
-	let encoded = serde_json::to_string(&routes).map_err(|_| "无法编码线路配置")?;
+	let encoded = serde_json::to_string(&routes).map_err(|_| "无法编码供应商运行时配置")?;
 	// Windows limits the complete child environment to roughly 32 KiB. A
 	// workspace with many routes/models can exceed that when the whole runtime
 	// projection is placed in one environment variable, leaving pi with no
 	// registered managed providers and misleading "Model not found" errors.
 	// Keep the JSON environment path for small configurations and use a local,
 	// key-free file for larger projections.
-	let runtime_file = dir.join("skiff-family-runtime.json");
-	std::fs::write(&runtime_file, &encoded).map_err(|_| "无法写入模型家族运行时配置")?;
+	let runtime_file = dir.join("skiff-provider-runtime.json");
+	std::fs::write(&runtime_file, &encoded).map_err(|_| "无法写入供应商运行时配置")?;
 	eprintln!("[skiff] prepare_runtime: extension={} runtime_file={} encoded_bytes={}", extension.display(), runtime_file.display(), encoded.len());
-	cmd.env("SKIFF_FAMILY_RUNTIME_FILE", &runtime_file);
-	if encoded.len() <= 24_000 { cmd.env("SKIFF_FAMILY_RUNTIME", encoded); }
-	else { cmd.env_remove("SKIFF_FAMILY_RUNTIME"); }
+	cmd.env("SKIFF_PROVIDER_RUNTIME_FILE", &runtime_file);
+	if encoded.len() <= 24_000 { cmd.env("SKIFF_PROVIDER_RUNTIME", encoded); }
+	else { cmd.env_remove("SKIFF_PROVIDER_RUNTIME"); }
 	cmd.arg("--extension").arg(extension);
 	Ok(())
 }
@@ -784,7 +749,7 @@ fn prepare_shell_prefix(dir: &Path) -> Result<(), String> {
 /// Rewrites `models.json` and `auth.json` so pi can dispatch every enabled
 /// route. Unknown providers and unknown fields are preserved verbatim; stale
 /// `skiff-` keys (including v2 leftovers) are dropped.
-pub fn project(dir: &Path, config: &FamiliesConfig) -> Result<(), String> {
+pub fn project(dir: &Path, config: &ProvidersConfig) -> Result<(), String> {
 	let models_path = dir.join("models.json");
 	let auth_path = dir.join("auth.json");
 	let models_existed = models_path.exists();
@@ -828,13 +793,13 @@ pub fn project(dir: &Path, config: &FamiliesConfig) -> Result<(), String> {
 
 // --- runtime view ------------------------------------------------------------
 
-pub fn runtime_offers(config: &FamiliesConfig) -> Vec<RuntimeOffer> {
+pub fn runtime_offers(config: &ProvidersConfig) -> Vec<RuntimeOffer> {
 	provider_models::offers(config)
 }
 
 // --- mutations ---------------------------------------------------------------
 
-fn apply(dir: &Path, mutate: impl FnOnce(&mut FamiliesConfig) -> Result<(), String>) -> Result<FamiliesConfig, String> {
+fn apply(dir: &Path, mutate: impl FnOnce(&mut ProvidersConfig) -> Result<(), String>) -> Result<ProvidersConfig, String> {
 	let mut config = load_plain(dir)?;
 	mutate(&mut config)?;
 	validate_config(&config)?;
@@ -848,29 +813,26 @@ fn apply(dir: &Path, mutate: impl FnOnce(&mut FamiliesConfig) -> Result<(), Stri
 pub struct RelayBatchPreview {
 	pub token: String,
 	pub names: Vec<String>,
-	pub route_count: usize,
+	pub model_count: usize,
 }
 
-pub fn relay_batch_preview(config: &FamiliesConfig, relay_ids: &[String]) -> Result<RelayBatchPreview, String> {
+pub fn relay_batch_preview(config: &ProvidersConfig, relay_ids: &[String]) -> Result<RelayBatchPreview, String> {
 	use sha2::{Digest, Sha256};
 	if relay_ids.is_empty() || relay_ids.iter().collect::<std::collections::HashSet<_>>().len() != relay_ids.len() { return Err("请选择供应商，且不能重复选择".into()); }
 	let mut names = Vec::new();
 	for id in relay_ids { names.push(config.relays.iter().find(|relay| &relay.id == id).ok_or("所选供应商已不存在，请重新加载预览")?.name.clone()); }
-	let route_count = config.relays.iter().filter(|relay| relay_ids.contains(&relay.id)).map(|relay| relay.models.len()).sum();
+	let model_count = config.relays.iter().filter(|relay| relay_ids.contains(&relay.id)).map(|relay| relay.models.len()).sum();
 	let token = format!("{:x}", Sha256::digest(serde_json::to_vec(config).map_err(|_| "无法生成确认预览")?));
-	Ok(RelayBatchPreview { token, names, route_count })
+	Ok(RelayBatchPreview { token, names, model_count })
 }
 
-pub fn batch_relays_in(dir: &Path, relay_ids: &[String], operation: &str, expected_token: &str) -> Result<FamiliesConfig, String> {
+pub fn batch_relays_in(dir: &Path, relay_ids: &[String], operation: &str, expected_token: &str) -> Result<ProvidersConfig, String> {
 	apply(dir, |config| {
 		let preview = relay_batch_preview(config, relay_ids)?;
 		if preview.token != expected_token { return Err("配置已变化，操作未提交，请重新确认影响预览".into()); }
 		match operation {
 			"enable" | "disable" => { for relay in &mut config.relays { if relay_ids.contains(&relay.id) { relay.enabled = operation == "enable"; } } }
-			"delete" => {
-				config.relays.retain(|relay| !relay_ids.contains(&relay.id));
-				for family in &mut config.families { family.routes.retain(|route| !relay_ids.contains(&route.relay_id)); }
-			}
+			"delete" => { config.relays.retain(|relay| !relay_ids.contains(&relay.id)); }
 			_ => return Err("未知批量操作".into()),
 		}
 		Ok(())
@@ -884,34 +846,31 @@ pub fn preview_relay_batch(relay_ids: Vec<String>) -> Result<RelayBatchPreview, 
 }
 
 #[tauri::command]
-pub fn batch_relays(relay_ids: Vec<String>, operation: String, expected_token: String) -> Result<FamiliesConfig, String> {
+pub fn batch_relays(relay_ids: Vec<String>, operation: String, expected_token: String) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	batch_relays_in(&agent_dir()?, &relay_ids, &operation, &expected_token)
 }
 
-fn upsert_relay(config: &mut FamiliesConfig, relay: RelaySpec) {
+fn upsert_relay(config: &mut ProvidersConfig, relay: RelaySpec) {
 	match config.relays.iter_mut().find(|existing| existing.id == relay.id) {
 		Some(existing) => *existing = relay,
 		None => config.relays.push(relay),
 	}
 }
 
-pub fn delete_relay_in(dir: &Path, relay_id: &str) -> Result<FamiliesConfig, String> {
+pub fn delete_relay_in(dir: &Path, relay_id: &str) -> Result<ProvidersConfig, String> {
 	apply(dir, |config| {
 		if !config.relays.iter().any(|relay| relay.id == relay_id) {
 			return Err("找不到要删除的中转".into());
 		}
 		config.relays.retain(|relay| relay.id != relay_id);
-		for family in &mut config.families {
-			family.routes.retain(|route| route.relay_id != relay_id);
-		}
 		Ok(())
 	})
 }
 
-/// Stopping a relay never rewrites its routes; runtime selection skips them
-/// until the relay is enabled again.
-pub fn set_relay_enabled_in(dir: &Path, relay_id: &str, enabled: bool) -> Result<FamiliesConfig, String> {
+/// Stopping a relay keeps every model; runtime selection skips them until the
+/// relay is enabled again.
+pub fn set_relay_enabled_in(dir: &Path, relay_id: &str, enabled: bool) -> Result<ProvidersConfig, String> {
 	apply(dir, |config| {
 		let Some(relay) = config.relays.iter_mut().find(|relay| relay.id == relay_id) else {
 			return Err("找不到该中转".into());
@@ -921,38 +880,9 @@ pub fn set_relay_enabled_in(dir: &Path, relay_id: &str, enabled: bool) -> Result
 	})
 }
 
-pub fn set_usd_cny_rate_in(dir: &Path, rate: f64) -> Result<FamiliesConfig, String> {
+pub fn set_usd_cny_rate_in(dir: &Path, rate: f64) -> Result<ProvidersConfig, String> {
 	apply(dir, |config| {
 		config.usd_cny_rate = rate;
-		Ok(())
-	})
-}
-
-/// Family ids feed pi provider keys (`skiff-relay-<relay>-<family>`) and route
-/// id seeds, so they must be safe lowercase path-free components.
-fn sanitize_family_id(raw: &str) -> Result<String, String> {
-	let id: String = raw
-		.trim()
-		.to_ascii_lowercase()
-		.chars()
-		.filter(|character| character.is_ascii_alphanumeric() || *character == '-' || *character == '_')
-		.collect();
-	if id.is_empty() || !id.chars().next().is_some_and(|first| first.is_ascii_alphabetic()) || id.len() > 32 {
-		return Err("家族 ID 需以字母开头，仅含字母、数字、- 或 _，最长 32 个字符".into());
-	}
-	Ok(id)
-}
-
-/// Creates an empty family for models no built-in family claims. Routes bind
-/// relays to it afterwards; on load it sorts after the built-ins.
-pub fn create_family_in(dir: &Path, id: &str, label: &str) -> Result<FamiliesConfig, String> {
-	apply(dir, |config| {
-		let id = sanitize_family_id(id)?;
-		if config.families.iter().any(|family| family.id == id) {
-			return Err(format!("家族已存在：{id}"));
-		}
-		let display_name = display_name(label)?;
-		config.families.push(ModelFamily { id: id.clone(), display_name, routes: Vec::new() });
 		Ok(())
 	})
 }
@@ -964,7 +894,7 @@ fn agent_dir() -> Result<std::path::PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn list_model_families() -> Result<FamiliesConfig, String> {
+pub fn list_providers() -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	load_plain(&agent_dir()?)
 }
@@ -976,7 +906,7 @@ pub fn list_model_runtime() -> Result<Vec<RuntimeOffer>, String> {
 }
 
 #[tauri::command]
-pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> Result<FamiliesConfig, String> {
+pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = agent_dir()?;
 	let name = relay.name.trim().to_lowercase();
@@ -986,19 +916,19 @@ pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> Re
 }
 
 #[tauri::command]
-pub fn delete_relay(relay_id: String) -> Result<FamiliesConfig, String> {
+pub fn delete_relay(relay_id: String) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	delete_relay_in(&agent_dir()?, &relay_id)
 }
 
 #[tauri::command]
-pub fn set_relay_enabled(relay_id: String, enabled: bool) -> Result<FamiliesConfig, String> {
+pub fn set_relay_enabled(relay_id: String, enabled: bool) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	set_relay_enabled_in(&agent_dir()?, &relay_id, enabled)
 }
 
 #[tauri::command]
-pub fn set_usd_cny_rate(rate: f64) -> Result<FamiliesConfig, String> {
+pub fn set_usd_cny_rate(rate: f64) -> Result<ProvidersConfig, String> {
 	if !rate.is_finite() || !(0.01..=100.0).contains(&rate) {
 		return Err("汇率必须在 0.01 到 100 之间".into());
 	}
@@ -1006,17 +936,11 @@ pub fn set_usd_cny_rate(rate: f64) -> Result<FamiliesConfig, String> {
 	set_usd_cny_rate_in(&agent_dir()?, rate)
 }
 
-#[tauri::command]
-pub fn create_family(id: String, display_name: String) -> Result<FamiliesConfig, String> {
-	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
-	create_family_in(&agent_dir()?, &id, &display_name)
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
 	fn dir(label: &str) -> std::path::PathBuf {
-		let path = std::env::temp_dir().join(format!("skiff-v6-{label}-{}-{}", std::process::id(), next_id()));
+		let path = std::env::temp_dir().join(format!("skiff-v7-{label}-{}-{}", std::process::id(), next_id()));
 		std::fs::create_dir_all(&path).unwrap(); path
 	}
 	fn legacy() -> Value { json!({"version":5, "relays":[{"id":"r1","name":"First","baseUrl":"http://127.0.0.1/v1","apiKey":"test","enabled":true}],
@@ -1027,11 +951,14 @@ mod tests {
 	fn migration_expands_defaults_preserves_backup_and_is_idempotent() {
 		let path = dir("inherit"); let original = write_legacy(&path, &legacy());
 		let config = load_plain(&path).unwrap(); let entry = &config.relays[0].models[0];
-		assert_eq!(config.version,6); assert!(config.families.iter().all(|f| f.routes.is_empty()));
+		assert_eq!(config.version,7);
 		assert_eq!(entry.model.vision,Some(true)); assert_eq!(entry.model.thinking_levels.as_ref().unwrap(), &vec!["low".to_string(),"high".into()]);
 		assert!(!entry.tools && !entry.streaming && entry.enabled && entry.reasoning);
 		assert_eq!(entry.legacy_route_ids,vec!["old-route"]);
-		assert_eq!(std::fs::read(path.join("skiff-families.pre-v6.bak.json")).unwrap(),original);
+		assert_eq!(entry.legacy_provider_keys,vec!["skiff-relay-r1-kimi"]);
+		let saved: Value = serde_json::from_slice(&std::fs::read(config_path(&path)).unwrap()).unwrap();
+		assert!(saved.get("families").is_none(), "the retired family layer is never written back");
+		assert_eq!(std::fs::read(path.join("skiff-families.pre-v7.bak.json")).unwrap(),original);
 		let bytes = std::fs::read(config_path(&path)).unwrap(); load_plain(&path).unwrap(); assert_eq!(std::fs::read(config_path(&path)).unwrap(),bytes);
 		let offers = runtime_offers(&config); assert_eq!(offers[0].provider_key,"skiff-relay-r1");
 		assert_eq!(offers[0].thinking_levels, vec!["off","low","high"]);
@@ -1040,7 +967,7 @@ mod tests {
 		std::fs::remove_dir_all(path).unwrap();
 	}
 	#[test]
-	fn disabled_route_and_excluded_model_stay_disabled_independently_of_provider() {
+	fn legacy_route_and_excluded_model_stay_disabled_independently_of_provider() {
 		for reason in ["route", "excluded", "provider"] {
 			let path=dir(reason); let mut value=legacy();
 			if reason=="route" { value["families"][0]["routes"][0]["enabled"]=json!(false); }
@@ -1071,18 +998,70 @@ mod tests {
 		let path=dir("rollback"); let original=write_legacy(&path,&legacy()); std::fs::write(path.join("models.json"),b"{\"providers\":{\"external\":{}}}").unwrap();
 		std::fs::write(path.join("auth.json"),b"invalid").unwrap(); let models=std::fs::read(path.join("models.json")).unwrap();
 		assert!(load(&path).is_err()); assert_eq!(std::fs::read(config_path(&path)).unwrap(),original); assert_eq!(std::fs::read(path.join("models.json")).unwrap(),models);
-		assert_eq!(std::fs::read(path.join("skiff-families.pre-v6.bak.json")).unwrap(),original); std::fs::remove_dir_all(path).unwrap();
+		assert_eq!(std::fs::read(path.join("skiff-families.pre-v7.bak.json")).unwrap(),original); std::fs::remove_dir_all(path).unwrap();
 	}
 	#[test]
 	fn migration_preserves_each_source_when_an_older_backup_exists() {
 		let path = dir("backup-retry");
 		let older = b"previous migration source";
-		std::fs::write(path.join("skiff-families.pre-v6.bak.json"), older).unwrap();
+		std::fs::write(path.join("skiff-families.pre-v7.bak.json"), older).unwrap();
 		let original = write_legacy(&path, &legacy());
 		load(&path).unwrap();
-		assert_eq!(std::fs::read(path.join("skiff-families.pre-v6.bak.json")).unwrap(), older);
+		assert_eq!(std::fs::read(path.join("skiff-families.pre-v7.bak.json")).unwrap(), older);
 		assert!(std::fs::read_dir(&path).unwrap().flatten().any(|entry| entry.file_name().to_string_lossy().ends_with(".bak.json") && std::fs::read(entry.path()).unwrap() == original));
 		std::fs::remove_dir_all(path).unwrap();
+	}
+	#[test]
+	fn a_v6_file_drops_the_family_layer_and_keeps_its_models() {
+		let path = dir("v6");
+		let value = json!({"version":6, "usdCnyRate":7.1, "relays":[{"id":"r1","name":"First","baseUrl":"https://relay.example.com/v1","apiKey":"test","enabled":true,
+			"models":[{"modelId":"shared","familyId":"kimi","contextWindow":128000,"maxTokens":8192,"inputCost":2,"legacyProviderKeys":["skiff-relay-r1-kimi"]}]}],
+			"families":[{"id":"kimi","displayName":"Kimi","routes":[]}]});
+		let original = write_legacy(&path, &value);
+		let config = load_plain(&path).unwrap();
+		assert_eq!(config.version, 7);
+		assert_eq!(config.usd_cny_rate, 7.1);
+		assert_eq!(config.relays[0].models[0].legacy_provider_keys, vec!["skiff-relay-r1-kimi"]);
+		let saved: Value = serde_json::from_slice(&std::fs::read(config_path(&path)).unwrap()).unwrap();
+		assert!(saved.get("families").is_none());
+		assert!(saved["relays"][0]["models"][0].get("familyId").is_none());
+		assert_eq!(std::fs::read(path.join("skiff-families.pre-v7.bak.json")).unwrap(), original);
+		// Rewritten files are never migrated twice.
+		let bytes = std::fs::read(config_path(&path)).unwrap(); load_plain(&path).unwrap(); assert_eq!(std::fs::read(config_path(&path)).unwrap(), bytes);
+		std::fs::remove_dir_all(path).unwrap();
+	}
+	#[test]
+	fn deepseek_compatibility_follows_the_model_identity() {
+		let relay = |base_url: &str| -> RelaySpec { serde_json::from_value(json!({"id":"r1","name":"R","baseUrl":base_url,"apiKey":"k"})).unwrap() };
+		let entry = |model_id: &str| -> ProviderModel { serde_json::from_value(json!({"modelId":model_id,"contextWindow":128000,"maxTokens":8192})).unwrap() };
+		let official = provider_models::projection(&entry("deepseek-chat"), &relay("https://api.deepseek.com/v1"));
+		assert_eq!(official["compat"]["thinkingFormat"], json!("deepseek"));
+		assert_eq!(official["compat"]["requiresReasoningContentOnAssistantMessages"], json!(true));
+		// A relay on its own domain still serves DeepSeek models: the model ID carries the dialect.
+		let resold = provider_models::projection(&entry("deepseek-ai/DeepSeek-V3"), &relay("https://api.siliconflow.cn/v1"));
+		assert_eq!(resold["compat"]["thinkingFormat"], json!("deepseek"));
+		assert_eq!(resold["compat"]["requiresReasoningContentOnAssistantMessages"], json!(true));
+		let other = provider_models::projection(&entry("kimi-k2"), &relay("https://api.moonshot.cn/v1"));
+		assert_eq!(other["compat"], json!({"supportsDeveloperRole": false}));
+		let anthropic = provider_models::projection(&entry("deepseek-chat"), &serde_json::from_value::<RelaySpec>(json!({"id":"a","name":"A","baseUrl":"https://api.deepseek.com/v1","apiKey":"k","protocol":"anthropic"})).unwrap());
+		assert_eq!(anthropic["compat"], Value::Null);
+	}
+	#[test]
+	fn undeclared_capabilities_default_to_image_input_and_every_thinking_level() {
+		let relay: RelaySpec = serde_json::from_value(json!({"id":"r1","name":"R","baseUrl":"https://relay.example.com/v1","apiKey":"k"})).unwrap();
+		let entry: ProviderModel = serde_json::from_value(json!({"modelId":"custom","contextWindow":128000,"maxTokens":8192,"reasoning":true})).unwrap();
+		let projected = provider_models::projection(&entry, &relay);
+		assert_eq!(projected["input"], json!(["text", "image"]));
+		assert_eq!(projected["inputLimits"]["images"]["resize"]["maxWidth"], json!(1568));
+		assert_eq!(projected["thinkingLevelMap"]["xhigh"], json!("xhigh"));
+		assert_eq!(projected["thinkingLevelMap"]["max"], json!("max"));
+		let mut config = ProvidersConfig::default();
+		let mut relay = relay.clone();
+		relay.models.push(entry);
+		config.relays.push(relay);
+		let offers = runtime_offers(&config);
+		assert!(offers[0].vision);
+		assert_eq!(offers[0].thinking_levels, vec!["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 	}
 	#[test]
 	fn provider_projection_uses_per_model_capabilities_and_preserves_external_config() {
@@ -1094,7 +1073,7 @@ mod tests {
 		assert_eq!(models["providers"]["skiff-relay-r1"]["models"][1]["input"],json!(["text"]));
 		assert_eq!(runtime_offers(&config).len(),4);
 		let mut cmd=std::process::Command::new("pi"); prepare_runtime(&path,&mut cmd).unwrap();
-		let runtime: Value=serde_json::from_slice(&std::fs::read(path.join("skiff-family-runtime.json")).unwrap()).unwrap(); 		assert_eq!(runtime[0]["models"][0]["tools"],false); assert_eq!(runtime[0]["models"][1]["tools"],true);
+		let runtime: Value=serde_json::from_slice(&std::fs::read(path.join("skiff-provider-runtime.json")).unwrap()).unwrap(); 		assert_eq!(runtime[0]["models"][0]["tools"],false); assert_eq!(runtime[0]["models"][1]["tools"],true);
 		std::fs::remove_dir_all(path).unwrap();
 	}
 	#[test]
@@ -1109,7 +1088,7 @@ mod tests {
 	}
 	#[test]
 	fn validation_preserves_zero_cache_prices_and_rejects_duplicates() {
-		let mut config=FamiliesConfig::default(); let mut relay: RelaySpec=serde_json::from_value(json!({"id":"r1","name":"First","baseUrl":"https://example.com/v1","models":[{"modelId":"shared","contextWindow":128000,"maxTokens":8192,"inputCost":2}]})).unwrap();
+		let mut config=ProvidersConfig::default(); let mut relay: RelaySpec=serde_json::from_value(json!({"id":"r1","name":"First","baseUrl":"https://example.com/v1","models":[{"modelId":"shared","contextWindow":128000,"maxTokens":8192,"inputCost":2}]})).unwrap();
 		relay=normalize_relay(relay,&config).unwrap(); assert_eq!(relay.models[0].model.cache_read_cost,0.0); relay.models.push(relay.models[0].clone()); config.relays.push(relay); assert!(validate_config(&config).is_err());
 	}
 	#[test]
@@ -1675,10 +1654,9 @@ mod connection_test_tests {
 				write!(socket, "HTTP/1.1 {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", if index == 5 { "401 Unauthorized" } else { "200 OK" }, body.len()).unwrap();
 				String::from_utf8(bytes).unwrap()
 			});
-			let mut config = FamiliesConfig::default();
+			let mut config = ProvidersConfig::default();
 			config.relays.push(serde_json::from_value(json!({"id":"test", "name":"Test", "baseUrl":format!("http://{address}/v1"), "apiKey":"dummy-only", "protocol":protocol, "timeoutSeconds":5})).unwrap());
-			config.families[0].routes.push(serde_json::from_value(json!({"id":"route-test", "relayId":"test", "models":[{"modelId":"actual/model", "contextWindow":32000, "maxTokens":4096}]})).unwrap());
-			provider_models::migrate(&mut config).unwrap();
+			config.relays[0].models = serde_json::from_value(json!([{"modelId":"actual/model", "contextWindow":32000, "maxTokens":4096}])).unwrap();
 			save(&dir, &config).unwrap();
 			let result = tauri::async_runtime::block_on(test_settings_connection_in(&dir, config.relays[0].clone(), "actual/model".into(), format!("settings-{protocol}"), false)).unwrap();
 			assert_eq!(result.ok, index != 5);

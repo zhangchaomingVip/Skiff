@@ -1,4 +1,4 @@
-import { maskBaseUrl, type RelaySpec } from "./useModelFamilies";
+import { maskBaseUrl, type RelaySpec } from "./useProviders";
 import { matchPreset } from "./providerPresets";
 
 export function filterSettingsProviders(relays: RelaySpec[], query: string) {

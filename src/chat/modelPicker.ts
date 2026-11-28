@@ -9,15 +9,13 @@ const providerKey = (model: ModelInfo) => model.relayId ?? model.provider;
 
 export const FAVORITES_GROUP_KEY = "quick-favorites";
 
-type FamilyOf = (model: ModelInfo) => { id: string; name: string } | undefined;
-const matchesQuery = (model: ModelInfo, needle: string, family: ReturnType<FamilyOf>) => !needle || [model.id, model.name, model.alias, model.provider, model.providerName, family?.id, family?.name].join(" ").toLocaleLowerCase().includes(needle);
+const matchesQuery = (model: ModelInfo, needle: string) => !needle || [model.id, model.name, model.alias, model.provider, model.providerName].join(" ").toLocaleLowerCase().includes(needle);
 
-export function pickerGroups(models: ModelInfo[], query: string, familyOf: FamilyOf) {
+export function pickerGroups(models: ModelInfo[], query: string) {
 	const needle = query.trim().toLocaleLowerCase();
 	const groups = new Map<string, { key: string; name: string; models: ModelInfo[] }>();
 	for (const model of models) {
-		const family = familyOf(model);
-		if (!matchesQuery(model, needle, family)) continue;
+		if (!matchesQuery(model, needle)) continue;
 		const key = model.relayId ?? model.provider;
 		let group = groups.get(key);
 		if (!group) {
@@ -34,7 +32,7 @@ export function pickerGroups(models: ModelInfo[], query: string, familyOf: Famil
  * session to their supplier — then lists the current provider in full. A
  * favorite inside that provider is already visible there, so it is not repeated.
  */
-export function quickPickerGroups(models: ModelInfo[], current: ModelInfo | undefined, favorites: readonly string[], familyOf: FamilyOf) {
+export function quickPickerGroups(models: ModelInfo[], current: ModelInfo | undefined, favorites: readonly string[]) {
 	const active = current ? providerKey(current) : undefined;
 	const favorite = (model: ModelInfo) => favorites.includes(modelFavoriteKey(model));
 	const groups: { key: string; name: string; models: ModelInfo[] }[] = [];
@@ -42,27 +40,7 @@ export function quickPickerGroups(models: ModelInfo[], current: ModelInfo | unde
 	if (outside.length) groups.push({ key: FAVORITES_GROUP_KEY, name: "收藏", models: outside });
 	const inside = models.filter((model) => active !== undefined && providerKey(model) === active);
 	if (current && !inside.some((model) => modelFavoriteKey(model) === modelFavoriteKey(current))) inside.unshift(current);
-	return [...groups, ...pickerGroups(inside, "", familyOf)];
-}
-
-/** Provider and family are independent filters; an empty family key means ungrouped. */
-export function pickerFamilyGroups(models: ModelInfo[], query: string, familyOf: FamilyOf, provider?: string, selectedFamily?: string) {
-	const needle = query.trim().toLocaleLowerCase();
-	const groups = new Map<string, { key: string; name: string; models: ModelInfo[] }>();
-	for (const model of models) {
-		const family = familyOf(model);
-		const key = family?.id || "";
-		if (provider !== undefined && (model.relayId ?? model.provider) !== provider) continue;
-		if (selectedFamily !== undefined && selectedFamily !== key) continue;
-		if (!matchesQuery(model, needle, family)) continue;
-		let group = groups.get(key);
-		if (!group) {
-			group = { key, name: key ? family?.name || key : "其它模型", models: [] };
-			groups.set(key, group);
-		}
-		group.models.push(model);
-	}
-	return [...groups.values()].sort((a, b) => Number(a.key === "") - Number(b.key === ""));
+	return [...groups, ...pickerGroups(inside, "")];
 }
 
 export function formatPriceMultiplier(value: number | undefined): string | undefined {

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { summarizeCosts, formatCosts } from "./cost";
-import type { RuntimeOffer } from "./modelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
 import { snapshotForOffer } from "./routeSnapshot";
 import type { Currency, RouteSnapshot } from "./types";
 import { projectPathKey, type Conversation, type Project } from "./workspace";

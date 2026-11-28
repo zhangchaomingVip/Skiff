@@ -2,7 +2,7 @@ import { extensionDialog, queueSnapshot } from "./interactions";
 import { parseBlocks, parseMessageBlocks, toolResultMessageIndex } from "./parse";
 import type { ChatMessage, ContentBlock, SessionState } from "./types";
 import type { RpcEvent } from "../rpc/RpcClient";
-import type { RuntimeOffer } from "./modelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
 import { snapshotForResponse } from "./routeSnapshot";
 import { processEvent, type VoyageEvent } from "./voyageTimeline";
 import { decodeReading, decodeTiming } from "./voyageBento";

@@ -69,11 +69,12 @@ export function normalizeSelectedModel(value: unknown): Conversation["selectedMo
 function normalizeRouteSnapshot(value: unknown): RouteSnapshot | undefined {
 	if (!value || typeof value !== "object") return undefined;
 	const snapshot = value as Record<string, unknown>;
-	if (typeof snapshot.providerKey !== "string" || typeof snapshot.familyId !== "string" || typeof snapshot.familyName !== "string" || typeof snapshot.modelId !== "string" || typeof snapshot.relayId !== "string" || typeof snapshot.relayName !== "string" || (snapshot.billingAccountId !== undefined && typeof snapshot.billingAccountId !== "string") || (snapshot.currency !== "CNY" && snapshot.currency !== "USD") || typeof snapshot.inputCost !== "number" || !Number.isFinite(snapshot.inputCost) || typeof snapshot.outputCost !== "number" || !Number.isFinite(snapshot.outputCost)) return undefined;
+	// v6 snapshots also carried familyId/familyName; they stay in old data and are simply dropped.
+	if (typeof snapshot.providerKey !== "string" || typeof snapshot.modelId !== "string" || typeof snapshot.relayId !== "string" || typeof snapshot.relayName !== "string" || (snapshot.billingAccountId !== undefined && typeof snapshot.billingAccountId !== "string") || (snapshot.currency !== "CNY" && snapshot.currency !== "USD") || typeof snapshot.inputCost !== "number" || !Number.isFinite(snapshot.inputCost) || typeof snapshot.outputCost !== "number" || !Number.isFinite(snapshot.outputCost)) return undefined;
 	return {
 		...(typeof snapshot.offerId === "string" ? { offerId: snapshot.offerId } : {}),
 		...(typeof snapshot.routeId === "string" ? { routeId: snapshot.routeId } : {}),
-		providerKey: snapshot.providerKey, familyId: snapshot.familyId, familyName: snapshot.familyName, modelId: snapshot.modelId,
+		providerKey: snapshot.providerKey, modelId: snapshot.modelId,
 		...(typeof snapshot.alias === "string" ? { alias: snapshot.alias } : {}),
 		relayId: snapshot.relayId, relayName: snapshot.relayName,
 		...(typeof snapshot.billingAccountId === "string" ? { billingAccountId: snapshot.billingAccountId } : {}),

@@ -27,7 +27,7 @@ export function preparePreview(target) {
 	storage.setItem("skiff.sidebar.open", String(target.innerWidth > 760));
 	if (fixture === "browser") {
 		const project = { id: "browser-project", name: "浏览任务", path: "D:\\workspace\\demo" };
-		const chats = ["a", "b"].map((id) => ({ id: `browser-${id}`, projectId: project.id, title: `浏览任务 ${id.toUpperCase()}`, customTitle: true, sessionFile: `browser-${id}.jsonl`, hasMessages: true, updatedAt: now, selectedModel: { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" } }));
+		const chats = ["a", "b"].map((id) => ({ id: `browser-${id}`, projectId: project.id, title: `浏览任务 ${id.toUpperCase()}`, customTitle: true, sessionFile: `browser-${id}.jsonl`, hasMessages: true, updatedAt: now, selectedModel: { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" } }));
 		storage.setItem("skiff.test.sessions", JSON.stringify(Object.fromEntries(chats.map((chat) => [chat.sessionFile, [{ role: "user", content: "帮我查看网页并核对表单。" }, { role: "assistant", content: "可以在浏览器面板观看页面变化。" }]]))));
 		storage.setItem("skiff.workspace.v1", JSON.stringify({ version: 1, projects: [project], chats, activeId: chats[0].id }));
 	} else if (fixture === "sidebar" || fixture === "project-limit") {
@@ -75,13 +75,13 @@ export function preparePreview(target) {
 			sessionFile: `titles-${index}.jsonl`, hasMessages: true, modelAlias: "测试模型",
 			...(index === 6 ? { archivedAt: now } : index === 7 ? { hasMessages: false } : index === 8 ? { projectId: otherProject.id } : {}),
 			createdAt: now - index * 86400000, updatedAt: now - index * 60000,
-			selectedModel: { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" },
+			selectedModel: { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" },
 		}));
 		storage.setItem("skiff.test.sessions", JSON.stringify(Object.fromEntries(chats.map((chat) => [chat.sessionFile, [{ role: "user", content: chat.title }, { role: "assistant", content: "预览回答。" }]]))));
 		storage.setItem("skiff.workspace.v1", JSON.stringify({ version: 1, projects: [project, otherProject], chats, activeId: chats[2].id }));
 	} else if (fixture === "title-generation") {
 		const project = { id: "title-project", name: "Skiff", path: "D:\\workspace\\Skiff" };
-		const chat = { id: "title-chat", projectId: project.id, title: "新对话", createdAt: now, updatedAt: now, hasMessages: false, selectedModel: { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" } };
+		const chat = { id: "title-chat", projectId: project.id, title: "新对话", createdAt: now, updatedAt: now, hasMessages: false, selectedModel: { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" } };
 		storage.setItem("skiff.workspace.v1", JSON.stringify({ version: 1, projects: [project], chats: [chat], activeId: chat.id }));
 		storage.setItem("skiff.titleModel.v1", JSON.stringify({ primary: { provider: "skiff-relay-r3", id: "kimi-k2" }, fallback: { provider: "skiff-relay-r1", id: "deepseek-chat" } }));
 	} else if (fixture === "statistics") {
@@ -113,14 +113,14 @@ export function preparePreview(target) {
 			{ id: "archive-missing", projectId: otherProject.id, title: "缺失文件归档", sessionFile: "missing-archive.jsonl", hasMessages: true, updatedAt: now - 6000, archivedAt: now - 100 },
 		];
 		const user = (text) => ({ role: "user", content: [{ type: "text", text }] });
-		const assistant = (text) => ({ role: "assistant", provider: "skiff-relay-r1-deepseek", model: "deepseek-chat", content: [{ type: "thinking", thinking: "检查历史上下文" }, { type: "toolCall", id: "archive-tool", name: "read", arguments: { path: "README.md" } }, { type: "toolResult", toolCallId: "archive-tool", name: "read", content: "工具输出" }, { type: "text", text }] });
+		const assistant = (text) => ({ role: "assistant", provider: "skiff-relay-r1", model: "deepseek-chat", content: [{ type: "thinking", thinking: "检查历史上下文" }, { type: "toolCall", id: "archive-tool", name: "read", arguments: { path: "README.md" } }, { type: "toolResult", toolCallId: "archive-tool", name: "read", content: "工具输出" }, { type: "text", text }] });
 		storage.setItem("skiff.test.sessions", JSON.stringify({
 			"archive-active.jsonl": [user("当前会话"), assistant("当前回答")],
 			"archive-candidate.jsonl": [user("同项目候选"), assistant("候选回答")],
 			"archive-other.jsonl": [user("另一个项目的提问"), assistant("另一个项目的回答")],
 			"archive-record.jsonl": [user("已归档会话"), { ...assistant("归档回答"), content: [{ type: "thinking", thinking: "先梳理归档会话中的项目上下文，再对照保存的工具输出检查相关文件内容。\n最后结合历史消息解释当时的处理步骤与结论。" }, { type: "image", data: "aGVsbG8=", mimeType: "image/png" }, { type: "toolCall", id: "archive-tool", name: "read", arguments: { path: "README.md" } }, { type: "toolResult", toolCallId: "archive-tool", name: "read", content: "归档工具输出" }, { type: "text", text: "归档回答" }] }],
 		}));
-		for (const chat of chats) if (chat.hasMessages) chat.selectedModel = { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" };
+		for (const chat of chats) if (chat.hasMessages) chat.selectedModel = { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" };
 		storage.setItem("skiff.workspace.v1", JSON.stringify({ version: 1, projects: [project, otherProject], chats, activeId: "archive-active" }));
 	} else if (["chat", "long", "picker", "voyage", "authorization", "visual", "tool-spacing", "process-rows", "repeated-process", "process-folding", "process-actions", "file-discovery", "content-replay-a", "content-replay-b", "chat-polish-029"].includes(fixture) || fixture.startsWith("voyage-")) {
 		seedPolishPreview(storage, fixture === "long");
@@ -269,7 +269,7 @@ export function preparePreview(target) {
 			] },
 			{ role: "toolResult", toolCallId: "visual-read", toolName: "read", content: "已读取仪表组件。" },
 			{ role: "assistant", content: "### 检查完成\n\n读数已移出指针扫掠区域。船、波浪与航程保留，刻度在两种主题下均清晰可读。\n\n- 指针与中心保持连接\n- 过程信息可通过键盘折叠\n- Token 与费用明细可展开查看", usage: { input: 73, cacheRead: 1917, cacheWrite: 0, output: 190, totalTokens: 2180 }, durationMs: 3000,
-				routeSnapshot: { providerKey: "skiff-relay-r1-deepseek", familyId: "deepseek", familyName: "DeepSeek", relayId: "r1", modelId: "deepseek-chat", relayName: "官方直连", billingAccountId: "演示账户", currency: "CNY", inputCost: .3, outputCost: 1.2, cacheReadCost: .3, cacheWriteCost: .3 } },
+				routeSnapshot: { providerKey: "skiff-relay-r1", relayId: "r1", modelId: "deepseek-chat", relayName: "官方直连", billingAccountId: "演示账户", currency: "CNY", inputCost: .3, outputCost: 1.2, cacheReadCost: .3, cacheWriteCost: .3 } },
 		];
 		if (fixture === "chat-polish-029") sessions["polish-preview.jsonl"] = [
 			{ role: "user", content: "展示命令动作摘要、结构化结果卡片和新的排版层级。" },
@@ -319,10 +319,10 @@ export function preparePreview(target) {
 		for (const messages of Object.values(sessions)) messages.forEach((message, index) => {
 			message.timestamp = now - 60000 + index * 1000;
 			message.entryId = `preview-entry-${index}`;
-			if (message.role === "assistant") { message.provider = "skiff-relay-r1-deepseek"; message.model = "deepseek-chat"; }
+			if (message.role === "assistant") { message.provider = "skiff-relay-r1"; message.model = "deepseek-chat"; }
 			if (fixture === "tool-spacing" && message.role === "assistant") {
 				message.usage ??= { input: 128, cacheRead: 512, cacheWrite: 0, output: message.content ? 32 : 0, totalTokens: message.content ? 672 : 640 };
-				message.routeSnapshot = { providerKey: message.provider, familyId: "deepseek", familyName: "DeepSeek", relayId: "r1", modelId: message.model, relayName: "官方直连", billingAccountId: "演示账户", currency: "CNY", inputCost: 2, outputCost: 4, cacheReadCost: .2, cacheWriteCost: 2 };
+				message.routeSnapshot = { providerKey: message.provider, relayId: "r1", modelId: message.model, relayName: "官方直连", billingAccountId: "演示账户", currency: "CNY", inputCost: 2, outputCost: 4, cacheReadCost: .2, cacheWriteCost: 2 };
 			}
 		});
 		if (fixture.startsWith("voyage-")) for (const messages of Object.values(sessions)) {
@@ -335,7 +335,7 @@ export function preparePreview(target) {
 		storage.setItem("skiff.test.sessions", JSON.stringify(sessions));
 		const workspace = JSON.parse(storage.getItem("skiff.workspace.v1"));
 		if (fixture === "visual" || fixture === "tool-spacing") workspace.chats[0].routeSnapshots = sessions["polish-preview.jsonl"].filter((message) => message.role === "assistant").map((message) => message.routeSnapshot ?? null);
-		workspace.chats[0].selectedModel = { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" };
+		workspace.chats[0].selectedModel = { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" };
 		storage.setItem("skiff.workspace.v1", JSON.stringify(workspace));
 	} else if (fixture === "message-images") {
 		const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=";
@@ -343,7 +343,7 @@ export function preparePreview(target) {
 		const chat = {
 			id: "message-images-chat", projectId: project.id, title: "图片消息", hasMessages: true,
 			sessionFile: "message-images.jsonl", createdAt: now, updatedAt: now,
-			selectedModel: { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" },
+			selectedModel: { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" },
 		};
 		storage.setItem("skiff.test.sessions", JSON.stringify({ [chat.sessionFile]: [
 			{ role: "user", content: [{ type: "text", text: "两张图一起看" }, { type: "image", mimeType: "image/png", data: image }, { type: "image", mimeType: "image/png", data: image }] },

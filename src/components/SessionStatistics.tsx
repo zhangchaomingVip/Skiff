@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import type { RuntimeOffer } from "../chat/modelFamilies";
+import type { RuntimeOffer } from "../chat/modelOffers";
 import { cacheHitRate, collectStatistics, groupStatistics, heatLevel, kindLabels, rangeStart, readSessionStatistics, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type GroupBy, type StatisticsProjection, type StatisticsRange, type Totals, type UsageRecord } from "../chat/sessionStatistics";
 import { formatTokens } from "../chat/usage";
 import type { Conversation, Project } from "../chat/workspace";

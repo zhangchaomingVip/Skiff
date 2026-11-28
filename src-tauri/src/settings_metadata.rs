@@ -2,7 +2,7 @@
 use std::{collections::{HashMap, HashSet}, path::Path, sync::{Mutex, OnceLock, atomic::{AtomicU64, Ordering}}};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use crate::{families::{FamiliesConfig, RelaySpec, TestResult}, providers};
+use crate::{provider_config::{ProvidersConfig, RelaySpec, TestResult}, providers};
 
 const FILE: &str = "skiff-settings-metadata.v1.json";
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -19,7 +19,7 @@ pub struct TestRecord {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UseRecord { pub relay_id: String, #[serde(default, skip_serializing_if = "String::is_empty")] pub route_id: String, pub used_at: u64 }
+pub struct UseRecord { pub relay_id: String, pub used_at: u64 }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Metadata { pub version: u32, pub tests: Vec<TestRecord>, pub usage: Vec<UseRecord>, #[serde(default)] connections: HashMap<String, Connection> }
@@ -39,7 +39,7 @@ fn order() -> u64 {
 pub fn fingerprint(relay: &RelaySpec) -> String {
 	// HTTP-only test results predate reply validation and cannot prove a model works.
 	// Invalidate their connection version so the UI asks for a fresh test.
-	let fields = serde_json::json!(["model-reply-v2", relay.base_url.trim().trim_end_matches('/'), relay.api_key.trim(), crate::families::normalize_protocol(relay.protocol.as_deref()), relay.timeout_seconds]);
+	let fields = serde_json::json!(["model-reply-v2", relay.base_url.trim().trim_end_matches('/'), relay.api_key.trim(), crate::provider_config::normalize_protocol(relay.protocol.as_deref()), relay.timeout_seconds]);
 	format!("{:x}", Sha256::digest(fields.to_string().as_bytes()))
 }
 fn read(dir: &Path) -> Metadata {
@@ -49,10 +49,10 @@ fn write(dir: &Path, value: &Metadata) -> Result<(), String> {
 	std::fs::create_dir_all(dir).map_err(|_| "无法创建本地记录目录")?;
 	providers::atomic_write(&dir.join(FILE), &serde_json::to_value(value).map_err(|_| "无法编码本地记录")?)
 }
-fn referenced(config: &FamiliesConfig, relay: &str, model: &str) -> bool {
+fn referenced(config: &ProvidersConfig, relay: &str, model: &str) -> bool {
 	config.relays.iter().any(|item| item.id == relay && item.models.iter().any(|entry| entry.model.model_id == model))
 }
-fn sync(value: &mut Metadata, config: &FamiliesConfig) {
+fn sync(value: &mut Metadata, config: &ProvidersConfig) {
 	value.version = 1;
 	value.connections.retain(|id, _| config.relays.iter().any(|relay| &relay.id == id));
 	for relay in &config.relays {
@@ -65,10 +65,10 @@ fn sync(value: &mut Metadata, config: &FamiliesConfig) {
 	value.usage.retain(|usage| config.relays.iter().any(|relay| relay.id == usage.relay_id));
 }
 /// Caller holds CONFIG_LOCK, including config commits and concurrent sessions.
-pub fn reconcile(dir: &Path, config: &FamiliesConfig) {
+pub fn reconcile(dir: &Path, config: &ProvidersConfig) {
 	let mut value = read(dir); sync(&mut value, config); let _ = write(dir, &value);
 }
-pub fn query(dir: &Path, config: &FamiliesConfig) -> MetadataView {
+pub fn query(dir: &Path, config: &ProvidersConfig) -> MetadataView {
 	let mut value = read(dir); sync(&mut value, config); let _ = write(dir, &value);
 	for test in &mut value.tests { test.config_changed = value.connections.get(&test.relay_id).is_none_or(|entry| entry.version != test.config_version); }
 	MetadataView { version: 1, tests: value.tests, usage: value.usage }
@@ -79,14 +79,14 @@ pub struct Ticket { scope: String, relay_id: Option<String>, model_id: String, f
 #[derive(Default)]
 struct Tickets { completed: HashMap<String, Ticket>, latest: HashMap<(String, String, String), u64> }
 fn tickets() -> &'static Mutex<Tickets> { static TICKETS: OnceLock<Mutex<Tickets>> = OnceLock::new(); TICKETS.get_or_init(|| Mutex::new(Tickets::default())) }
-pub fn begin(dir: &Path, config: &FamiliesConfig, relay: &RelaySpec, model_id: &str) -> Ticket {
+pub fn begin(dir: &Path, config: &ProvidersConfig, relay: &RelaySpec, model_id: &str) -> Ticket {
 	let mut value = read(dir); sync(&mut value, config); let _ = write(dir, &value);
 	let connection = value.connections.get(&relay.id).filter(|entry| entry.fingerprint == fingerprint(relay));
 	let ticket = Ticket { scope: dir.to_string_lossy().into_owned(), relay_id: (!relay.id.is_empty()).then(|| relay.id.clone()), model_id: model_id.into(), fingerprint: fingerprint(relay), version: connection.map(|entry| entry.version.clone()), order: order(), completed_at: 0, result: None };
 	if let Ok(mut state) = tickets().lock() { state.latest.insert((ticket.scope.clone(), relay.id.clone(), model_id.into()), ticket.order); }
 	ticket
 }
-fn insert(value: &mut Metadata, config: &FamiliesConfig, relay_id: &str, ticket: &Ticket) {
+fn insert(value: &mut Metadata, config: &ProvidersConfig, relay_id: &str, ticket: &Ticket) {
 	let Some(result) = &ticket.result else { return; };
 	let Some(connection) = value.connections.get(relay_id) else { return; };
 	if connection.fingerprint != ticket.fingerprint || !referenced(config, relay_id, &ticket.model_id) { return; }
@@ -99,7 +99,7 @@ fn insert(value: &mut Metadata, config: &FamiliesConfig, relay_id: &str, ticket:
 	value.tests.retain(|test| test.relay_id != relay_id || test.model_id != ticket.model_id);
 	value.tests.push(TestRecord { relay_id: relay_id.into(), model_id: ticket.model_id.clone(), completed_at: ticket.completed_at, config_version, ok: result.ok, latency_ms: result.latency_ms, status: result.status, error_category: if result.ok { None } else { Some(if result.error.as_deref() == Some("请求超时") { "请求超时" } else if result.status.is_some_and(|status| (200..300).contains(&status)) { "模型回复无效" } else if result.status.is_some() { "HTTP 请求失败" } else { "连接失败" }.into()) }, started_order: ticket.order, config_changed: false });
 }
-pub fn finish(dir: &Path, config: &FamiliesConfig, request_id: &str, mut ticket: Ticket, result: &TestResult, draft: bool) {
+pub fn finish(dir: &Path, config: &ProvidersConfig, request_id: &str, mut ticket: Ticket, result: &TestResult, draft: bool) {
 	ticket.result = Some(result.clone()); ticket.completed_at = now();
 	if !draft && ticket.version.is_some() {
 		let mut value = read(dir); sync(&mut value, config);
@@ -111,7 +111,7 @@ pub fn finish(dir: &Path, config: &FamiliesConfig, request_id: &str, mut ticket:
 		if state.completed.len() < 4096 { state.completed.insert(request_id.into(), ticket); }
 	} }
 }
-pub fn promote(dir: &Path, config: &FamiliesConfig, relay_id: &str, ids: &[String]) {
+pub fn promote(dir: &Path, config: &ProvidersConfig, relay_id: &str, ids: &[String]) {
 	let completed: Vec<Ticket> = if let Ok(mut state) = tickets().lock() { ids.iter().filter_map(|id| state.completed.remove(id)).collect() } else { vec![] };
 	let mut value = read(dir); sync(&mut value, config);
 	for ticket in completed { if ticket.scope == dir.to_string_lossy() && ticket.relay_id.as_deref().is_none_or(|id| id == relay_id) { insert(&mut value, config, relay_id, &ticket); } }
@@ -119,7 +119,7 @@ pub fn promote(dir: &Path, config: &FamiliesConfig, relay_id: &str, ids: &[Strin
 }
 
 /// Only live message_end events reach this function; history RPC payloads do not.
-pub fn record_response(dir: &Path, config: &FamiliesConfig, event: &serde_json::Value, seen: &mut HashSet<String>) -> bool {
+pub fn record_response(dir: &Path, config: &ProvidersConfig, event: &serde_json::Value, seen: &mut HashSet<String>) -> bool {
 	if event["type"] != "message_end" { return false; }
 	let message = &event["message"];
 	if message["role"] != "assistant" || matches!(message["stopReason"].as_str(), Some("error" | "aborted")) { return false; }
@@ -128,14 +128,14 @@ pub fn record_response(dir: &Path, config: &FamiliesConfig, event: &serde_json::
 	let (Some(provider), Some(model), Some(timestamp)) = (message["provider"].as_str(), message["model"].as_str(), message["timestamp"].as_u64()) else { return false; };
 	let key = format!("{provider}\0{model}\0{timestamp}");
 	if !seen.insert(key) { return false; }
-	let offers = crate::families::runtime_offers(config);
+	let offers = crate::provider_config::runtime_offers(config);
 	let matches: Vec<_> = offers.iter().filter(|offer| offer.provider_key == provider && offer.model_id == model).collect();
 	if matches.len() != 1 { return false; }
 	let offer = matches[0];
 	let mut value = read(dir); sync(&mut value, config);
 	let used_at = now();
-	if let Some(entry) = value.usage.iter_mut().find(|entry| entry.route_id == offer.route_id && entry.relay_id == offer.relay_id) { entry.used_at = entry.used_at.max(used_at); }
-	else { value.usage.push(UseRecord { relay_id: offer.relay_id.clone(), route_id: offer.route_id.clone(), used_at }); }
+	if let Some(entry) = value.usage.iter_mut().find(|entry| entry.relay_id == offer.relay_id) { entry.used_at = entry.used_at.max(used_at); }
+	else { value.usage.push(UseRecord { relay_id: offer.relay_id.clone(), used_at }); }
 	write(dir, &value).is_ok()
 }
 
@@ -143,28 +143,26 @@ pub fn record_response(dir: &Path, config: &FamiliesConfig, event: &serde_json::
 pub fn list_settings_metadata() -> Result<MetadataView, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = crate::get_pi_agent_dir().ok_or("无法确定 pi 配置目录")?;
-	Ok(query(&dir, &crate::families::load_plain(&dir)?))
+	Ok(query(&dir, &crate::provider_config::load_plain(&dir)?))
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
 	use serde_json::json;
-	struct Fixture { dir: std::path::PathBuf, config: FamiliesConfig }
+	struct Fixture { dir: std::path::PathBuf, config: ProvidersConfig }
 	impl Drop for Fixture { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
 	fn fixture() -> Fixture {
 		let dir = std::env::temp_dir().join(format!("skiff-metadata-{}-{}", std::process::id(), order()));
-		let mut config = FamiliesConfig::default();
+		let mut config = ProvidersConfig::default();
 		config.relays = serde_json::from_value(json!([
 			{"id":"a", "name":"A", "baseUrl":"http://127.0.0.1:1/v1", "apiKey":"never-store-key", "timeoutSeconds":5},
 			{"id":"b", "name":"B", "baseUrl":"http://127.0.0.1:2/v1", "apiKey":"another-key", "timeoutSeconds":5}
 		])).unwrap();
-		config.families[0].routes = serde_json::from_value(json!([
-			{"id":"ra", "relayId":"a", "models":[{"modelId":"actual/model", "contextWindow":32000,"maxTokens":4096}]},
-			{"id":"rb", "relayId":"b", "models":[{"modelId":"actual/model", "contextWindow":32000,"maxTokens":4096}]}
-		])).unwrap();
-		crate::families::provider_models::migrate(&mut config).unwrap();
-		crate::families::save(&dir, &config).unwrap();
+		for relay in &mut config.relays {
+			relay.models = serde_json::from_value(json!([{"modelId":"actual/model", "contextWindow":32000,"maxTokens":4096}])).unwrap();
+		}
+		crate::provider_config::save(&dir, &config).unwrap();
 		Fixture { dir, config }
 	}
 	fn result(ok: bool) -> TestResult { TestResult { ok, latency_ms: 19, status: Some(if ok {200} else {401}), error: Some("never-store-key raw secret response body".into()) } }
@@ -176,7 +174,7 @@ mod tests {
 		let ticket = begin(&f.dir, &f.config, relay, "actual/model");
 		finish(&f.dir, &f.config, "baseline", ticket, &result(true), false);
 		let mut old = read(&f.dir);
-		let fields = json!([relay.base_url.trim().trim_end_matches('/'), relay.api_key.trim(), crate::families::normalize_protocol(relay.protocol.as_deref()), relay.timeout_seconds]);
+		let fields = json!([relay.base_url.trim().trim_end_matches('/'), relay.api_key.trim(), crate::provider_config::normalize_protocol(relay.protocol.as_deref()), relay.timeout_seconds]);
 		old.connections.get_mut(&relay.id).unwrap().fingerprint = format!("{:x}", Sha256::digest(fields.to_string().as_bytes()));
 		write(&f.dir, &old).unwrap();
 		assert!(query(&f.dir, &f.config).tests[0].config_changed);
@@ -271,7 +269,6 @@ mod tests {
 		event["message"]["provider"] = json!("unmanaged"); record_response(&f.dir, &f.config, &event, &mut seen);
 		assert_eq!(query(&f.dir, &f.config).usage.len(), 1);
 		assert_eq!(query(&f.dir, &f.config).usage[0].relay_id, "b");
-		assert!(query(&f.dir, &f.config).usage[0].route_id.is_empty());
 		f.config.relays.pop(); reconcile(&f.dir, &f.config);
 		assert!(query(&f.dir, &f.config).usage.is_empty());
 	}
@@ -282,7 +279,7 @@ mod tests {
 		std::fs::write(f.dir.join(FILE), "broken json").unwrap();
 		assert!(query(&f.dir, &f.config).tests.is_empty());
 		std::fs::remove_file(f.dir.join(FILE)).unwrap(); std::fs::create_dir(f.dir.join(FILE)).unwrap();
-		assert!(crate::families::set_relay_enabled_in(&f.dir, "b", false).is_ok());
+		assert!(crate::provider_config::set_relay_enabled_in(&f.dir, "b", false).is_ok());
 		let ticket = begin(&f.dir, &f.config, &f.config.relays[0], "actual/model");
 		finish(&f.dir, &f.config, "unwritable", ticket, &result(true), false);
 		assert!(query(&f.dir, &f.config).tests.is_empty());
@@ -302,23 +299,22 @@ mod tests {
 	#[test]
 	fn batch_transactions_refresh_previews_and_allow_deleting_routes() {
 		let f = fixture();
-		crate::families::save(&f.dir, &f.config).unwrap();
+		crate::provider_config::save(&f.dir, &f.config).unwrap();
 		let ids = vec!["a".into(), "b".into()];
-		let preview = crate::families::relay_batch_preview(&f.config, &ids).unwrap();
-		assert_eq!(preview.route_count, 2);
-		assert!(crate::families::batch_relays_in(&f.dir, &["a".into(), "missing".into()], "disable", &preview.token).is_err());
-		let disabled = crate::families::batch_relays_in(&f.dir, &ids, "disable", &preview.token).unwrap();
+		let preview = crate::provider_config::relay_batch_preview(&f.config, &ids).unwrap();
+		assert_eq!(preview.model_count, 2);
+		assert!(crate::provider_config::batch_relays_in(&f.dir, &["a".into(), "missing".into()], "disable", &preview.token).is_err());
+		let disabled = crate::provider_config::batch_relays_in(&f.dir, &ids, "disable", &preview.token).unwrap();
 		assert!(disabled.relays.iter().all(|r| !r.enabled));
-		assert_eq!(serde_json::to_value(&disabled.families).unwrap(), serde_json::to_value(&f.config.families).unwrap());
-		assert!(crate::families::batch_relays_in(&f.dir, &ids, "enable", &preview.token).is_err());
-		let token = crate::families::relay_batch_preview(&disabled, &ids).unwrap().token;
+		assert!(crate::provider_config::batch_relays_in(&f.dir, &ids, "enable", &preview.token).is_err());
+		let token = crate::provider_config::relay_batch_preview(&disabled, &ids).unwrap().token;
 		std::fs::write(f.dir.join("auth.json"), "corrupt").unwrap();
-		assert!(crate::families::batch_relays_in(&f.dir, &ids, "enable", &token).is_err());
-		assert!(crate::families::load_plain(&f.dir).unwrap().relays.iter().all(|r| !r.enabled));
+		assert!(crate::provider_config::batch_relays_in(&f.dir, &ids, "enable", &token).is_err());
+		assert!(crate::provider_config::load_plain(&f.dir).unwrap().relays.iter().all(|r| !r.enabled));
 		std::fs::write(f.dir.join("auth.json"), "{}").unwrap();
-		let token = crate::families::relay_batch_preview(&disabled, &ids).unwrap().token;
-		let deleted = crate::families::batch_relays_in(&f.dir, &ids, "delete", &token).unwrap();
-		assert!(deleted.relays.is_empty()); assert!(deleted.families[0].routes.is_empty());
+		let token = crate::provider_config::relay_batch_preview(&disabled, &ids).unwrap().token;
+		let deleted = crate::provider_config::batch_relays_in(&f.dir, &ids, "delete", &token).unwrap();
+		assert!(deleted.relays.is_empty());
 	}
 
 }

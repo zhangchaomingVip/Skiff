@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { RelayProtocol, TestResult } from "../chat/useModelFamilies";
+import type { RelayProtocol, TestResult } from "../chat/useProviders";
 
 export function probeRelayEndpoint(baseUrl: string, apiKey: string, protocol?: RelayProtocol): Promise<TestResult> {
 	return invoke<TestResult>("probe_relay_endpoint", { baseUrl, apiKey, protocol });

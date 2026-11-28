@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRouteEvent } from "../src/chat/routeAudit.ts";
 
-const source = { offerId: "route-a/model", routeId: "route-a", familyId: "deepseek", modelId: "model", relayId: "a", relayName: "官方", billingAccountId: "wallet-a" };
-const target = { offerId: "route-b/model", routeId: "route-b", familyId: "deepseek", modelId: "model", relayId: "b", relayName: "备用", billingAccountId: "wallet-b" };
+const source = { offerId: "route-a/model", routeId: "route-a", modelId: "model", relayId: "a", relayName: "官方", billingAccountId: "wallet-a" };
+const target = { offerId: "route-b/model", routeId: "route-b", modelId: "model", relayId: "b", relayName: "备用", billingAccountId: "wallet-b" };
 
 test("route events keep switch metadata and redact credentials or request data", () => {
 	const event = createRouteEvent({

@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Dialog, Popover, SegmentedControl } from "./ui";
 import type { ModelInfo } from "../chat/types";
-import { FAMILY_LABELS } from "../chat/useModelFamilies";
-import { useModelFamily } from "../chat/familyContext";
+import { useModelContext } from "../chat/modelContext";
 import { ModelPicker } from "./ModelPicker";
-import { BrandIcon, type BrandName } from "./BrandIcon";
+import { BrandIcon } from "./BrandIcon";
 import { Icon } from "./Icon";
 import { modelBrand } from "../chat/modelDisplay";
 import { FAVORITES_GROUP_KEY, modelFavoriteKey, pickerModelName, quickPickerGroups } from "../chat/modelPicker";
 import { useModelFavorites } from "../chat/useModelFavorites";
 import { LEVEL_LABELS } from "./ReasoningChip";
 
-const BRANDABLE = ["deepseek", "kimi", "glm"] as const;
-const brand = (familyId?: string): BrandName | undefined => BRANDABLE.find((name) => name === familyId);
-
-/** Model pill (family · model) and provider management. */
+/** Model pill and provider management. */
 export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thinkingLevels = [], thinkingDisabled = false, onThinkingLevel }: {
 	models: ModelInfo[];
 	model?: ModelInfo;
@@ -25,8 +21,8 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 	thinkingDisabled?: boolean;
 	onThinkingLevel?: (level: string) => void;
 }) {
-	const { familyOf, manage: onManage, models: familyModels, current, select, configurationHint } = useModelFamily();
-	models = familyModels ?? models;
+	const { manage: onManage, models: contextModels, current, select, configurationHint } = useModelContext();
+	models = contextModels ?? models;
 	model = current ?? model;
 	onModel = select ?? onModel;
 	const [open, setOpen] = useState(false);
@@ -35,13 +31,12 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 	const quickList = useRef<HTMLDivElement>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const searchInput = useRef<HTMLInputElement>(null);
-	const family = model ? familyOf(model) : undefined;
-	const mark = brand(family?.id) ?? modelBrand(model?.provider, model?.id, model?.name);
+	const mark = modelBrand(model?.providerName, model?.provider, model?.id, model?.name);
 	const displayName = model ? pickerModelName(model) : "选择模型";
-	const fullTitle = model ? [family ? FAMILY_LABELS[family.id] ?? family.name : undefined, displayName, model.providerName, model.routeId, `${model.provider}/${model.id}`].filter(Boolean).join(" · ") : "选择模型";
+	const fullTitle = model ? [displayName, model.providerName, `${model.provider}/${model.id}`].filter(Boolean).join(" · ") : "选择模型";
 	// Favorites lead the popover so a model from another supplier is one click
 	// away; below them the current provider is listed in full.
-	const groups = quickPickerGroups(models, model, favorites, familyOf);
+	const groups = quickPickerGroups(models, model, favorites);
 	const level = thinkingLevels.includes(thinkingLevel ?? "") ? thinkingLevel! : thinkingLevels[0];
 	const canThink = thinkingLevels.some((value) => value !== "off");
 	const selectModel = (next: ModelInfo) => { if (disabled) return; onModel(next); setOpen(false); setCatalogOpen(false); trigger.current?.focus(); };
@@ -80,6 +75,6 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 			{configurationHint && <p className="menu-hint" role="status">{configurationHint}</p>}
 			<div className="model-quick-footer"><Button variant="ghost" onClick={() => { setOpen(false); setCatalogOpen(true); }}><Icon name="layers" size={16} />更多模型…</Button></div>
 		</Popover>}
-		{catalogOpen && <Dialog className="model-catalog-dialog" initialFocus={searchInput} aria-label="切换模型" onClose={() => setCatalogOpen(false)} returnFocusSelector=".model-trigger"><ModelPicker searchRef={searchInput} configurationHint={configurationHint} models={models} familyOf={familyOf} current={model} onManage={manage} onSelect={selectModel} onClose={() => setCatalogOpen(false)} favorites={favorites} onToggleFavorite={toggleFavorite} disabled={disabled} /></Dialog>}
+		{catalogOpen && <Dialog className="model-catalog-dialog" initialFocus={searchInput} aria-label="切换模型" onClose={() => setCatalogOpen(false)} returnFocusSelector=".model-trigger"><ModelPicker searchRef={searchInput} configurationHint={configurationHint} models={models} current={model} onManage={manage} onSelect={selectModel} onClose={() => setCatalogOpen(false)} favorites={favorites} onToggleFavorite={toggleFavorite} disabled={disabled} /></Dialog>}
 	</div>;
 }

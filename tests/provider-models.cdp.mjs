@@ -37,12 +37,11 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 		await page.waitForTimeout(150);
 		assert.equal(requests.length, count);
 	};
-	let config = await invoke("list_model_families");
-	assert.equal(config.version, 6);
-	assert.ok(config.families.every((family) => !family.routes?.length));
-	assert.ok((await readFile(join(agentDir, "skiff-families.pre-v6.bak.json"), "utf8")).includes('"version": 5'));
-	await invoke("create_family", { id: "cdp", displayName: "CDP" });
-	const first = { ...config.relays[0], models: config.relays[0].models.map((model) => ({ ...model, familyId: "cdp" })) };
+	let config = await invoke("list_providers");
+	assert.equal(config.version, 7);
+	assert.equal(config.families, undefined, "The retired family layer is gone from the written configuration");
+	assert.ok((await readFile(join(agentDir, "skiff-families.pre-v7.bak.json"), "utf8")).includes('"version": 5'));
+	const first = config.relays[0];
 	await invoke("save_relay", { relay: first });
 	await invoke("save_relay", { relay: { ...first, id: "local-second", name: "CDP 另一供应商", apiKey: "dummy-second-key", models: first.models.map((model) => ({ ...model, tools: false, streaming: false, reasoning: true, vision: true, thinkingLevels: ["low", "high"], maxTokens: 1024, inputCost: 3, outputCost: 6, legacyProviderKeys: [], legacyRouteIds: [] })) } });
 	const oldSnapshots = (await workspace()).routeSnapshots;
@@ -86,7 +85,7 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 				await toggleSettings.getByRole("checkbox", { name: `${enabled ? "启用" : "停用"} ${provider}`, exact: true }).locator("..").click();
 				await toggleSettings.getByRole("checkbox", { name: `${enabled ? "停用" : "启用"} ${provider}`, exact: true }).waitFor();
 				await page.waitForFunction(() => !document.querySelector('.settings-back')?.disabled);
-				assert.equal((await invoke("list_model_families")).relays.find((relay) => relay.name === provider).enabled, enabled);
+				assert.equal((await invoke("list_providers")).relays.find((relay) => relay.name === provider).enabled, enabled);
 				await page.waitForTimeout(100);
 				assert.equal(runtimeStarts(), startsBeforeToggle, "Settings switches do not restart real pi");
 				assert.deepEqual(await page.evaluate(() => window.providerToggleRestrictions), []);
@@ -108,11 +107,11 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 	await page.screenshot({ path: join(artifacts, "provider-model-blocked.png") });
 	await editModel("CDP 本地验证", true);
 	await waitIdle();
-	config = await invoke("list_model_families"); assert.equal(config.relays.find((item) => item.id === "local-mock").models[0].enabled, true);
+	config = await invoke("list_providers"); assert.equal(config.relays.find((item) => item.id === "local-mock").models[0].enabled, true);
 	// Provider switches never overwrite the model switch.
 	await invoke("set_relay_enabled", { relayId: "local-mock", enabled: false }); await reload();
 	await blocked("供应商已停用", "skiff-relay-local-mock");
-	config = await invoke("list_model_families"); assert.equal(config.relays.find((item) => item.id === "local-mock").models[0].enabled, true);
+	config = await invoke("list_providers"); assert.equal(config.relays.find((item) => item.id === "local-mock").models[0].enabled, true);
 	await invoke("set_relay_enabled", { relayId: "local-mock", enabled: true }); await reload();
 	await choose("CDP 另一供应商"); await invoke("delete_relay", { relayId: "local-second" }); await reload();
 	await blocked("已删除", "skiff-relay-local-second");

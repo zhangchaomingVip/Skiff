@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useModelFamily } from "../chat/familyContext";
+import { useModelContext } from "../chat/modelContext";
 import { useModelFavorites } from "../chat/useModelFavorites";
 import { loadTitleModelSelection, saveTitleModelSelection, type TitleModelRef } from "../chat/titleGeneration";
 import { pickerModelName } from "../chat/modelPicker";
@@ -20,7 +20,7 @@ const matchesRef = (model: ModelInfo, ref: TitleModelRef | undefined) =>
 
 /** Primary and backup models for AI conversation titles; saved per selection. */
 export function TitleModelSettings({ onManage }: { onManage: () => void }) {
-	const { models, familyOf } = useModelFamily();
+	const { models } = useModelContext();
 	const { favorites, toggleFavorite } = useModelFavorites();
 	const [selection, setSelection] = useState(loadTitleModelSelection);
 	const [picking, setPicking] = useState<"primary" | "fallback">();
@@ -55,7 +55,6 @@ export function TitleModelSettings({ onManage }: { onManage: () => void }) {
 		{picking && <Dialog className="model-catalog-dialog" aria-label="选择标题模型" onClose={() => setPicking(undefined)}>
 			<ModelPicker
 				models={catalog}
-				familyOf={familyOf}
 				current={catalog.find((item) => matchesRef(item, selection[picking]))}
 				onManage={() => { setPicking(undefined); onManage(); }}
 				onSelect={(model) => choose(picking, model)}

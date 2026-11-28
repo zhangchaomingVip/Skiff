@@ -1,4 +1,4 @@
-import type { TestResult } from "./useModelFamilies";
+import type { TestResult } from "./useProviders";
 
 /** A bounded worker pool; cancellation prevents queued work and late results. */
 export async function testModelsConcurrently(models: string[], options: {

@@ -18,7 +18,7 @@ async function openRail() {
 try {
 	await page.addInitScript(() => {
 		if (localStorage.getItem("skiff.performance-test.seeded")) return;
-		const selectedModel = { provider: "skiff-relay-r1-deepseek", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "route-deepseek-r1/deepseek-chat" };
+		const selectedModel = { provider: "skiff-relay-r1", id: "deepseek-chat", modelId: "deepseek-chat", routeId: "route-deepseek-r1", offerId: "r1/deepseek-chat" };
 		const chats = [0, 1].map((index) => ({ id: `s${index}`, projectId: "p", title: `Performance ${index}`, customTitle: true, hasMessages: true, sessionFile: `s${index}.jsonl`, selectedModel, updatedAt: Date.now() - index }));
 		localStorage.setItem("skiff.workspace.v1", JSON.stringify({ version: 1, projects: [{ id: "p", name: "Performance", path: "D:/mock" }], chats, activeId: "s0" }));
 		localStorage.setItem("skiff.test.sessions", JSON.stringify(Object.fromEntries(chats.map((chat) => [chat.sessionFile, [{ role: "user", content: "旧问题" }, { role: "assistant", provider: selectedModel.provider, model: selectedModel.id, content: "旧回答" }]]))));

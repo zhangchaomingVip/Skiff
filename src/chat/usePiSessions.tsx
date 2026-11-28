@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePiSession, type SessionTarget } from "./usePiSession";
-import type { RuntimeOffer } from "./modelFamilies";
-import type { FamiliesConfig } from "./useModelFamilies";
+import type { RuntimeOffer } from "./modelOffers";
+import type { ProvidersConfig } from "./useProviders";
 import { deriveTitle } from "./conversationDisplay";
 import { buildTitlePrompt, generateConversationTitle, loadTitleModelSelection, titleSummaryNeeded } from "./titleGeneration";
 import { useRuntimeRoutes } from "./useRuntimeRoutes";
@@ -11,7 +11,7 @@ import { performancesForMessages } from "./turnPerformance";
 import { isArchived, type Conversation, type Project } from "./workspace";
 
 type PiSession = ReturnType<typeof usePiSession> & ReturnType<typeof useRuntimeRoutes>;
-type Configuration = { config?: FamiliesConfig; ready: boolean; deferReload?: boolean };
+type Configuration = { config?: ProvidersConfig; ready: boolean; deferReload?: boolean };
 const sessionKey = (target: SessionTarget) => JSON.stringify([target.id, target.cwd]);
 
 /** Runs independently of the visible transcript, including metadata persistence. */

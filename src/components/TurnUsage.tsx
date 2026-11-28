@@ -2,13 +2,13 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "../chat/types";
 import { completedAtTooltip, formatCompletedAt, formatTokens, summarizeUsage } from "../chat/usage";
 import { costTooltip, formatCosts, summarizeCosts } from "../chat/cost";
-import { useModelFamily } from "../chat/familyContext";
+import { useModelContext } from "../chat/modelContext";
 import { Popover } from "./ui";
 import { Icon } from "./Icon";
 
 /** Icon-only message details; accounting stays inside the grouped panel. */
 export function TurnUsage({ message, messages }: { message: ChatMessage; messages?: ChatMessage[] }) {
-	const { pricingModels, models, current } = useModelFamily();
+	const { pricingModels, models, current } = useModelContext();
 	const usage = useMemo(() => summarizeUsage(messages ?? [message]), [messages, message]);
 	const cost = useMemo(() => summarizeCosts(messages ?? [message], pricingModels ?? models ?? [], current), [messages, message, pricingModels, models, current]);
 	const newInput = usage.input + usage.cacheWrite;

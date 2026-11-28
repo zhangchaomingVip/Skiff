@@ -65,8 +65,8 @@ try {
 	await writeFile(join(directory, "auth.json"), JSON.stringify(Object.fromEntries(routes.map((route) => [route.providerKey, { type: "api_key", key: `$${route.keyEnv}` }]))));
 	await writeFile(join(directory, "settings.json"), JSON.stringify({ retry: { enabled: false } }));
 	child = spawn(process.execPath, [cli, "--mode", "rpc", "--provider", routes[0].providerKey, "--model", routes[0].models[0].id,
-		"--no-extensions", "--extension", resolve("src-tauri/src/pi_extensions/model_families.js"), "--no-skills", "--no-approve", "--no-context-files", "--offline"], {
-		cwd: directory, env: { ...process.env, PI_CODING_AGENT_DIR: directory, PI_OFFLINE: "1", SKIFF_FAMILY_RUNTIME: JSON.stringify(routes),
+		"--no-extensions", "--extension", resolve("src-tauri/src/pi_extensions/provider_runtime.js"), "--no-skills", "--no-approve", "--no-context-files", "--offline"], {
+		cwd: directory, env: { ...process.env, PI_CODING_AGENT_DIR: directory, PI_OFFLINE: "1", SKIFF_PROVIDER_RUNTIME: JSON.stringify(routes),
 			...Object.fromEntries(routes.map((route) => [route.keyEnv, `dummy-${route.providerKey}`])) }, stdio: ["pipe", "pipe", "pipe"],
 	});
 	const pending = new Map(); const events = []; let sequence = 0; let stderr = "";

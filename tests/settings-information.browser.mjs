@@ -16,7 +16,7 @@ page.on("pageerror", (error) => errors.push(String(error)));
 const dialog = () => page.locator(".settings-workspace");
 const button = (name) => page.locator(".settings-workspace, .settings-nav").getByRole("button", { name, exact: true });
 const shot = (name) => page.screenshot({ animations: "disabled", path: new URL(`information-${name}.png`, output).pathname.replace(/^\/([A-Z]:)/, "$1") });
-const config = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("list_model_families"));
+const config = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("list_providers"));
 const row = (id) => dialog().locator(`[data-route-id='${id}']`);
 const menu = async (id) => { await row(id).getByRole("button", { name: /^更多/ }).click(); return dialog().getByRole("menu"); };
 const layout = async () => {

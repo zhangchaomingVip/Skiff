@@ -9,7 +9,7 @@ import type { MessageReveal } from "../chat/useConversationSearch";
 import { ChatView } from "./ChatView";
 import { ContextUsage } from "./ContextUsage";
 import { VoyageRail } from "./VoyageRail";
-import { useModelFamily } from "../chat/familyContext";
+import { useModelContext } from "../chat/modelContext";
 import { Dialog } from "./ui";
 import { ResizeSeparator } from "./ResizeSeparator";
 
@@ -53,7 +53,7 @@ export function VoyageWorkspace({ draftTarget, revealMessage, state, loading = f
 	expanded?: boolean;
 	onToggle?: () => void;
 }) {
-	const { pricingModels } = useModelFamily();
+	const { pricingModels } = useModelContext();
 	const measured = useVoyageMetrics(state.messages, state.model, state.isStreaming, pricingModels ?? state.availableModels, state.activeRun, state.lastError, state.lastOutcome?.reason === "manual" ? state.voyageTimeline?.key : undefined, state.voyageTimeline, state.contextUsage);
 	const metrics = { ...measured, status: state.lastOutcome?.reason === "manual" && !state.isStreaming ? "已停止" : measured.status };
 	const [ownExpanded, toggleOwn] = useVoyagePanel();

@@ -632,10 +632,10 @@ export interface SyncableModel {
  * ones the catalog does not know.
  */
 export function syncModelPrices<P extends SyncableModel>(
-	entries: { familyId?: string; model: P }[],
+	entries: { model: P }[],
 	catalog: CatalogEntryLike[],
 	usdCnyRate: number,
-): { entries: { familyId?: string; model: P }[]; matched: string[]; missing: string[] } {
+): { entries: { model: P }[]; matched: string[]; missing: string[] } {
 	const matched: string[] = [];
 	const missing: string[] = [];
 	const synced = entries.map((entry) => {

@@ -3,11 +3,9 @@ import type { Currency, ModelInfo } from "./types";
 /** One selectable provider/model entry as returned by the Rust layer. */
 export interface RuntimeOffer {
 	offerId?: string;
+	/** Legacy route/provider identities a migrated model used to answer to. */
 	legacyRouteIds?: string[];
 	legacyProviderKeys?: string[];
-	routeId?: string;
-	familyId: string;
-	familyName: string;
 	relayId: string;
 	relayName: string;
 	/** Stable pi provider key, e.g. `skiff-relay-r1`. */
@@ -49,7 +47,7 @@ export function formatContextWindow(tokens: number): string {
  */
 export function modelsFromOffers(offers: RuntimeOffer[]): ModelInfo[] {
 	const unique = new Map<string, RuntimeOffer>();
-	for (const offer of offers) unique.set(offer.offerId ?? `${offer.familyId}/${offer.routeId ?? offer.relayId}/${offer.modelId}`, offer);
+	for (const offer of offers) unique.set(offer.offerId ?? `${offer.relayId}/${offer.modelId}`, offer);
 	const concrete = [...unique.values()];
 	const titles = new Map<string, number>();
 	for (const offer of concrete) {
@@ -65,8 +63,6 @@ export function modelsFromOffers(offers: RuntimeOffer[]): ModelInfo[] {
 			modelId: resolved.modelId,
 			offerId: resolved.offerId,
 
-			familyId: resolved.familyId,
-			familyName: resolved.familyName,
 			relayId: resolved.relayId,
 			...(resolved.streaming === undefined ? {} : { streaming: resolved.streaming }),
 			...(resolved.tools === undefined ? {} : { tools: resolved.tools }),
@@ -88,9 +84,9 @@ export function modelsFromOffers(offers: RuntimeOffer[]): ModelInfo[] {
 }
 
 /**
- * Reconciles the live model reported by pi with the family list. Explicit model
- * capabilities, prices and limits take precedence; older offers without capability
- * fields retain pi's values, matched by provider key and model ID.
+ * Reconciles the live model reported by pi with the configured offers. Explicit
+ * model capabilities, prices and limits take precedence; entries without
+ * capability fields retain pi's values, matched by provider key and model ID.
  */
 export function reconcile(current: ModelInfo | undefined, offers: RuntimeOffer[], available: ModelInfo[] = []): ModelInfo[] {
 	if (!offers.length) return [];
@@ -103,7 +99,7 @@ export function reconcile(current: ModelInfo | undefined, offers: RuntimeOffer[]
 /**
  * Match only the exact supplier/model or one unambiguous migration alias.
  */
-export function resolveSelection(current: ModelInfo | undefined, offers: RuntimeOffer[], _familyId?: string): { offer?: RuntimeOffer; invalidated: boolean } {
+export function resolveSelection(current: ModelInfo | undefined, offers: RuntimeOffer[]): { offer?: RuntimeOffer; invalidated: boolean } {
 	if (!current) return { invalidated: false };
 	const id = current.modelId ?? current.id;
 	const exact = offers.find((offer) => offer.modelId === id && offer.providerKey === current.provider);

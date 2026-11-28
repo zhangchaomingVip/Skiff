@@ -5,7 +5,7 @@ import { reduce } from "../src/chat/reducer.ts";
 import { initialSessionState } from "../src/chat/types.ts";
 import { PiRpc } from "../src/rpc/RpcClient.ts";
 import { preferredModelIsConfigured } from "../src/chat/usePiSession.ts";
-import type { RuntimeOffer } from "../src/chat/modelFamilies.ts";
+import type { RuntimeOffer } from "../src/chat/modelOffers.ts";
 import { installMockPi } from "./mockPi.mjs";
 
 test("history restores the active transcript and attaches tool results", () => {
