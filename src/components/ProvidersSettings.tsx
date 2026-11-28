@@ -556,6 +556,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 				const relay = draft.relay;
 				const preset = draft.preset;
 				const site = preset?.website;
+				const savedKey = draft.isNew ? undefined : relays.find((item) => item.id === relay.id)?.apiKey;
 				const priceCurrencies = [...new Set(providerModels.map(({ model }) => model.currency))];
 				return <form className="preset-editor" onInvalidCapture={(event) => {
 					const section = (event.target as HTMLElement).closest<HTMLElement>(".provider-editor-section")?.dataset.section as ProviderEditorSectionId | undefined;
@@ -573,7 +574,6 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 							{site && <button type="button" className="editor-site" onClick={() => openLink(site)} title={site}>{hostOf(site)} ↗</button>}
 							<IconButton type="button"  onClick={closeDraft} disabled={pending} aria-label="返回列表"><Icon name="close" /></IconButton>
 						</div>
-						<p className="muted">{draft.isNew ? "新供应商需先在模型区通过模型测试。" : "模型与能力配置直接保存在当前供应商中。"}停用模型会保留全部配置。</p>
 						<div className="provider-editor-toolbar">
 							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: true, models: true, pricing: true, advanced: true })}>全部展开</Button>
 							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: false, models: false, pricing: false, advanced: false })}>全部收起</Button>
@@ -591,7 +591,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 									<Select id="relay-protocol" required value={relay.protocol ?? "openai"} onChange={(event) => patchRelay({ protocol: event.target.value as RelayProtocol })} disabled={pending}>
 										{RELAY_PROTOCOLS.map((protocol) => <option key={protocol.id} value={protocol.id}>{protocol.label}</option>)}
 									</Select>
-									<small>{RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.hint}。须与端点实现一致，选择后模型列表与连接测试按该协议请求。</small>
+									<small>{RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.hint}。须与端点实现一致。</small>
 								</div>
 							</div>
 							<div className="editor-field">
@@ -603,7 +603,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 											<IconButton type="button" variant="ghost" size="compact" aria-label={reveal ? "隐藏密钥" : "显示密钥"} aria-controls="relay-key" aria-pressed={reveal} onClick={() => setReveal((value) => !value)} disabled={pending}><Icon name={reveal ? "eye-off" : "eye"} /></IconButton>
 										</Tooltip>
 									</span>
-									<small>密钥在本机加密保存；已保存密钥指纹可在高级选项中查看。</small>
+									<small>密钥在本机加密保存{savedKey ? `；已保存指纹 ${keyHint(savedKey)}` : ""}。</small>
 									{preset?.keysUrl && <Button type="button" variant="ghost" size="compact" className="editor-key-link" onClick={() => openLink(preset.keysUrl)}>获取密钥 ↗</Button>}
 								</div>
 							</div>
@@ -612,9 +612,8 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 								<div className="editor-control">
 									<Input id="relay-base" required placeholder={relay.protocol === "anthropic" ? "https://api.anthropic.com/v1" : relay.protocol === "google-genai" ? "https://generativelanguage.googleapis.com/v1beta" : relay.protocol === "vertex" ? "https://{region}-aiplatform.googleapis.com/v1/projects/{project}/locations/{region}" : relay.protocol === "openai-responses" ? "https://api.openai.com/v1" : "https://api.example.com/v1"} value={relay.baseUrl} onChange={(event) => patchRelay({ baseUrl: event.target.value })} disabled={pending} />
 									<div className="provider-connection-check">
-										<Button type="button" variant="secondary" onClick={() => void testEndpointLatency()} disabled={pending || probingEndpoint || !relay.baseUrl.trim()}>{probingEndpoint ? "正在检测…" : "测试延迟"}</Button>
+										<Button type="button" variant="secondary" title="检测端点可达性与密钥有效性，不消耗模型额度；显示本机到端点的耗时" onClick={() => void testEndpointLatency()} disabled={pending || probingEndpoint || !relay.baseUrl.trim()}>{probingEndpoint ? "正在检测…" : "测试延迟"}</Button>
 										{endpointResult && <span className={`test-result provider-endpoint-result ${endpointResult.ok ? "ok" : "bad"}`} role="status">{endpointResult.ok ? `✓ 延迟 ${endpointResult.latencyMs}ms · ${relay.apiKey.trim() ? "密钥有效" : "端点可达"}` : `✗ ${endpointResult.status ? `${endpointResult.status} · ` : ""}${endpointResult.error ?? "连接失败"}`}</span>}
-										<small>检测端点可达性与密钥有效性，显示本机到端点的延迟。不消耗模型额度。</small>
 									</div>
 									<small>{relay.protocol === "anthropic" ? "Anthropic 兼容根地址（含或不含 /v1 均可），以 http:// 或 https:// 开头。" : relay.protocol === "google-genai" ? "Google 生成式接口根地址，通常以 /v1beta 结尾。" : relay.protocol === "vertex" ? "Vertex AI 接口根地址；连接测试与模型列表需要 API Key，也可使用含项目与区域的完整地址。" : "OpenAI 兼容根地址，以 http:// 或 https:// 开头，包含 /v1 等前缀。"}</small>
 								</div>
@@ -624,7 +623,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 						<ProviderEditorSection id="models" title="模型" status={`${providerModels.length} 个模型${relay.excludedModelIds?.length ? ` · 已剔除 ${relay.excludedModelIds.length} 个` : ""}`} open={editorSections.models} onToggle={(open) => setEditorSection("models", open)}>
 							<div className="provider-model-editor">
 								<div className="provider-model-editor-heading">
-									<small className="muted">模型测试会发送短回复请求，最多同时测试 5 个模型，可能产生少量 token 费用。{draft.isNew ? "新供应商需至少一个未剔除的模型测试成功才能保存。" : ""}</small>
+									<small className="muted">测试会发送短回复请求，可能产生少量 token 费用。{draft.isNew ? "新供应商需至少一个未剔除的模型测试成功才能保存。" : ""}</small>
 									<div className="provider-section-actions">
 										<Button type="button" variant="secondary" size="compact" onClick={() => void testRelay(undefined, true)} disabled={pending || testing || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)}>测试所有模型（5 并发）</Button>
 										<Button type="button" variant="secondary" size="compact" disabled={pending || testing || discoveringModels || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void discoverProviderModels()}><Icon name="refresh" size={14} />{discoveringModels ? "获取中…" : "获取模型列表"}</Button>
@@ -687,7 +686,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 									{testing && <Button type="button" variant="ghost" onClick={stopConnectionTest}>停止测试</Button>}
 									{testBatch.length > 1 && <span className="muted" role="status">本轮已完成 {completedTestModels.length} / {testBatch.length}，成功 {testResults.filter((item) => completedTestModels.includes(item.modelId) && item.ok).length} 个</span>}
 								</div>
-								<small className="muted">全选会跳过已失败的模型；可手动勾选重试。每个模型测试可能产生少量 token 费用。</small>
+								<small className="muted">全选会跳过已失败的模型；可手动勾选重试。</small>
 							</section>}
 						</ProviderEditorSection>
 						<ProviderEditorSection id="pricing" title="价格与计费" status={`${relay.priceMultiplier === undefined ? "未设置倍率" : `倍率 ${relay.priceMultiplier}×`} · ${providerModels.length} 个模型`} open={editorSections.pricing} onToggle={(open) => setEditorSection("pricing", open)}>
@@ -709,7 +708,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 							<details className="provider-price-help">
 								<summary>计费说明</summary>
 								<p>预览单价 = 已配置单价 × 倍率；「—」表示未配置价格。</p>
-								<p>仅在主动同步时查询参考价格，更新输入、输出与缓存单价；美元价格按汇率折算为人民币。参考价格可能不同于当前供应商的实际收费，可手动修改；未匹配的模型保留原价，上下文与能力设置保持不变。</p>
+								<p>仅在主动同步时查询参考价格，用于输入、输出与缓存单价（美元按汇率折算）。参考价可能与实际收费不同，可手动修改；未匹配的模型保留原价与其余设置。</p>
 							</details>
 						</ProviderEditorSection>
 						<ProviderEditorSection id="advanced" title="高级选项" status={[relay.billingAccountId ? "已设置账户" : "", `超时 ${relay.timeoutSeconds} 秒`].filter(Boolean).join(" · ")} open={editorSections.advanced} onToggle={(open) => setEditorSection("advanced", open)}>
@@ -727,7 +726,6 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 									<small>对话请求连续此时间无输出才会超时；连接测试按总时长计时。</small>
 								</div>
 							</div>
-							{!draft.isNew && <p className="muted">已保存密钥指纹：{relays.find((item) => item.id === relay.id)?.apiKey ? keyHint(relays.find((item) => item.id === relay.id)!.apiKey) : "未设置密钥"}</p>}
 						</ProviderEditorSection>
 						{(configError || error) && <p className="form-error" role="alert">{configError || error}</p>}
 					</div>

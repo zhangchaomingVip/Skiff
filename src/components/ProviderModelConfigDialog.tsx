@@ -52,7 +52,7 @@ export function ProviderModelConfigDialog({ model, providerEnabled, disabled, on
 					</div>
 				</section>
 			</div>
-			<footer className="provider-model-config-footer"><small>更改将在保存供应商后生效</small><Button type="submit" variant="primary">完成</Button></footer>
+			<footer className="provider-model-config-footer"><small>随供应商配置一起保存</small><Button type="submit" variant="primary">完成</Button></footer>
 		</form>
 	</Dialog>;
 }
