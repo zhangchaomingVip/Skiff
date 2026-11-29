@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
 mod codex;
+mod harness;
 mod agent_docs;
 mod provider_config;
 mod providers;
@@ -50,28 +51,9 @@ struct RpcStartOptions {
 /// Locate the `pi` launcher. Returns the program to run plus any prefix
 /// arguments needed on this platform. On Windows the npm shim is a `.cmd`
 /// file, which `CreateProcess` cannot execute directly, so we route it
-/// through `cmd /C`.
-fn resolve_pi(explicit: Option<&str>) -> (String, Vec<String>) {
-	let requested = explicit
-		.map(|s| s.to_string())
-		.or_else(|| std::env::var("SKIFF_PI_PATH").ok())
-		.or_else(|| std::env::var("PI_CLI_PATH").ok());
-
-	let resolved = match requested {
-		Some(candidate) => {
-			let path = PathBuf::from(&candidate);
-			if path.is_file() {
-				Some(path)
-			} else {
-				find_on_path(&candidate).or_else(|| find_on_path("pi"))
-			}
-		}
-		None => find_on_path("pi"),
-	};
-
-	let Some(path) = resolved else {
-		return ("pi".to_string(), Vec::new());
-	};
+/// through Node when possible, otherwise `cmd /C`.
+fn resolve_pi(explicit: Option<&str>) -> Result<(String, Vec<String>), String> {
+	let path = harness::resolve_path(harness::HarnessKind::Pi, explicit)?;
 
 	#[cfg(windows)]
 	{
@@ -82,7 +64,7 @@ fn resolve_pi(explicit: Option<&str>) -> (String, Vec<String>) {
 		// and can truncate the command line. Unwrap the shim first, and only
 		// fall back to `cmd /C` when that is not possible.
 		if let Some(launch) = unwrap_node_shim(&path) {
-			return launch;
+			return Ok(launch);
 		}
 		let ext = path
 			.extension()
@@ -90,14 +72,15 @@ fn resolve_pi(explicit: Option<&str>) -> (String, Vec<String>) {
 			.unwrap_or("")
 			.to_ascii_lowercase();
 		if ext == "cmd" || ext == "bat" {
-			return (
+			return Ok((
 				"cmd".to_string(),
 				vec!["/C".to_string(), path.to_string_lossy().to_string()],
-			);
+			));
 		}
+		if ext == "ps1" { return Err("请选择 pi.exe 或 npm 的 pi.cmd".into()); }
 	}
 
-	(path.to_string_lossy().to_string(), Vec::new())
+	Ok((path.to_string_lossy().to_string(), Vec::new()))
 }
 
 /// Unwraps an npm-generated `.cmd`/`.bat` shim into `(node, [cli.js])`.
@@ -178,6 +161,10 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
 	}
 
 	for dir in dirs {
+		if !cfg!(windows) || std::path::Path::new(name).extension().is_some() {
+			let candidate = dir.join(name);
+			if candidate.is_file() { return Some(candidate); }
+		}
 		for ext in &exts {
 			let candidate = dir.join(format!("{name}{ext}"));
 			if candidate.is_file() {
@@ -207,7 +194,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 	// remounts would otherwise orphan the previous `pi` process tree.
 	stop_session(sessions, &instance_id)?;
 
-	let (program, prefix_args) = resolve_pi(options.pi_path.as_deref());
+	let (program, prefix_args) = resolve_pi(options.pi_path.as_deref())?;
 	eprintln!("[skiff] rpc_start instance={instance_id} program={program} script={:?} cwd={:?}", prefix_args, options.cwd);
 
 	let mut cmd = Command::new(&program);
@@ -642,6 +629,7 @@ pub fn run() {
 		.plugin(tauri_plugin_dialog::init())
 		.invoke_handler(tauri::generate_handler![
 			codex::codex_start, codex::codex_status,
+			harness::harness_status,
 			rpc_start,
 			rpc_send,
 			rpc_stop,

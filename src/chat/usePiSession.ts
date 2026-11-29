@@ -3,6 +3,7 @@ import { DialogRuntime, emptyQueue, extensionDialog, queueSize, queueSnapshot, t
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { PiRpc, type RpcEvent } from "../rpc/RpcClient";
+import { harnessPath } from "./harnessConfig";
 import { browserNative, type BrowserStatus } from "../browser/native";
 import { parseMessages, parseModels, type SessionEntries } from "./parse";
 import { reduce } from "./reducer";
@@ -16,6 +17,7 @@ import type { ProvidersConfig } from "./useProviders";
 
 export interface SessionTarget {
 	engine?: "pi" | "codex";
+	codexSelection?: { model?: string; effort?: string };
 	codexThreadId?: string;
 	id: string;
 	cwd: string;
@@ -331,7 +333,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 		const spawned = preceding.then(async () => {
 			if (!current()) return;
 			startupConfig = configurationRef.current?.config;
-			await rpc.start({ chatId: selected.id, cwd: selected.cwd });
+			await rpc.start({ chatId: selected.id, cwd: selected.cwd, piPath: harnessPath("pi") });
 		});
 		void (async () => {
 			try {

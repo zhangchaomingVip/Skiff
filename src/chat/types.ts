@@ -6,6 +6,8 @@ import type { ExtensionDialog, QueueSnapshot } from "./interactions";
 export type Currency = "CNY" | "USD";
 
 export interface ModelInfo {
+	engine?: "pi" | "codex";
+	defaultThinkingLevel?: string;
 	provider: string;
 	id: string;
 	/** Product identity from Skiff; provider/id remain pi compatibility fields. */
@@ -131,6 +133,10 @@ export interface SessionState {
 	/** Optimistic display only; pi events remain the source of transcript messages. */
 	pendingPrompt?: { id: string; userMessage?: ChatMessage };
 	model?: ModelInfo;
+	/** Last confirmed runtime model, separate from the next-turn selection. */
+	runtimeModel?: ModelInfo;
+	codexSelection?: { model?: string; effort?: string };
+	modelCatalogError?: string;
 	availableModels: ModelInfo[];
 	thinkingLevel?: string;
 	thinkingLevels?: string[];

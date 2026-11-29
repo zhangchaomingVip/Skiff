@@ -132,7 +132,8 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			if (listener.event === `rpc://${instanceId}`) callbacks.get(listener.handler)?.({ payload: JSON.stringify(event) });
 		}
 	};
-	const codex = installMockCodex(emit);
+	const codex = installMockCodex(emit, storage);
+	codex.controls.catalogFailure = new URLSearchParams(target.location?.search ?? "").has("catalog-error");
 	target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => {
 		callbacks.delete(listeners.get(id)?.handler);
 		listeners.delete(id);
@@ -141,6 +142,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		transformCallback(callback) { const id = ++sequence; callbacks.set(id, callback); return id; },
 		unregisterCallback(id) { callbacks.delete(id); },
 		async invoke(command, args) {
+			if (command === "harness_status") { if (args.path?.includes("missing")) throw new Error("未找到 CLI，请检查程序路径"); return { path: args.path || `C:\\mock\\${args.engine}.exe`, version: args.engine === "codex" ? "codex-cli 0.163.0 (preview)" : "pi 0.58.0 (preview)" }; }
 			if (codex.handles(command, args)) return codex.invoke(command, args);
 			if (command === "read_system_prompt") return { content: "", sections: [
 				{ name: "preamble", text: "你是 Skiff 桌面助手。这是测试预览的指令快照。" },
@@ -459,5 +461,5 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			}
 		},
 	};
-	return { designAssets, browser, generation, videos, relays, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
+	return { codex, designAssets, browser, generation, videos, relays, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
 }

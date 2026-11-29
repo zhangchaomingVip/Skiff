@@ -1,16 +1,11 @@
 //! Codex owns configuration, authentication, tools and transcripts.
-use std::{io::BufRead, process::{Command, Stdio}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{io::BufRead, process::{Command, Stdio}, sync::{Arc, Mutex}};
 use tauri::{Emitter, State};
 use crate::{AppState, Proc};
 static START_LOCK: Mutex<()> = Mutex::new(());
 
-fn command(explicit: Option<&str>) -> Result<Command, String> {
-	let requested = explicit.filter(|s| !s.trim().is_empty()).map(str::to_owned)
-		.or_else(|| std::env::var("SKIFF_CODEX_PATH").ok());
-	let path = match requested {
-		Some(value) => { let path = std::path::PathBuf::from(&value); if path.is_file() { Some(path) } else { crate::find_on_path(&value) } },
-		None => crate::find_on_path("codex"),
-	}.ok_or("未找到 Codex CLI，请安装后在设置中指定路径")?;
+pub(crate) fn command(explicit: Option<&str>) -> Result<Command, String> {
+	let path = crate::harness::resolve_path(crate::harness::HarnessKind::Codex, explicit)?;
 	#[cfg(windows)]
 	let mut cmd = match path.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
 		"cmd" | "bat" => {
@@ -29,20 +24,8 @@ fn command(explicit: Option<&str>) -> Result<Command, String> {
 
 #[tauri::command]
 pub async fn codex_status(codex_path: Option<String>) -> Result<String, String> {
-	tauri::async_runtime::spawn_blocking(move || {
-		let mut child = command(codex_path.as_deref())?.arg("--version").spawn().map_err(|_| "无法启动 Codex CLI")?;
-		let deadline = Instant::now() + Duration::from_secs(10);
-		loop {
-			if child.try_wait().map_err(|_| "无法检查 Codex 进程")?.is_some() { break; }
-			if Instant::now() >= deadline { let _ = child.kill(); let _ = child.wait(); return Err("Codex 版本检测超时".into()); }
-			std::thread::sleep(Duration::from_millis(25));
-		}
-		let output = child.wait_with_output().map_err(|_| "无法读取 Codex 版本")?;
-		if !output.status.success() { return Err("Codex 版本检测失败，请检查路径".into()); }
-		let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
-		if !version.starts_with("codex") { return Err("所选程序不是 Codex CLI".into()); }
-		Ok(version)
-	}).await.map_err(|e| e.to_string())?
+	let status = crate::harness::harness_status(crate::harness::HarnessKind::Codex, codex_path).await?;
+	Ok(status.version)
 }
 
 #[tauri::command]

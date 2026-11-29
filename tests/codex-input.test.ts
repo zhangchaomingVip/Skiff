@@ -16,6 +16,15 @@ test("A stale or unready steer cannot fall back to sending a new turn", () => {
 	assert.throws(() => codexInput("thread", "保留草稿", true, undefined, "steer"), /尚未就绪/);
 });
 
+test("Codex selection overrides are sent only when starting the next turn", () => {
+	const selection = { model: "wire-model", effort: "high" };
+	assert.deepEqual(codexInput("thread", "next", false, undefined, undefined, selection).params, { threadId: "thread", input: [{ type: "text", text: "next" }], model: "wire-model", effort: "high" });
+	const steer = codexInput("thread", "current", true, "turn", "steer", selection);
+	assert.equal("model" in steer.params, false); assert.equal("effort" in steer.params, false);
+	const inherited = codexInput("thread", "default", false, undefined, undefined, { model: "" });
+	assert.equal("model" in inherited.params, false); assert.equal("effort" in inherited.params, false);
+});
+
 test("Steered messages keep turn timing and approvals, and deduplicate the completed item", () => {
 	let state = codexReduce(initialSessionState, { method: "turn/started", params: { turn: { id: "turn" } } }, 10);
 	state = { ...state, dialogs: [{ id: "approval", method: "confirm", title: "审批", receivedAt: 11 }] };

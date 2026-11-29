@@ -1,7 +1,11 @@
 // Test-only app-server protocol; no CLI or model calls.
-export function installMockCodex(emit) {
-	const processes = new Map(), threads = new Map();
+export function installMockCodex(emit, storage) {
+	const processes = new Map(), threads = new Map(JSON.parse(storage?.getItem("skiff.test.codex.threads") ?? "[]"));
+	const requests = [], controls = { catalogFailure: false, accountMode: "chatgpt" };
+	const persist = () => storage?.setItem("skiff.test.codex.threads", JSON.stringify([...threads]));
+	const models = ["gpt-5.4", "gpt-5.4-mini", "deepseek-chat"].map(model => ({ id: `catalog-${model}`, model, displayName: model, supportedReasoningEfforts: ["low", "medium", "high"].map(reasoningEffort => ({ reasoningEffort })), defaultReasoningEffort: "medium" }));
 	return {
+		requests, controls, processes,
 		handles: (command, args) => command.startsWith("codex_") || ((command === "rpc_send" || command === "rpc_stop") && processes.has(args.instanceId)),
 		async invoke(command, args) {
 			if (command === "codex_status") return "codex-cli 0.163.0 (preview)";
@@ -9,16 +13,20 @@ export function installMockCodex(emit) {
 			const process = processes.get(args.instanceId);
 			if (command === "rpc_stop") { clearTimeout(process.timer); processes.delete(args.instanceId); return; }
 			const request = JSON.parse(args.message);
+			requests.push(request);
 			const reply = result => emit(args.instanceId, { id: request.id, result });
 			const event = (method, params) => emit(args.instanceId, { method, params: { threadId: process.thread?.id, ...params } });
 			if (request.result) { event("serverRequest/resolved", { requestId: request.id }); process.finish?.(); return; }
 			switch (request.method) {
 				case "initialize": reply({ userAgent: "mock-codex" }); break;
 				case "initialized": break;
-				case "account/read": reply({ account: { type: "chatgpt" }, requiresOpenaiAuth: true }); break;
-				case "thread/start": { const thread = { id: crypto.randomUUID(), turns: [] }; threads.set(thread.id, thread); process.thread = thread; reply({ thread, model: "gpt-5.4", modelProvider: "openai" }); break; }
-				case "thread/resume": case "thread/read": { const thread = threads.get(request.params.threadId); process.thread = thread; reply({ thread, model: "gpt-5.4", modelProvider: "openai" }); break; }
+				case "account/read": reply({ account: controls.accountMode === "chatgpt" ? { type: "chatgpt" } : null, requiresOpenaiAuth: controls.accountMode !== "custom" }); break;
+				case "config/read": reply({ config: { model: "gpt-5.4", model_provider: "openai", model_reasoning_effort: "medium" } }); break;
+				case "model/list": if (controls.catalogFailure) emit(args.instanceId, { id: request.id, error: { code: -32603, message: "预览模型目录暂不可用" } }); else reply({ data: request.params.cursor ? models.slice(1) : models.slice(0, 1), nextCursor: request.params.cursor ? null : "page-2" }); break;
+				case "thread/start": { const thread = { id: crypto.randomUUID(), turns: [], model: "gpt-5.4", effort: "medium" }; threads.set(thread.id, thread); persist(); process.thread = thread; reply({ thread, model: thread.model, modelProvider: "openai", reasoningEffort: thread.effort }); break; }
+				case "thread/resume": case "thread/read": { const thread = threads.get(request.params.threadId); process.thread = thread; reply({ thread, model: thread?.model ?? "gpt-5.4", modelProvider: "openai", reasoningEffort: thread?.effort ?? "medium" }); break; }
 				case "turn/start": {
+					process.thread.model = request.params.model ?? process.thread.model; process.thread.effort = request.params.effort ?? process.thread.effort;
 					const turn = { id: crypto.randomUUID(), status: "inProgress", items: [], itemsView: "full" }; process.turn = turn; process.thread.turns.push(turn);
 					reply({ turn }); event("turn/started", { turn });
 					const user = { id: crypto.randomUUID(), type: "userMessage", content: request.params.input }; turn.items.push(user); event("item/completed", { turnId: turn.id, item: user });
@@ -26,7 +34,7 @@ export function installMockCodex(emit) {
 						if (!processes.has(args.instanceId)) return;
 						const item = { id: crypto.randomUUID(), type: "agentMessage", text: "Codex 预览回复：已收到任务。" }; turn.items.push(item);
 						event("item/started", { turnId: turn.id, item: { ...item, text: "" } }); event("item/agentMessage/delta", { turnId: turn.id, itemId: item.id, delta: item.text }); event("item/completed", { turnId: turn.id, item });
-						turn.status = "completed"; event("turn/completed", { turn });
+						turn.status = "completed"; persist(); event("turn/completed", { turn });
 					};
 					const text = JSON.stringify(request.params.input);
 					if (text.includes("APPROVAL")) emit(args.instanceId, { id: "approval-preview", method: "item/commandExecution/requestApproval", params: { threadId: process.thread.id, turnId: turn.id, command: "Write-Output preview", availableDecisions: ["accept", "decline", "cancel"] } });

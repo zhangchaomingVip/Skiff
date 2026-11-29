@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { harnessPath } from "../chat/harnessConfig";
 
 export interface CodexEvent { method: string; params: Record<string, unknown>; id?: string | number }
 /** A server rejection is definitive; transport errors/timeouts have unknown outcomes. */
@@ -7,7 +8,7 @@ export class CodexRpcError extends Error {
 	readonly code: number;
 	constructor(message: string, code: number) { super(message); this.name = "CodexRpcError"; this.code = code; }
 }
-export const codexPath = () => localStorage.getItem("skiff.codex.path")?.trim() || undefined;
+export const codexPath = () => harnessPath("codex");
 
 /** Bidirectional app-server RPC. Each instance belongs to one process generation. */
 export class CodexRpc {
@@ -18,11 +19,11 @@ export class CodexRpc {
 	private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 	private handlers = new Set<(event: CodexEvent) => void>();
 	onEvent(handler: (event: CodexEvent) => void) { this.handlers.add(handler); return () => { this.handlers.delete(handler); }; }
-	async start(cwd: string, chatId?: string) {
+	async start(cwd: string, chatId?: string, pathOverride?: string) {
 		this.live = true;
 		this.unlisten = await listen<string>(`rpc://${this.instanceId}`, ({ payload }) => this.handleLine(payload));
 		try {
-			await invoke("codex_start", { instanceId: this.instanceId, chatId: chatId ?? null, cwd, codexPath: codexPath() ?? null });
+			await invoke("codex_start", { instanceId: this.instanceId, chatId: chatId ?? null, cwd, codexPath: (pathOverride === undefined ? codexPath() : pathOverride.trim()) || null });
 			await this.request("initialize", { clientInfo: { name: "skiff", title: "Skiff", version: "0.0.1" }, capabilities: { experimentalApi: false } });
 			await this.write({ method: "initialized", params: {} });
 		} catch (error) { await this.stop(); throw error; }

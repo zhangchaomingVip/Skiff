@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodexRpc, CodexRpcError, type CodexEvent } from "../rpc/CodexRpc";
 import { codexInput } from "./codexInput";
+import { applyCodexModelEvent, codexModel, codexSelectionState, readCodexCatalog, selectCodexEffort, selectCodexModel } from "./codexModels";
 import { hydrateCodexTurns } from "./codexHistory";
 import { codexDialog, codexHistory, codexReduce, codexReply, record } from "./codexState";
 import type { EngineSession } from "./engine";
@@ -14,13 +15,15 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 	const owner = useMemo(() => ({ id: target.id, cwd: target.cwd, generation: ++generation }), [target.id, target.cwd, revision]);
 	const ownerRef = useRef<SessionOwner>(); ownerRef.current = owner;
 	const targetRef = useRef(target); targetRef.current = target;
-	const empty = useMemo<Snapshot>(() => ({ owner, phase: "loading", state: { ...initialSessionState, engine: "codex" }, elapsedMs: targetRef.current.elapsedMs ?? 0 }), [owner]);
+	const empty = useMemo<Snapshot>(() => ({ owner, phase: "loading", state: { ...initialSessionState, engine: "codex", codexSelection: targetRef.current.codexSelection }, elapsedMs: targetRef.current.elapsedMs ?? 0 }), [owner]);
 	const [saved, setSaved] = useState(empty);
 	const snapshot = saved.owner === owner ? saved : empty;
 	const snapshotRef = useRef(snapshot); snapshotRef.current = snapshot;
 	const rpcRef = useRef<CodexRpc>();
 	const previousStop = useRef<Promise<void>>(Promise.resolve());
 	const submitting = useRef<Promise<unknown>>();
+	const submittedModel = useRef<SessionState["model"]>();
+	const catalogRequest = useRef<Promise<void>>();
 	const requests = useRef(new Map<string, CodexEvent>());
 	const replies = useRef(new Set<string>());
 	const current = useCallback(() => ownerRef.current === owner, [owner]);
@@ -30,11 +33,25 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		snapshotRef.current = next; setSaved(next);
 	}, [current, owner, empty]);
 	const fail = useCallback((error: unknown) => update(s => ({ ...s, phase: "error", state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })), [update]);
+	const refreshModels = useCallback(async () => {
+		if (!current() || !rpcRef.current || snapshotRef.current.phase !== "ready") return;
+		if (catalogRequest.current) return catalogRequest.current;
+		const request = (async () => {
+			try {
+				const models = await readCodexCatalog(rpcRef.current!, snapshotRef.current.state.runtimeModel);
+				update(s => ({ ...s, state: { ...codexSelectionState(s.state, models, s.state.runtimeModel!, s.state.codexSelection, s.state.model?.id === s.state.runtimeModel?.id ? s.state.thinkingLevel : undefined), modelCatalogError: undefined } }));
+			} catch (error) {
+				update(s => ({ ...s, state: { ...s.state, modelCatalogError: error instanceof Error ? error.message : String(error) } }));
+			}
+		})();
+		catalogRequest.current = request;
+		try { await request; } finally { if (catalogRequest.current === request) catalogRequest.current = undefined; }
+	}, [current, update]);
 	useEffect(() => {
 		ownerRef.current = owner;
 		const rpc = new CodexRpc(); rpcRef.current = rpc;
 		const selected = targetRef.current;
-		requests.current.clear(); replies.current.clear(); submitting.current = undefined;
+		requests.current.clear(); replies.current.clear(); submitting.current = undefined; submittedModel.current = undefined; catalogRequest.current = undefined;
 		let live = true, ready = false;
 		let threadId = selected.codexThreadId;
 		const buffered: CodexEvent[] = [];
@@ -58,11 +75,13 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			if (event.method === "serverRequest/resolved") requests.current.delete(JSON.stringify(event.params.requestId));
 			if (event.method === "turn/completed" || event.method === "bridge/exit") requests.current.clear();
 			update(s => {
-				const reduced = codexReduce(s.state, event);
+				const startedState = event.method === "turn/started" && submittedModel.current ? { ...s.state, runtimeModel: submittedModel.current } : s.state;
+				const reduced = applyCodexModelEvent(codexReduce(startedState, event), event);
 				// A late completion cannot hide the reconnect action after an uncertain write.
 				const state = s.phase === "error" && !reduced.lastError ? { ...reduced, lastError: s.state.lastError } : reduced;
 				return { ...s, ...(event.method === "bridge/exit" ? { phase: "error" as const } : {}), elapsedMs: event.method === "turn/completed" && s.state.activeRun ? s.elapsedMs + Date.now() - s.state.activeRun.startedAt : s.elapsedMs, state };
 			});
+			if (event.method === "turn/started") submittedModel.current = undefined;
 		};
 		const off = rpc.onEvent(onEvent);
 		const started = previousStop.current.then(async () => {
@@ -76,25 +95,27 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			threadId = thread.id;
 			const unique = await hydrateCodexTurns(rpc, threadId, result, () => live && current());
 			if (!live || !current()) return;
-			const model = { provider: String(result.modelProvider ?? "codex"), id: String(result.model ?? "Codex 默认模型"), name: String(result.model ?? "Codex 默认模型"), input: ["text"] };
-			update(s => ({ ...s, phase: "ready", threadId, touched: !!selected.codexThreadId, state: { ...empty.state, messages: codexHistory(unique), model, availableModels: [model] } }));
+			const runtimeModel = codexModel(result.model, result.modelProvider);
+			update(s => ({ ...s, phase: "ready", threadId, touched: !!selected.codexThreadId, state: codexSelectionState({ ...empty.state, messages: codexHistory(unique) }, [], runtimeModel, selected.codexSelection, typeof result.reasoningEffort === "string" ? result.reasoningEffort : undefined) }));
 			ready = true; buffered.splice(0).forEach(onEvent);
+			void refreshModels();
 		});
 		void started.catch(error => { if (live) fail(error); });
 		return () => {
 			live = false; off(); if (ownerRef.current === owner) ownerRef.current = undefined;
 			previousStop.current = started.catch(() => undefined).then(() => rpc.stop()).catch(() => undefined);
 		};
-	}, [owner, current, update, fail, empty]);
+	}, [owner, current, update, fail, empty, refreshModels]);
 	const actions = useMemo<PiSessionActions>(() => ({
 		async prompt(text, images, delivery) {
 			const rpc = rpcRef.current, s = snapshotRef.current;
 			if (!current() || !rpc || s.phase !== "ready" || !s.threadId || s.state.stopping || submitting.current || !text.trim()) return false;
 			if (images?.length) { update(s => ({ ...s, state: { ...s.state, lastError: "Codex 对话暂不支持图片附件" } })); return false; }
 			let submission: ReturnType<typeof codexInput>;
-			try { submission = codexInput(s.threadId, text, s.state.isStreaming, s.state.activeRun?.turnId, delivery); }
+			try { submission = codexInput(s.threadId, text, s.state.isStreaming, s.state.activeRun?.turnId, delivery, s.state.codexSelection); }
 			catch (error) { update(s => ({ ...s, state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })); return false; }
 			const steering = submission.method === "turn/steer";
+			if (!steering) submittedModel.current = s.state.model;
 			update(s => ({ ...s, touched: true, pending: true, state: { ...s.state, lastError: undefined, notices: s.state.notices.filter(notice => notice.id !== "codex-steer" && notice.id !== "codex-steer-rejected"), ...(!steering ? { isStreaming: true, lastOutcome: undefined, pendingPrompt: { id: crypto.randomUUID(), userMessage: { id: crypto.randomUUID(), role: "user" as const, blocks: [{ kind: "text" as const, text }] } } } : {}) } }));
 			const request = rpc.request(submission.method, submission.params); submitting.current = request;
 			try {
@@ -131,10 +152,18 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			catch { update(s => ({ ...s, phase: "error", state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, error: "回复结果不明，请重新连接核对。" } : d) } })); return false; }
 		},
 		getCommands: async () => [], rewind: async () => false, captureEdit: async () => undefined, validateEdit: async () => undefined,
-		clearQueue: async () => {}, updateQueuedMessage: async () => false, setModel: async () => false, setThinkingLevel: async () => {}, setWebSearch: async () => {},
+		clearQueue: async () => {}, updateQueuedMessage: async () => false,
+		setModel: async model => {
+			if (!current() || snapshotRef.current.phase !== "ready") return false;
+			const state = selectCodexModel(snapshotRef.current.state, model);
+			if (!state) return false;
+			update(s => ({ ...s, state })); return true;
+		},
+		setThinkingLevel: async level => { if (current() && snapshotRef.current.phase === "ready") update(s => ({ ...s, state: selectCodexEffort(s.state, level) })); },
+		setWebSearch: async () => {},
 		clearError: () => update(s => ({ ...s, state: { ...s.state, lastError: undefined } })),
 	}), [current, update, fail]);
 	const reconnect = useCallback(() => { if (!snapshotRef.current.state.isStreaming || snapshotRef.current.phase === "error") setRevision(value => value + 1); }, []);
 	const canNavigate = useCallback(() => !snapshotRef.current.state.isStreaming && !snapshotRef.current.state.stopping && !submitting.current, []);
-	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", isCurrent: current, canNavigate, state: snapshot.state, connected: snapshot.phase === "ready", rawLines: [], actions, sessionFile: undefined, codexThreadId: snapshot.touched ? snapshot.threadId : undefined, loadedId: snapshot.threadId ? target.id : undefined, loadedConfig: undefined, pending: !!snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect]);
+	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", isCurrent: current, canNavigate, state: snapshot.state, connected: snapshot.phase === "ready", rawLines: [], actions, sessionFile: undefined, codexThreadId: snapshot.touched ? snapshot.threadId : undefined, loadedId: snapshot.threadId ? target.id : undefined, loadedConfig: undefined, pending: !!snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect, refreshModels }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect, refreshModels]);
 }

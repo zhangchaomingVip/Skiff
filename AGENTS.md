@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Skiff is an AI desktop shell built with React, TypeScript, Vite, and Tauri 2 (Rust), running agents through the pi CLI.
+Skiff is an AI desktop shell built with React, TypeScript, Vite, and Tauri 2 (Rust), running agents through pi or Codex CLI.
 
 ## Code Map
 
 - `src/components/`: UI; `src/chat/`: session state, message parsing, and event reducer.
-- `src/rpc/RpcClient.ts`: frontend RPC bridge; `src-tauri/src/`: native logic, pi lifecycle, and provider configuration.
+- `src/rpc/RpcClient.ts` / `CodexRpc.ts`: engine-specific RPC bridges; `src-tauri/src/`: native logic, CLI lifecycle, and provider configuration. `src/chat/harnessConfig.ts` and `src-tauri/src/harness.rs` manage harness paths/defaults and passive program detection.
 - `src-tauri/src/provider_config.rs`: relay/model config and pi projection (v7: relays own their models; `legacy` reads v3–v6 files); `src-tauri/src/pi_extensions/provider_runtime.js`: the runtime adapter that dispatches each relay to the pi API matching its protocol.
 - `src-tauri/src/agent_docs/`: pages the prompt's docs section points at (installed to `<app data>/agent-docs`); add one only when a real user task needs it.
 - `src/tokens.css`: design tokens; reuse existing tokens and UI components.
@@ -39,7 +39,7 @@ Run checks relevant to the change. For UI changes, verify interactions and both 
 - Requires Playwright, kept project-local and out of version control: `npm i --prefix .playwright-cli playwright-core` (no browser download — the harness only attaches over CDP). Ports 1420 and 9222 must be free.
 - Timing: a warm cargo build finishes in ~70s; a cold build can take many minutes and the script waits up to 15 minutes for the CDP endpoint.
 - Artifacts: screenshot in `dist/cdp-verify.png`, dev log in `dist/cdp-dev.log`. Read the log tail before assuming a UI bug.
-- Writing new flows: an empty chat opens the chat view directly (there is no separate home/launcher page; new chats come from `newDraft`/Ctrl+N), so `.composer-input` is present as soon as a chat is active. When a test needs a specific model, select it through the composer picker (`选择模型` → `更多模型…`) before the first send. Prefer clicking real controls over seeding extra state. `page.reload()` is fine but logs a harmless Tauri IPC/postMessage fallback.
+- Writing new flows: an empty chat opens the chat view directly (there is no separate home/launcher page; new chats come from `newDraft`/Ctrl+N), so `.composer-input` is present as soon as a chat is active. When a test needs a specific model, open `选择模型`, browse the pi/Codex group, choose a model, and close with Escape before sending. The picker stays open after a selection; its trigger remains browsable while busy, with `aria-busy` indicating model-change availability. Prefer clicking real controls over seeding extra state. `page.reload()` is fine but logs a harmless Tauri IPC/postMessage fallback.
 
 ## Change Guidelines
 
@@ -51,6 +51,7 @@ Run checks relevant to the change. For UI changes, verify interactions and both 
 ## Configuration and Safety
 
 - Install and configure pi separately. Select its launcher with `SKIFF_PI_PATH` or `PI_CLI_PATH`; respect `PI_CODING_AGENT_DIR`.
+- Codex is separately installed/configured; respect `SKIFF_CODEX_PATH` and `CODEX_HOME`. Harness settings can override either CLI path for subsequently started processes. Never project pi providers into Codex or overwrite its credentials/configuration.
 - Preserve existing provider configuration and credentials. Keep API keys out of source, logs, screenshots, and frontend `VITE_` variables.
 - A relay's `protocol` is one of `openai` (default), `kimi`, `openai-responses`, `anthropic`, `google-genai`, `vertex`. It selects the pi API for projection, the request shape for connection tests, and the model-list endpoint; unknown or absent values fall back to `openai`. Anthropic's SDK appends `/v1`, so its stored base URL is trimmed before projection.
 - Review native commands and `src-tauri/capabilities/` permissions when changing process or system access.

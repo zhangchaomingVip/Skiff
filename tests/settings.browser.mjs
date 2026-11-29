@@ -68,7 +68,7 @@ try {
 	await checkLayout();
 	await shot("prompt");
 	const navigation = page.getByRole("navigation", { name: "设置分类" });
-	assert.equal(await navigation.getByRole("button").count(), 9, "Eight categories plus return to workspace");
+	assert.equal(await navigation.getByRole("button").count(), 10, "Nine categories including Harness, plus return to workspace");
 	assert.equal(await dialog().locator(".prompt-system").isVisible(), true, "Current instructions are visible by default");
 	await button("图片与视频").click();
 	await button("添加生成服务").click();
@@ -243,8 +243,7 @@ try {
 	assert.equal(await dialog().count(), 0);
 
 	await page.getByRole("button", { name: "选择模型", exact: true }).click();
-	await page.getByRole("button", { name: /更多模型/ }).click();
-	await page.getByRole("button", { name: /管理提供商/ }).click();
+	await page.getByRole("button", { name: "管理供应商", exact: true }).click();
 	await button("编辑 官方直连").waitFor();
 	assert.equal(await page.locator(".settings-workspace").count(), 1);
 	await close();

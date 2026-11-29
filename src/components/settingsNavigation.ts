@@ -1,9 +1,10 @@
-export type SettingsCategory = "appearance" | "chat" | "providers" | "websearch" | "browser" | "images" | "videos" | "statistics" | "archives" | "about";
+export type SettingsCategory = "appearance" | "chat" | "harness" | "providers" | "websearch" | "browser" | "images" | "videos" | "statistics" | "archives" | "about";
 
 // Order here is the order inside each navigation group.
 export const settingsCategories = [
 	{ id: "appearance", label: "外观", icon: "palette" },
 	{ id: "chat", label: "对话", icon: "spark" },
+	{ id: "harness", label: "对话引擎（Harness）", icon: "terminal" },
 	{ id: "providers", label: "供应商", icon: "anchor" },
 	{ id: "websearch", label: "联网搜索", icon: "search" },
 	{ id: "browser", label: "AI 浏览器", icon: "monitor" },

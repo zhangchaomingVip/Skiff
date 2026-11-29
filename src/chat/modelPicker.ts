@@ -3,7 +3,7 @@ import type { ModelInfo } from "./types";
 export const pickerModelName = (model: ModelInfo) => model.alias || model.modelId || model.name || model.id;
 
 /** Favorites identify an exact API target, so identical models on different relays stay independent. */
-export const modelFavoriteKey = (model: ModelInfo) => JSON.stringify([model.provider, model.id]);
+export const modelFavoriteKey = (model: ModelInfo) => model.engine === "codex" ? JSON.stringify(["codex", model.provider, model.id]) : JSON.stringify([model.provider, model.id]);
 
 const providerKey = (model: ModelInfo) => model.relayId ?? model.provider;
 

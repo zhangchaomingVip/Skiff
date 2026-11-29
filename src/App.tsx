@@ -4,7 +4,7 @@ import { useConversationSearch } from "./chat/useConversationSearch";
 import { conversationLabel, conversationTooltip } from "./chat/conversationDisplay";
 import { HistorySearchDialog } from "./components/HistorySearchDialog";
 import { SidebarPresentation } from "./components/SidebarPresentation";
-import { dismissPopovers, Button, IconButton, Tooltip, Select } from "./components/ui";
+import { dismissPopovers, Button, IconButton, Tooltip } from "./components/ui";
 import { BrowserWorkspace } from "./components/BrowserWorkspace";
 import { useBrowserPanel } from "./browser/useBrowserPanel";
 import { browserNative } from "./browser/native";
@@ -16,6 +16,7 @@ import { usePiSessions } from "./chat/usePiSessions";
 import { useSessionRef } from "./chat/useSessionValue";
 import { showVoyageIcon } from "./taskbarIcon";
 import { MAX_PROJECTS, isArchived, isHiddenProject, useWorkspace, visibleConversations, visibleProjects } from "./chat/workspace";
+import { readHarnessConfig, type HarnessKind } from "./chat/harnessConfig";
 import { useProviders } from "./chat/useProviders";
 import { ModelContext } from "./chat/modelContext";
 import { reconcile } from "./chat/modelOffers";
@@ -294,8 +295,8 @@ export default function App() {
 			library.deleteProject(id);
 		});
 	}, [allChats, library, navigationDisabled, pool.canClose]);
-	const displayModels = useMemo(() => providerConfig.fallback ? state.availableModels : orderedOffers.length ? reconcile(state.model, orderedOffers, state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback]);
 	const isCodex = activeChat?.engine === "codex";
+	const displayModels = useMemo(() => providerConfig.fallback ? (isCodex ? [] : state.availableModels) : orderedOffers.length ? reconcile(isCodex ? undefined : state.model, orderedOffers, isCodex ? [] : state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback, isCodex]);
 	const displayModel = isCodex ? state.model : activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
 	const pricingModels = useMemo(() => {
 		if (providerConfig.fallback) return state.availableModels;
@@ -330,7 +331,8 @@ export default function App() {
 		// was last opened. New chats should inherit the model that is actually
 		// active in the current session, rather than replaying that stale ID and
 		// making pi reject the new session during startup.
-		const selectedModel = !providerConfig.error && !providerConfig.loading && displayModel && providerConfig.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
+		const defaultEngine = readHarnessConfig().defaultEngine;
+		const selectedModel = defaultEngine === "pi" && !isCodex && !providerConfig.error && !providerConfig.loading && displayModel && providerConfig.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
 			provider: displayModel.provider,
 			id: displayModel.id,
 			modelId: displayModel.modelId ?? displayModel.id,
@@ -343,9 +345,23 @@ export default function App() {
 		// with a fatal "Model not found".
 		const reuseEmptyDraft = !!activeChat && activeChat.projectId === activeProject.id && !activeChat.hasMessages && !activeChat.hasDraft && !hasDraft(drafts.get(activeChat.id)) && pool.canClose(activeChat.id);
 		library.createChat(activeProject.id, selectedModel, new Set(allChats.filter((chat) => !pool.canClose(chat.id) || hasDraft(drafts.get(chat.id))).map((chat) => chat.id)));
-		if (reuseEmptyDraft) session.reconnect(selectedModel ? { provider: selectedModel.provider, id: selectedModel.id, modelId: selectedModel.modelId ?? selectedModel.id,  ...(selectedModel.offerId ? { offerId: selectedModel.offerId } : {}) } : undefined);
+		if (reuseEmptyDraft && (activeChat?.engine ?? "pi") === defaultEngine) session.reconnect(selectedModel ? { provider: selectedModel.provider, id: selectedModel.id, modelId: selectedModel.modelId ?? selectedModel.id,  ...(selectedModel.offerId ? { offerId: selectedModel.offerId } : {}) } : undefined);
 		if (window.innerWidth <= 760) setSidebarOpen(false);
-	}, [library, navigationDisabled, activeProject, activeChat, displayModel, providerConfig.offers, providerConfig.error, providerConfig.loading, allChats, pool.canClose, session.reconnect]);
+	}, [library, navigationDisabled, activeProject, activeChat, displayModel, providerConfig.offers, providerConfig.error, providerConfig.loading, allChats, pool.canClose, session.reconnect, isCodex]);
+	const selectHarnessModel = useCallback(async (engine: HarnessKind, model: ModelInfo, createNew = false) => {
+		if (!activeChat || !activeProject || navigationDisabled || lifecycleLock.current) return false;
+		if (engine === (activeChat.engine ?? "pi") && !createNew) return actions.setModel(model);
+		if (createNew) {
+			void drafts.flush();
+			library.createChat(activeProject.id, undefined, undefined, { engine, model, forceNew: true });
+			setSelectedProjectId(undefined); setActiveTool("chats"); setActivePreviewId(undefined);
+			return true;
+		}
+		if (activeChat.hasMessages || state.messages.length || busy || session.loading || state.dialogs?.length || !session.canNavigate()) return false;
+		// The draft keeps its ID; update the latest workspace atomically without an async send gap.
+		library.selectHarness(activeChat.id, engine, model);
+		return true;
+	}, [activeChat, activeProject, navigationDisabled, actions, library, state.messages.length, busy, session.loading, session.canNavigate, state.dialogs?.length, setActiveTool]);
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
@@ -413,13 +429,14 @@ export default function App() {
 	// dialog only needs to close, because changing the configuration must never
 	// restart a running conversation.
 	const modelContext = useMemo(() => ({
+		harness: activeChat && activeProject ? { engine: activeChat.engine ?? "pi", status: session.loading ? "连接中" : !connected ? "未连接" : state.dialogs?.length ? "等待确认" : busy ? "运行中" : "已连接", cwd: activeProject.path, hasMessages: activeChat.hasMessages || state.messages.length > 0, canCreate: !navigationDisabled, piModels: displayModels, catalogError: state.modelCatalogError, refreshModels: session.refreshModels, select: selectHarnessModel, manage: () => openSettings("harness") } : undefined,
 		configurationHint: session.modelBlocked,
-		models: displayModels,
+		models: isCodex ? state.availableModels : displayModels,
 		pricingModels: isCodex ? [] : pricingModels,
 		current: displayModel,
 		select: selectModel,
 		manage: () => openSettings("providers"),
-	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked, isCodex]);
+	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked, isCodex, activeChat, activeProject, state.messages.length, state.modelCatalogError, state.availableModels, navigationDisabled, session.refreshModels, selectHarnessModel, session.loading, connected, state.dialogs?.length, busy]);
 
 	// The header belongs to the chat column so the rail divider can run from the
 	// title bar to the bottom edge, the way Codex splits its panes. The folder mark
@@ -432,7 +449,6 @@ export default function App() {
 				<div className="header-title-row"><span title={activeChat ? conversationTooltip(activeChat) : undefined}>{activeChat ? conversationLabel(activeChat) : "新对话"}</span></div>
 			</div>
 			<div className="header-actions">
-				{activeChat && <Select aria-label="对话引擎" value={activeChat.engine ?? "pi"} disabled={activeChat.hasMessages || state.messages.length > 0 || busy || lifecyclePending} onChange={event => { if (!activeChat.hasMessages && !busy) library.updateChat(activeChat.id, { engine: event.target.value as "pi" | "codex", sessionFile: undefined, codexThreadId: undefined }); }}><option value="pi">pi</option><option value="codex">Codex CLI</option></Select>}
 				{busy && <span className="working"><span className="dot busy" />{state.isStreaming ? "运行中" : "等待响应"}</span>}
 				{workspaceMode === "code" && activeChat && <>
 					{!isCodex && <Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}

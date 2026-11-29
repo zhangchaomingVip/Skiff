@@ -6,12 +6,13 @@ Skiff 可以启动本机 Codex CLI 的 app-server，展示对话并处理交互�
 
 1. 独立安装 Codex CLI，在终端确认 `codex --version` 可用。本次验证版本为 **0.163.0 / Windows**；其他版本与平台尚未验收。
 2. 按 Codex 的方式完成登录（例如 `codex login`）或自定义提供商配置，先确认 Codex CLI 本身可用。
-3. 启动包含本特性的 Skiff 开发版。在「设置 → 对话 → Codex CLI」中可检测程序、认证类型并保存路径。留空时从 PATH/npm 全局目录检测，也支持 `SKIFF_CODEX_PATH`。
-4. 新建对话，在右上角「对话引擎」选择 **Codex CLI**，输入任务并发送。发送后引擎固定；要使用 pi，请新建对话。
+3. 在「设置 → 对话引擎（Harness）」中检测程序、单独检查认证状态，并保存程序路径。检测本身不会保存；留空时从 PATH/npm 全局目录检测，也支持 `SKIFF_CODEX_PATH`。
+4. 新建对话，打开输入区的模型选择器，选择 **Codex** 分组及模型，输入任务并发送。右侧仅展示该模型由 CLI 声明支持的推理档位。
+5. 已有消息后，选择其他引擎会提供新建对话入口，历史保留在原对话。相同引擎内可在空闲时切换模型与推理强度，应用于下一轮。
 
 Windows 显式路径支持原生 `codex.exe` 或 npm 的 `codex.cmd`。npm 启动器会解析为 Node + 脚本直接运行，不通过 shell 拼接用户输入。不支持直接指定 PowerShell `.ps1` 启动器。
 
-路径调整在下次连接生效。默认新对话继续使用 pi；不自动安装、更新 Codex，也不修改用户的 Codex 配置或登录信息。产品继承 `CODEX_HOME` 和 Codex 自身的配置层级。
+路径调整在下次连接生效。默认新对话使用 pi，可在 Harness 设置中改为 Codex；已有对话的引擎不受默认值影响。不自动安装、更新 Codex，也不修改用户的 Codex 配置或登录信息。产品继承 `CODEX_HOME` 和 Codex 自身的配置层级。
 
 ## 首版能力
 
@@ -24,11 +25,13 @@ Windows 显式路径支持原生 `codex.exe` 或 npm 的 `codex.cmd`。npm 启�
 | 停止 | 中断当前 turn，之后可继续发送 |
 | 并行对话 | 每个打开的对话独立进程，切换界面保留后台运行 |
 | 恢复、正文搜索 | 通过 Codex thread API 读取；支持历史分页，不解析私有 transcript 格式 |
-| 模型与配置 | 继承 Codex；输入区显示实际模型，不要求配置 Skiff relay |
+| 模型与配置 | 初始采用 Codex 生效配置；统一选择器可选择 CLI 提供的模型与推理档位，下一轮生效，不要求配置 Skiff relay |
 | 标题与上下文 | 本地派生标题，可手动命名；显示 Codex 上报的当前上下文用量 |
 | 归档/移除 | Skiff 管理本地索引；移除 Codex 对话保留 Codex 历史，不删除 Codex transcript |
 
-图片输入、模型切换和分叉按用户要求不做，不再列入后续计划。编辑重发和输入队列不开放。Skiff 的 pi 提示词、联网开关、浏览器扩展和 relay 标题模型不用于 Codex 对话；Codex 自行配置的工具仍由 Codex 执行。需要 MCP elicitation 等首版未支持的交互时，会提示不支持，不自动确认。
+图片输入和分叉不在当前范围内。编辑重发和输入队列不开放。Skiff 的 pi 提示词、联网开关、浏览器扩展和 relay 标题模型不用于 Codex 对话；Codex 自行配置的工具仍由 Codex 执行。需要 MCP elicitation 等首版未支持的交互时，会提示不支持，不自动确认。
+
+模型列表来自 Codex CLI，不代表自定义提供商的完整模型目录。当前使用的模型即使没有列入目录也会保留；未声明推理能力时不显示猜测档位。切换模型不切换 Codex 的提供商或认证，Skiff 的 pi relay 配置不会投影到 Codex。目录读取失败可重试，现有对话仍保留当前模型。
 
 Codex 对话目前不计入 Skiff 的请求/费用汇总；不以 pi 价格估算 Codex 费用。图片和视频生成工作区继续使用原来的独立配置。
 
@@ -41,4 +44,4 @@ Codex 对话目前不计入 Skiff 的请求/费用汇总；不以 pi 价格估�
 - 页面重载或重连：Rust 回收该 Skiff 对话的旧 writer，再恢复 thread。此操作会终止旧进程中的运行；其他对话和外部 Codex 客户端不受影响。
 - 原始 stderr 只排空，不复制到界面或诊断日志；配置、token、密钥不通过设置状态返回。
 
-实现与验收见 [task.md](task.md) 和 [verification.md](verification.md)。
+引擎接入实现与验收见 [task.md](task.md) 和 [verification.md](verification.md)；统一模型选择器与 Harness 设置见 [036 任务](../036-harness-model-picker/task.md)。

@@ -48,7 +48,7 @@ export async function codexFixture() {
 	});
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	await writeFile(join(home, "config.toml"), `model = "gpt-5.4"\nmodel_provider = "skiff_mock"\nmodel_context_window = 128000\napproval_policy = "on-request"\nsandbox_mode = "read-only"\n[model_providers.skiff_mock]\nname = "Skiff isolated mock"\nbase_url = "http://127.0.0.1:${server.address().port}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n[analytics]\nenabled = false\n`);
-	return { root, home, requests, releaseWaits: () => { for (const finish of held.values()) finish(); held.clear(); }, close: async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); const base = resolve(tmpdir()) + sep; const target = resolve(root); if (!target.startsWith(base) || !target.slice(base.length).startsWith("skiff-codex-test-")) throw new Error("Unexpected fixture cleanup path"); await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
+	return { root, home, requests, releaseWaits: () => { for (const finish of held.values()) finish(); held.clear(); }, close: async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); const base = resolve(tmpdir()) + sep; const target = resolve(root); if (!target.startsWith(base) || !target.slice(base.length).startsWith("skiff-codex-test-")) throw new Error("Unexpected fixture cleanup path"); await rm(target, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); } };
 }
 
 export function launchCodex(fixture) {

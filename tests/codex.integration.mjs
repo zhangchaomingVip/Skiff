@@ -13,12 +13,32 @@ try {
 	assert.ok(first.events.some(e => e.method === "item/agentMessage/delta"));
 	assert.ok(JSON.stringify(fixture.requests).includes("SKIFF_HELLO"));
 	console.log("PASS real Codex initialize / start / streaming / completed");
+	const catalog = [], cursors = new Set();
+	let cursor;
+	do {
+		const page = await first.request("model/list", { includeHidden: false, limit: 2, ...(cursor ? { cursor } : {}) });
+		assert.ok(Array.isArray(page.data));
+		for (const model of page.data) {
+			assert.equal(typeof model.model, "string"); assert.ok(model.model);
+			assert.ok(Array.isArray(model.supportedReasoningEfforts)); catalog.push(model);
+		}
+		cursor = page.nextCursor;
+		if (cursor) { assert.ok(!cursors.has(cursor)); cursors.add(cursor); }
+	} while (cursor);
+	const picked = catalog.find(model => model.model !== "gpt-5.4" && model.supportedReasoningEfforts.some(option => option.reasoningEffort === "high"));
+	assert.ok(picked, "Codex catalog exposes another model with declared high effort");
+	const changed = await first.request("turn/start", { threadId: thread.id, model: picked.model, effort: "high", input: [{ type: "text", text: "SKIFF_MODEL_CHANGE" }] });
+	await first.wait("turn/completed", e => e.params.turn.id === changed.turn.id);
+	const modelRequest = fixture.requests.find(request => JSON.stringify(request.input).includes("SKIFF_MODEL_CHANGE"));
+	assert.ok(modelRequest); assert.equal(modelRequest.model, picked.model); assert.equal(modelRequest.reasoning?.effort, "high");
+	console.log("PASS model/list pagination / declared model and reasoning applied to next turn");
 	const second = launchCodex(fixture); clients.push(second); await second.initialize();
 	const other = await second.request("thread/start", { cwd: fixture.root }); assert.notEqual(other.thread.id, thread.id);
 	if (process.platform === "win32") console.log("Codex root working set (MiB)", execFileSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process -Id ${first.pid},${second.pid} | ForEach-Object { [math]::Round($_.WorkingSet64 / 1MB, 1) }`], { windowsHide: true, encoding: "utf8" }).trim());
 	await first.stop(); clients.splice(clients.indexOf(first), 1);
 	const restored = await second.request("thread/resume", { threadId: thread.id });
 	assert.ok(JSON.stringify(restored.thread.turns).includes("Codex 本地链路验证成功"));
+	assert.equal(restored.model, picked.model); assert.equal(restored.reasoningEffort, "high");
 	console.log("PASS concurrent processes / persistent thread resume");
 	const waiting = await second.request("turn/start", { threadId: thread.id, input: [{ type: "text", text: "SKIFF_WAIT" }] });
 	await second.wait("turn/started", e => e.params.turn.id === waiting.turn.id);

@@ -54,3 +54,30 @@ test("Codex history hydrates turn and item pagination and rejects repeated curso
 	const broken = { request: async () => ({ data: [], nextCursor: "repeated" }) } as unknown as Pick<CodexRpc, "request">;
 	await assert.rejects(hydrateCodexTurns(broken, "thread", { thread: {}, turnsBackwardsCursor: "older" }), /游标重复/);
 });
+
+test("Codex path detection can explicitly ignore a saved override", async () => {
+	let handler: (event: { payload: string }) => void = () => {};
+	const paths: unknown[] = [];
+	Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => key === "skiff.harness.v1" ? JSON.stringify({ codexPath: "D:/saved/codex.exe" }) : null } });
+	Object.defineProperty(globalThis, "window", { configurable: true, value: {
+		__TAURI_INTERNALS__: {
+			transformCallback(callback: typeof handler) { handler = callback; return 1; },
+			async invoke(command: string, args: Record<string, unknown>) {
+				if (command === "plugin:event|listen") return 1;
+				if (command === "codex_start") paths.push(args.codexPath);
+				if (command === "rpc_send") {
+					const value = JSON.parse(String(args.message));
+					if (value.method === "initialize") queueMicrotask(() => handler({ payload: JSON.stringify({ id: value.id, result: {} }) }));
+				}
+			},
+		},
+		__TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
+	} });
+	try {
+		for (const path of [undefined, "", "  D:/test/codex.cmd  "]) {
+			const rpc = new CodexRpc();
+			try { await rpc.start("D:/project", undefined, path); } finally { await rpc.stop(); }
+		}
+		assert.deepEqual(paths, ["D:/saved/codex.exe", null, "D:/test/codex.cmd"]);
+	} finally { Reflect.deleteProperty(globalThis, "window"); Reflect.deleteProperty(globalThis, "localStorage"); }
+});

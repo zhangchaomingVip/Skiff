@@ -7,14 +7,14 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 	const invoke = (command, args = {}) => page.evaluate(({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args), { command, args });
 	const workspace = () => page.evaluate(() => { const value = JSON.parse(localStorage.getItem("skiff.workspace.v1")); return value.chats.find((chat) => chat.id === value.activeId); });
 	const selected = async () => (await workspace()).selectedModel;
-	const waitIdle = async () => { await page.getByRole("button", { name: "选择模型", exact: true }).waitFor(); await page.waitForFunction(() => !document.querySelector(".model-trigger")?.disabled && !document.querySelector(".stop-btn")); };
+	const waitIdle = async () => { await page.getByRole("button", { name: "选择模型", exact: true }).waitFor(); await page.waitForFunction(() => document.querySelector(".model-trigger")?.getAttribute("aria-busy") === "false" && !document.querySelector(".session-loading") && !document.querySelector('[aria-label="停止生成"]')); };
 	const reload = async () => { await page.reload({ waitUntil: "domcontentloaded" }); await page.locator(".composer-input").waitFor(); };
 	const choose = async (provider) => {
 		await waitIdle();
 		await page.getByRole("button", { name: "选择模型", exact: true }).click();
-		await page.getByRole("button", { name: "更多模型…", exact: true }).click();
 		await page.getByRole("option", { name: new RegExp(`${provider} ${modelId}$`) }).click();
 		await page.waitForFunction(({ provider, modelId }) => { const value = JSON.parse(localStorage.getItem("skiff.workspace.v1")); const chat = value.chats.find((item) => item.id === value.activeId); return chat.selectedModel?.provider === provider && chat.selectedModel.id === modelId; }, { provider: provider === "CDP 另一供应商" ? "skiff-relay-local-second" : "skiff-relay-local-mock", modelId });
+		await page.keyboard.press("Escape");
 	};
 	const editModel = async (provider, enabled) => {
 		await page.keyboard.press("Control+Comma");

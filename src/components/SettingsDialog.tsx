@@ -17,7 +17,7 @@ import { FontSettings } from "./FontSettings";
 import { BrowserSettings } from "./BrowserSettings";
 import { ImageGenerationSettings } from "./ImageGenerationSettings";
 import { VideoGenerationSettings } from "./VideoGenerationSettings";
-import { CodexSettings } from "./CodexSettings";
+import { HarnessSettings } from "./HarnessSettings";
 import { AboutSettings } from "./AboutSettings";
 import type { GenerationStudio } from "../workbench/useGenerationStudio";
 
@@ -105,7 +105,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 	]]));
 	const navigation = <nav className="settings-nav" aria-label="设置分类"><Button className="settings-back" variant="ghost" onClick={close} disabled={pending}><Icon name="arrowLeft" size={16} />返回工作区</Button><h1 className="settings-nav-title" id="settings-title">设置</h1>{([
 				["通用", ["appearance", "chat"]],
-				["模型与能力", ["providers", "websearch", "images"]],
+				["模型与能力", ["harness", "providers", "websearch", "images"]],
 				["数据", ["statistics", "archives"]],
 				// An untitled trailing group: one entry needs no heading of its own.
 				["", ["about"]],
@@ -160,7 +160,8 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 					<FontSettings />
 				</section>}
 				{category === "websearch" && <section className="settings-page" aria-labelledby="websearch-title"><WebSearchSettings search={search} /></section>}
-				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><CodexSettings /><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
+				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><p className="muted">提示词和标题模型仅用于 pi 对话。Codex 使用自己的配置目录与指令。</p><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
+				{category === "harness" && <HarnessSettings ref={editor} onLockChange={updateInteraction} onManageProviders={() => switchCategory("providers")} />}
 				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}
 				{category === "about" && <AboutSettings />}
 				{category === "archives" && <section className="settings-page" aria-labelledby="archives-title"><h2 id="archives-title">已归档对话</h2><ArchivedSessions {...archives} busy={archives.busy || !!restrictions.archives} /></section>}

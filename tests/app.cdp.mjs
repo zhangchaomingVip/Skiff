@@ -193,12 +193,13 @@ const writeArtifacts = async () => {
 	await writeFile(join(artifacts, "cdp-dev.log"), devLog.join("")).catch(() => {});
 };
 const cleanup = async () => {
-	await new Promise((resolve) => { execFile("taskkill", ["/PID", String(dev.pid), "/T", "/F"], () => resolve()); });
-	server.close();
-	await codexScenario?.close();
-	browserScenario?.close();
-	await rm(root, { recursive: true, force: true }).catch(() => {});
-	await writeArtifacts();
+	try {
+		if (dev.exitCode === null && dev.signalCode === null) await new Promise((resolve) => { execFile("taskkill", ["/PID", String(dev.pid), "/T", "/F"], () => resolve()); });
+		server.close();
+		await codexScenario?.close();
+		browserScenario?.close();
+		await rm(root, { recursive: true, force: true }).catch(() => {});
+	} finally { await writeArtifacts(); }
 };
 
 let browser;
@@ -271,13 +272,13 @@ try {
 		throw new Error(`模型选择器未就绪：${error.message.split("\n")[0]}。页面文本：\n${(await page.evaluate(() => document.body.innerText)).slice(0, 800)}`);
 	}
 	await page.getByRole("button", { name: "选择模型", exact: true }).click();
-	await page.getByRole("button", { name: "更多模型…", exact: true }).click();
 	await page.getByRole("option", { name: new RegExp(`${MODEL_ID}$`) }).click();
 	await page.waitForFunction((modelId) => {
 		const value = JSON.parse(localStorage.getItem("skiff.workspace.v1"));
 		const chat = value.chats.find((item) => item.id === value.activeId);
 		return chat.selectedModel?.id === modelId;
 	}, MODEL_ID);
+	await page.keyboard.press("Escape");
 	console.log("已在模型选择器选择测试模型，等待聊天视图…");
 	}
 
@@ -434,6 +435,12 @@ try {
 		// A failed assertion must still give the native ownership service a chance to reap Chrome.
 		await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })).catch(() => {});
 		await sleep(8000);
+	}
+	if (codexOnly && page) {
+		// Let the native owner reap app-server processes before deleting their home/cwd.
+		await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })).catch(() => {});
+		const deadline = Date.now() + 10000;
+		while (dev.exitCode === null && dev.signalCode === null && Date.now() < deadline) await sleep(100);
 	}
 	if (browser) await browser.close().catch(() => {});
 	await cleanup();

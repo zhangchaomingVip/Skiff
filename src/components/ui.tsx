@@ -5,7 +5,7 @@ type Size = "compact" | "regular" | "primary";
 type Variant = "secondary" | "primary" | "ghost" | "danger" | "setting";
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { size?: Size; variant?: Variant; loading?: boolean };
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ size = "regular", variant = "secondary", loading, disabled, type = "button", className = "", children, ...props }, ref) {
-	return <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-busy={loading || undefined} data-size={size} data-variant={variant} className={`ui-button ${className}`}><span className="ui-button-content">{loading && <Icon name="clock" size={16} />}{children}</span></button>;
+	return <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-busy={loading ? true : props["aria-busy"]} data-size={size} data-variant={variant} className={`ui-button ${className}`}><span className="ui-button-content">{loading && <Icon name="clock" size={16} />}{children}</span></button>;
 });
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps>(function IconButton({ size = "regular", className = "", ...props }, ref) {
 	return <Button {...props} size={size} className={`ui-icon-button ${className}`} ref={ref} />;
@@ -102,7 +102,7 @@ export function Popover({ anchor, point, onClose, className = "", gap = 6, child
 		const id = Symbol(); popovers.push(id);
 		popoverClosers.set(id, () => closeRef.current());
 		const key = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || popovers[popovers.length - 1] !== id) return;
+			if (event.isComposing || event.keyCode === 229 || event.key !== "Escape" || popovers[popovers.length - 1] !== id) return;
 			event.preventDefault(); event.stopImmediatePropagation(); closeRef.current(); restoreFocus(anchor.current);
 		};
 		const outside = (event: PointerEvent) => { if (popovers[popovers.length - 1] === id && !ref.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) closeRef.current(); };

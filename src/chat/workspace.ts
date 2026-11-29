@@ -5,6 +5,7 @@ import type { RouteSnapshot } from "./types";
 import type { RouteEvent } from "./routeAudit";
 import { normalizeRouteEvents } from "./routeAudit";
 import { normalizeTurnPerformances, type TurnPerformance } from "./turnPerformance";
+import { readHarnessConfig, type HarnessKind } from "./harnessConfig";
 
 export interface Project {
 	id: string;
@@ -25,6 +26,7 @@ export const projectPathKey = (value: string) => /^[a-z]:[\\/]|^\\\\/i.test(valu
 
 export interface Conversation {
 	engine?: "pi" | "codex";
+	codexSelection?: { model?: string; effort?: string };
 	codexThreadId?: string;
 	id: string;
 	projectId: string;
@@ -56,8 +58,24 @@ export interface Workspace {
 
 const STORAGE_KEY = "skiff.workspace.v1";
 const newChat = (projectId: string): Conversation => ({
-	id: crypto.randomUUID(), projectId, title: "新对话", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false,
+	id: crypto.randomUUID(), projectId, engine: readHarnessConfig().defaultEngine, title: "新对话", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false,
 });
+
+export function normalizeCodexSelection(value: unknown): Conversation["codexSelection"] {
+	if (!value || typeof value !== "object") return undefined;
+	const input = value as Record<string, unknown>;
+	const model = typeof input.model === "string" ? input.model.trim() : "";
+	const effort = typeof input.effort === "string" ? input.effort.trim() : "";
+	return model || effort ? { ...(model ? { model } : {}), ...(effort ? { effort } : {}) } : undefined;
+}
+
+/** Only an unsent draft may change its native session owner. */
+export function selectConversationHarness(chat: Conversation, engine: HarnessKind, model?: import("./types").ModelInfo): Conversation {
+	if (chat.hasMessages) return chat;
+	return { ...chat, engine, sessionFile: undefined, codexThreadId: undefined, modelAlias: undefined,
+		selectedModel: engine === "pi" && model ? { provider: model.provider, id: model.id, modelId: model.modelId ?? model.id } : undefined,
+		codexSelection: engine === "codex" && model?.id ? { model: model.id } : undefined };
+}
 
 export function normalizeSelectedModel(value: unknown): Conversation["selectedModel"] {
 	if (!value || typeof value !== "object") return undefined;
@@ -103,6 +121,8 @@ export function normalizeWorkspace(value: unknown): Workspace | null {
 		for (const chat of workspace.chats) {
 			if (chat.engine !== undefined && chat.engine !== "pi" && chat.engine !== "codex") return null;
 			if (chat.codexThreadId !== undefined && typeof chat.codexThreadId !== "string") return null;
+			const codexSelection = normalizeCodexSelection(chat.codexSelection);
+			if (codexSelection) chat.codexSelection = codexSelection; else delete chat.codexSelection;
 			const selected = normalizeSelectedModel(chat.selectedModel);
 			if (selected) chat.selectedModel = selected; else delete chat.selectedModel;
 			const snapshots = normalizeRouteSnapshots(chat.routeSnapshots);
@@ -285,13 +305,14 @@ export function useWorkspace() {
 
 	const activeChat = workspace?.chats.find((c) => c.id === workspace.activeId);
 	const activeProject = workspace?.projects.find((p) => p.id === activeChat?.projectId);
-	const createChat = (projectId = activeProject?.id, selectedModel?: Conversation["selectedModel"], unavailableDraftIds?: ReadonlySet<string>) => {
+	const createChat = (projectId = activeProject?.id, selectedModel?: Conversation["selectedModel"], unavailableDraftIds?: ReadonlySet<string>, selection?: { engine: HarnessKind; model?: import("./types").ModelInfo; forceNew?: boolean }) => {
 		if (!projectId) return;
 		void drafts.flush();
 		setWorkspace((w) => {
 			if (!w) return w;
-			const draft = w.chats.find((c) => c.id === w.activeId && c.projectId === projectId && !c.hasMessages && !c.hasDraft && !hasDraft(drafts.get(c.id)) && !isArchived(c) && !unavailableDraftIds?.has(c.id));
-			const chat = draft ? { ...draft, engine: "pi" as const, codexThreadId: undefined, ...(selectedModel ? { selectedModel } : {}) } : { ...newChat(projectId), ...(selectedModel ? { selectedModel } : {}) };
+			const draft = !selection?.forceNew ? w.chats.find((c) => c.id === w.activeId && c.projectId === projectId && !c.hasMessages && !c.hasDraft && !hasDraft(drafts.get(c.id)) && !isArchived(c) && !unavailableDraftIds?.has(c.id)) : undefined;
+			const engine = selection?.engine ?? readHarnessConfig().defaultEngine;
+			const chat = selectConversationHarness(draft ?? newChat(projectId), engine, selection?.model ?? (engine === "pi" ? selectedModel : undefined));
 			return { ...w, chats: draft ? w.chats.map((item) => item.id === draft.id ? chat : item) : [...w.chats, chat], activeId: chat.id };
 		});
 	};
@@ -327,6 +348,7 @@ export function useWorkspace() {
 
 	return {
 		workspace, activeChat, activeProject, error, loading, draftsReady, initialize, addProject, createChat, selectProject, updateChat,
+		selectHarness: (id: string, engine: HarnessKind, model: import("./types").ModelInfo) => setWorkspace(w => w ? { ...w, chats: w.chats.map(chat => chat.id === id ? selectConversationHarness(chat, engine, model) : chat) } : w),
 		selectChat: (id: string) => { void drafts.flush(); setWorkspace((w) => w && w.activeId !== id && w.chats.some((chat) => chat.id === id && !isArchived(chat)) ? { ...w, activeId: id } : w); },
 		archiveChat: (id: string, archivedAt = Date.now()) => { drafts.remove(id); setWorkspace((w) => w ? archiveConversation(w, id, archivedAt) : w); },
 		restoreChat: (id: string) => setWorkspace((w) => w ? restoreConversation(w, id) : w),

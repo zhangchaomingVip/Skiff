@@ -20,6 +20,7 @@ export function Composer({
 	allowQueue = true,
 	allowSteer = false,
 	allowModelSelection = true,
+	allowImages = true,
 	allowCommands = true,
 	streaming,
 	stopping = false,
@@ -52,6 +53,7 @@ export function Composer({
 	allowQueue?: boolean;
 	allowSteer?: boolean;
 	allowModelSelection?: boolean;
+	allowImages?: boolean;
 	allowCommands?: boolean;
 	disabled: boolean;
 	streaming: boolean;
@@ -115,8 +117,8 @@ export function Composer({
 	const [imageError, setImageError] = useState<string>();
 	const [reading, setReading] = useState(false);
 	const addingRef = useRef(false);
-	const canUseImages = model?.input?.includes("image") ?? false;
-	const imageCapabilityError = allowModelSelection ? IMAGE_CAPABILITY_ERROR : "Codex 对话暂不支持图片附件，请使用文本或 Word 文件。";
+	const canUseImages = allowImages && (model?.input?.includes("image") ?? false);
+	const imageCapabilityError = allowImages ? IMAGE_CAPABILITY_ERROR : "当前引擎暂不支持图片附件，请移除图片，或使用文本、Word 文件。";
 	const hasContent = !!text.trim() || images.length > 0 || files.length > 0;
 	useEffect(() => { setImageError(undefined); }, [model?.provider, model?.id, canUseImages]);
 	const pickAttachments = (replacementId?: string) => { replacementRef.current = replacementId; fileRef.current?.click(); };

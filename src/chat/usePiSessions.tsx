@@ -50,6 +50,7 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		const firstUser = state.messages.find((message) => message.role === "user");
 		const title = deriveTitle(state.messages);
 		const patch: Partial<Conversation> = {
+			...(chat.engine === "codex" ? { codexSelection: state.codexSelection } : {}),
 			...(session.sessionFile ? { sessionFile: session.sessionFile } : {}),
 			...(session.codexThreadId ? { codexThreadId: session.codexThreadId } : {}),
 			hasMessages: !!firstUser || !!session.codexThreadId,
@@ -64,7 +65,7 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		const turnPerformances = performancesForMessages(state.messages);
 		if (JSON.stringify(chat.turnPerformances) !== JSON.stringify(turnPerformances)) patch.turnPerformances = turnPerformances;
 		updateChat(target.id, patch);
-	}, [session.isCurrent, session.loadedId, session.sessionFile, session.codexThreadId, session.elapsedMs, session.state.messages, session.state.model, target.id]);
+	}, [session.isCurrent, session.loadedId, session.sessionFile, session.codexThreadId, session.elapsedMs, session.state.messages, session.state.model, session.state.codexSelection, target.id]);
 	// After the first reply of a freshly started conversation settles, ask the
 	// configured title model for a summary title. Restored history never sees a
 	// streaming transition, so old chats keep their derived titles.
@@ -103,7 +104,7 @@ export function usePiSessions(activeId: string | undefined, chats: Conversation[
 	const visited = useRef(new Set<string>());
 	const targets = chats.flatMap((chat) => {
 		const project = projects.find((item) => item.id === chat.projectId);
-		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, engine: chat.engine, codexThreadId: chat.codexThreadId, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
+		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, engine: chat.engine, codexSelection: chat.codexSelection, codexThreadId: chat.codexThreadId, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
 	});
 	const activeTarget = targets.find(({ chat }) => chat.id === activeId)?.target;
 	const activeKey = activeTarget ? sessionKey(activeTarget) : undefined;

@@ -163,6 +163,7 @@ export function ChatView({
 				allowQueue={capabilities.queue}
 				allowSteer={capabilities.steer}
 				allowModelSelection={capabilities.modelSelection}
+				allowImages={capabilities.images}
 				allowCommands={capabilities.commands}
 				disabled={(state.isStreaming && !capabilities.queue && !(capabilities.steer && state.activeRun?.turnId)) || (!!draftTarget && !storedDraft.ready) || !connected || state.stopping || editPending || ((capabilities.steer || !state.isStreaming) && pending) || !state.model || !state.availableModels.length}
 				missingAttachments={draftTarget ? storedDraft.attachments.filter((item) => item.body === undefined) : undefined}
@@ -178,7 +179,7 @@ export function ChatView({
 				model={state.model}
 				onSelectModel={actions.setModel}
 				connected={connected}
-				modelDisabled={loading || pending || state.isStreaming}
+				modelDisabled={loading || pending || state.isStreaming || !!state.activeRun || !!state.stopping || !!state.dialogs?.length || !!queueSize(state.queue)}
 				thinkingLevel={state.thinkingLevel}
 				thinkingLevels={state.thinkingLevels ?? []}
 				onThinkingLevel={actions.setThinkingLevel}
