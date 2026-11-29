@@ -16,7 +16,7 @@ page.setDefaultTimeout(10000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
 const dialog = page.locator(".settings-workspace");
-const editor = dialog.getByRole("textbox", { name: "自定义附加指令" });
+
 const overview = dialog.locator(".prompt-system");
 const reader = page.locator("dialog.prompt-reader");
 const body = reader.locator(".prompt-reader-content");
@@ -49,15 +49,9 @@ const snapshot = {
 const open = async () => {
 	await page.keyboard.press("Control+Comma");
 	await page.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: "对话", exact: true }).click();
-	await editor.waitFor();
-};
-const save = async () => {
-	const count = await page.evaluate(() => window.promptStarts.length);
-	await dialog.getByRole("button", { name: "保存并重启", exact: true }).click();
-	await dialog.waitFor({ state: "detached" });
-	await page.waitForFunction((previous) => window.promptStarts.length > previous, count);
-	await page.waitForFunction(() => document.querySelector(".composer-input")?.disabled === false);
-	return page.evaluate(() => window.promptStarts.at(-1));
+	await overview.waitFor();
+	assert.equal(await dialog.getByRole("textbox").count(), 0, "Instructions are read-only");
+	await dialog.locator(".title-model-backup > summary").click();
 };
 
 try {
@@ -66,12 +60,10 @@ try {
 		await page.goto(`${origin}/tests/preview.html?fixture=archive&theme=${theme}`);
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		await page.evaluate((snapshot) => {
-			window.promptStarts = [];
 			window.promptSnapshot = snapshot;
 			localStorage.setItem("skiff.titleModel.v1", JSON.stringify({ primary: { provider: "skiff-relay-r1", id: "deepseek-chat" } }));
 			const invoke = window.__TAURI_INTERNALS__.invoke;
 			window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
-				if (command === "rpc_start") window.promptStarts.push(args.options.appendSystemPrompt);
 				if (command === "read_system_prompt") {
 					if (window.deferPrompt) await new Promise((resolve) => { window.finishPromptRead = resolve; });
 					if (!window.promptSnapshot) throw new Error("模拟读取失败");
@@ -81,8 +73,8 @@ try {
 			};
 		}, snapshot);
 		await open();
-		assert.equal(await editor.inputValue(), "");
-		assert.match(await dialog.locator(".prompt-hint").innerText(), /清空仅移除自定义指令/);
+		assert.equal(await dialog.getByRole("button", { name: "保存并重启" }).count(), 0);
+		assert.equal(await overview.evaluate((node) => node.compareDocumentPosition(document.querySelector(".title-model-settings")) & Node.DOCUMENT_POSITION_FOLLOWING), 4, "Current instructions precede title settings");
 		await segments.last().waitFor();
 		assert.equal(await segments.count(), snapshot.sections.length);
 		assert.match(await overview.locator(".prompt-card-title").innerText(), /共 9 段 · [\d,]+ 字 · 约 [\d.]+K? token/);
@@ -102,8 +94,7 @@ try {
 		assert.equal(await modelName.evaluate((node) => node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === "ellipsis"), true);
 		await page.screenshot({ path: join(output, `prompt-${theme}.png`), animations: "disabled" });
 		console.log(`${theme}: prompt card height ${(await overview.boundingBox()).height.toFixed(1)}px at 1100 × 750`);
-		const customHeading = await dialog.getByRole("heading", { name: "自定义附加指令" }).boundingBox();
-		assert.ok(customHeading.y + customHeading.height < 750, `The custom prompt heading stays in the first viewport (${customHeading.y}px)`);
+
 
 		const ruleSegment = shareBar.getByRole("button", { name: /行为规则 \(rules\) · [\d,]+ 字 · \d+\.\d%/ });
 		const ruleRow = rows.filter({ hasText: "行为规则" });
@@ -159,10 +150,8 @@ try {
 			const [instance] = window.skiffPreview.processes.keys();
 			window.skiffPreview.emit(instance, { type: "agent_start" });
 		});
-		// A running conversation keeps prompt editing open; the edit only applies
-		// on the next session, surfaced as a deferred note instead of a lock.
-		await page.waitForFunction(() => !document.querySelector("#append-prompt")?.matches(":disabled"));
-		await page.waitForFunction(() => document.querySelectorAll(".settings-deferred").length === 3);
+		// Reading instructions remains available during a running conversation.
+		await page.waitForFunction(() => document.querySelectorAll(".settings-deferred").length === 2);
 		await openReader.click();
 		await reader.getByRole("button", { name: "关闭" }).click();
 		await page.evaluate(() => {
@@ -196,13 +185,8 @@ try {
 			await reader.getByRole("button", { name: "关闭" }).click();
 			await page.evaluate((snapshot) => { window.promptSnapshot = snapshot; }, snapshot);
 		}
-		const custom = "请使用中文。\n保留这条多行自定义指令。";
-		await editor.fill(custom);
-		assert.equal(await save(), custom, "Saving must send only the user instructions, never a duplicated identity");
-		await open();
-		assert.equal(await editor.inputValue(), custom, "Reopening shows only the saved user instructions");
-		await dialog.getByRole("button", { name: "清空", exact: true }).click();
-		assert.equal(await editor.inputValue(), "");
+		await overview.getByRole("button", { name: "重新读取" }).click();
+		await segments.last().waitFor();
 		await page.setViewportSize({ width: 600, height: 400 });
 		assert.equal(await rows.evaluateAll(([first, second]) => first.getBoundingClientRect().left === second.getBoundingClientRect().left), true);
 		await openReader.click();
@@ -212,15 +196,13 @@ try {
 		await page.screenshot({ path: join(output, `prompt-reader-${theme}-600.png`), animations: "disabled" });
 		await page.keyboard.press("Escape");
 		await reader.waitFor({ state: "detached" });
-		await dialog.locator(".prompt-hint").scrollIntoViewIfNeeded();
+		await overview.scrollIntoViewIfNeeded();
 		assert.equal(await dialog.evaluate((node) => node.scrollWidth > node.clientWidth), false);
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 		await page.screenshot({ path: join(output, `prompt-${theme}-600.png`) });
-		assert.equal(await save(), "", "Clearing must send no addendum; the identity lives in the prompt extension");
-		assert.equal(await page.evaluate(() => localStorage.getItem("skiff.prompt.append")), "");
 	}
 	assert.deepEqual(errors, []);
-	console.log("PASS: segmented prompt bar, sorting, linked highlights, reader, copy, model field alignment, state handling, save/restart, light/dark and 600x400 layout.");
+	console.log("PASS: segmented prompt bar, sorting, linked highlights, reader, copy, model field alignment, state handling, read-only default overview, light/dark and 600x400 layout.");
 } finally {
 	await browser.close();
 }

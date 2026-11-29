@@ -7,7 +7,6 @@ import { browserNative, type BrowserStatus } from "../browser/native";
 import { parseMessages, parseModels, type SessionEntries } from "./parse";
 import { reduce } from "./reducer";
 import { forkEntry, forkTurn } from "./turns";
-import { buildAppendPrompt } from "./prompt";
 import { initialSessionState, type ContextUsage, type ImageAttachment, type ModelInfo, type SessionState } from "./types";
 import type { RuntimeOffer } from "./modelOffers";
 import { resolveSelection } from "./modelOffers";
@@ -330,7 +329,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 		const spawned = preceding.then(async () => {
 			if (!current()) return;
 			startupConfig = configurationRef.current?.config;
-			await rpc.start({ chatId: selected.id, cwd: selected.cwd, appendSystemPrompt: buildAppendPrompt() });
+			await rpc.start({ chatId: selected.id, cwd: selected.cwd });
 		});
 		void (async () => {
 			try {

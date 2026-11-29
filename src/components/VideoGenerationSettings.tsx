@@ -6,15 +6,17 @@ import { useSettingsEditor, type SettingsEditorHandle } from "./settingsEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { Button, IconButton, Input } from "./ui";
+import type { RelaySpec } from "../chat/useProviders";
+import { ServiceConnectionFields } from "./ServiceConnectionFields";
 
 type Draft = { kind: "service"; input: VideoServiceInput; original: string };
-export const VideoGenerationSettings = forwardRef<SettingsEditorHandle, { videos: GenerationStudio["videos"]; onLockChange: (locked: boolean, pending: boolean) => void }>(function VideoGenerationSettings({ videos, onLockChange }, ref) {
+export const VideoGenerationSettings = forwardRef<SettingsEditorHandle, { videos: GenerationStudio["videos"]; relays?: RelaySpec[]; onLockChange: (locked: boolean, pending: boolean) => void }>(function VideoGenerationSettings({ videos, relays = [], onLockChange }, ref) {
 	const { draft, setDraft, pending, error, setError, contentRef, closeDraft, mutate, rememberEditorTrigger } = useSettingsEditor<Draft>({ ref, onLockChange, isDirty: (value) => JSON.stringify(value.input) !== value.original });
 	const [removing, setRemoving] = useState<VideoService>();
 	const services = videos.config?.services ?? [];
 	const edit = (service?: VideoService) => {
 		rememberEditorTrigger();
-		const input: VideoServiceInput = service ? { id: service.id, name: service.name, baseUrl: service.baseUrl, models: structuredClone(service.models), defaultModel: service.defaultModel, apiKey: "", makeDefault: videos.config?.defaultServiceId === service.id } : { name: "Muse 视频", baseUrl: "https://api.aisenyu.com/v1", apiKey: "", models: [structuredClone(defaultVideoModel)], defaultModel: defaultVideoModel.id, makeDefault: !services.length };
+		const input: VideoServiceInput = service ? { id: service.id, name: service.name, baseUrl: service.baseUrl, relayId: service.relayId, models: structuredClone(service.models), defaultModel: service.defaultModel, apiKey: "", makeDefault: videos.config?.defaultServiceId === service.id } : { name: "Muse 视频", baseUrl: "https://api.aisenyu.com/v1", apiKey: "", models: [structuredClone(defaultVideoModel)], defaultModel: defaultVideoModel.id, makeDefault: !services.length };
 		setDraft({ kind: "service", input, original: JSON.stringify(input) });
 	};
 	const setDefault = (service: VideoService) => void mutate(async () => {
@@ -22,6 +24,7 @@ export const VideoGenerationSettings = forwardRef<SettingsEditorHandle, { videos
 			id: service.id,
 			name: service.name,
 			baseUrl: service.baseUrl,
+			relayId: service.relayId,
 			models: service.models,
 			defaultModel: service.defaultModel,
 			apiKey: "",
@@ -49,11 +52,13 @@ export const VideoGenerationSettings = forwardRef<SettingsEditorHandle, { videos
 							<span className="provider-row-title">
 								<strong title={service.name}>{service.name}</strong>
 								{isDefault && <span className="provider-tag image-default-tag">默认</span>}
+								{service.relayId && <span className="provider-tag">引用：{relays.find((relay) => relay.id === service.relayId)?.name ?? "供应商不可用"}</span>}
 							</span>
 							<small className="provider-row-meta">
 								<span className="provider-row-endpoint" title={settingsProviderEndpointTitle(service.baseUrl)}>{settingsProviderEndpointLabel(service.baseUrl)}</span>
 								<span className="provider-row-count" title={allModelsTitle}>· {modelSummary}</span>
 							</small>
+							{service.connectionError && <small className="form-error">{service.connectionError}</small>}
 						</span>
 					</div>
 					<div className="provider-row-side">
@@ -71,8 +76,7 @@ export const VideoGenerationSettings = forwardRef<SettingsEditorHandle, { videos
 			<div className="image-settings-actions"><Button onClick={closeDraft} disabled={pending}><Icon name="arrowLeft" />返回服务列表</Button></div>
 			<fieldset className="settings-config" disabled={pending}><div className="settings-group">
 				<div className="settings-row is-stacked"><label htmlFor="video-service-name" className="settings-row-title">服务名称</label><Input id="video-service-name" required maxLength={64} value={draft.input.name} onChange={(event) => patch({ name: event.target.value })} /></div>
-				<div className="settings-row is-stacked"><label htmlFor="video-service-url" className="settings-row-title">API 地址</label><Input id="video-service-url" required type="url" value={draft.input.baseUrl} onChange={(event) => patch({ baseUrl: event.target.value })} /><span className="settings-row-hint">填写服务根地址，例如 https://api.aisenyu.com/v1；不包含 /videos。</span></div>
-				<div className="settings-row is-stacked"><label htmlFor="video-service-key" className="settings-row-title">API Key</label><Input id="video-service-key" type="password" autoComplete="new-password" required={!draft.input.id} value={draft.input.apiKey ?? ""} placeholder={draft.input.id ? "已保存，留空保留原 Key" : "填写视频服务的 API Key"} onChange={(event) => patch({ apiKey: event.target.value })} /><span className="settings-row-hint">Key 在本机加密保存。保存和读取配置不发起生成。</span></div>
+				<ServiceConnectionFields kind="video" value={draft.input} relays={relays ?? []} hasSavedKey={!!services.find((service) => service.id === draft.input.id && !service.relayId && service.configured)} onChange={patch} />
 				{draft.input.models.map((model, index) => <div className="settings-row is-stacked" key={index}><label htmlFor={`video-model-${index}`} className="settings-row-title">模型 ID {index + 1}</label><Input id={`video-model-${index}`} required value={model.id} onChange={(event) => patch({ models: draft.input.models.map((value, position) => position === index ? { ...value, id: event.target.value } : value), defaultModel: draft.input.defaultModel === model.id ? event.target.value : draft.input.defaultModel })} /><span className="settings-row-hint">支持 5 秒与 10 秒、9:16 竖屏；实际分辨率以生成结果为准。</span></div>)}
 				{draft.input.models.map((model, index) => <div className="settings-row" key={`reference-${index}`}><div className="settings-row-text"><label className="settings-row-title" htmlFor={`video-reference-${index}`}>启用单图参考（实验）</label><span className="settings-row-hint">当前实测曾返回“找不到上传控件”。默认关闭；启用后单图生成仍可能因服务端问题失败。</span></div><label className="switch"><input id={`video-reference-${index}`} type="checkbox" checked={model.referenceEnabled} onChange={(event) => patch({ models: draft.input.models.map((item, position) => position === index ? { ...item, referenceEnabled: event.target.checked } : item) })} /><span className="slider" /></label></div>)}
 				<div className="settings-row"><label className="settings-row-title" htmlFor="video-default">设为默认视频服务</label><label className="switch"><input id="video-default" type="checkbox" checked={draft.input.makeDefault} onChange={(event) => patch({ makeDefault: event.target.checked })} /><span className="slider" /></label></div>

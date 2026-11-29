@@ -55,10 +55,11 @@ try {
 		await settings.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		await settings.keyboard.press("Control+,");
 		await settings.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: "对话", exact: true }).click();
-		await settings.getByText("主模型", { exact: true }).waitFor();
-		await settings.getByText("备用模型", { exact: true }).waitFor();
-		assert.equal(await settings.locator(".settings-row", { hasText: "主模型" }).getByRole("button").first().innerText(), "kimi-k2");
-		assert.equal(await settings.locator(".settings-row", { hasText: "备用模型" }).getByRole("button").first().innerText(), "deepseek-chat");
+		await settings.getByText("标题模型", { exact: true }).waitFor();
+		assert.equal(await settings.getByRole("button", { name: "选择备用标题模型", exact: true }).isVisible(), false);
+		await settings.locator(".title-model-backup > summary").click();
+		assert.equal(await settings.getByRole("button", { name: "选择标题模型", exact: true }).innerText(), "kimi-k2");
+		assert.equal(await settings.getByRole("button", { name: "选择备用标题模型", exact: true }).innerText(), "deepseek-chat");
 		await settings.screenshot({ path: `dist/title-settings-${theme}.png` });
 		await settings.close();
 		console.log(`PASS title settings (${theme}): chat category with primary/backup rows`);

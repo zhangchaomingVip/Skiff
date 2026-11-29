@@ -18,11 +18,16 @@ try {
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		const open = async () => {
 			await page.keyboard.press("Control+Comma");
+			await page.getByRole("button", { name: "联网与浏览器", exact: true }).click();
 			await page.getByRole("button", { name: "AI 浏览器", exact: true }).click();
 			await page.locator("#browser-enabled").waitFor();
 		};
 		await open();
 		await page.getByText("浏览器已就绪", { exact: true }).waitFor();
+		assert.equal(await page.locator("#browser-cli-path").isVisible(), false, "Healthy browser hides advanced configuration");
+		await page.getByText("诊断与高级设置", { exact: true }).click();
+		await page.locator("#browser-cli-path").waitFor();
+		await page.getByText("诊断与高级设置", { exact: true }).click();
 		assert.equal(await page.locator("#browser-enabled").isChecked(), false);
 		await page.locator("#browser-enabled").focus();
 		await page.keyboard.press("Space");
@@ -35,6 +40,11 @@ try {
 		assert.equal(await page.locator(".settings-workspace").evaluate((el) => el.scrollWidth > el.clientWidth), false);
 		await page.screenshot({ path: join(output, `${theme}-narrow.png`) });
 		assert.deepEqual(errors, []);
+		await page.evaluate(() => window.skiffPreview.browser.setReady(false));
+		await page.getByRole("button", { name: "联网搜索", exact: true }).click();
+		await page.getByRole("button", { name: "AI 浏览器", exact: true }).click();
+		await page.getByText("安装依赖", { exact: true }).waitFor();
+		assert.equal(await page.locator(".browser-settings details").getAttribute("open"), "", "Missing dependencies expose repair instructions");
 		await page.close();
 	}
 	console.log("PASS browser settings: both themes, keyboard toggle, reconnect persistence and 600x400 layout");

@@ -63,6 +63,7 @@ try {
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		const open = async () => {
 			await page.locator(".settings-trigger").click();
+			await page.getByRole("button", { name: "联网与浏览器", exact: true }).click();
 			await page.getByRole("button", { name: "联网搜索", exact: true }).click();
 		};
 		await open();

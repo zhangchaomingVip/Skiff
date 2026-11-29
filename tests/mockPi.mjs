@@ -7,8 +7,12 @@ import { installMockDesignAssets } from "./mockDesignAssets.mjs";
 export function installMockPi(target, storage, fixture, sessionOverrides) {
 	const designAssets = installMockDesignAssets(storage);
 	const browser = installMockBrowser(target);
-	const generation = installMockGeneration(target, storage);
-	const videos = installMockVideoGeneration(target, storage);
+	const generation = installMockGeneration(target, storage, () => relays);
+	const videos = installMockVideoGeneration(target, storage, () => relays);
+	const ensureConnectionUnused = async (ids) => {
+		const configs = await Promise.all([generation.invoke("get_image_generation_config"), videos.invoke("get_video_generation_config")]);
+		if (configs.some((config) => config.services.some((service) => ids.includes(service.relayId)))) throw new Error("供应商仍被生成服务引用，请先解除引用");
+	};
 	const callbacks = new Map();
 	const listeners = new Map();
 	const processes = new Map();
@@ -135,6 +139,11 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		transformCallback(callback) { const id = ++sequence; callbacks.set(id, callback); return id; },
 		unregisterCallback(id) { callbacks.delete(id); },
 		async invoke(command, args) {
+			if (command === "read_system_prompt") return { content: "", sections: [
+				{ name: "preamble", text: "你是 Skiff 桌面助手。这是测试预览的指令快照。" },
+				{ name: "rules", text: "先阅读相关文件，再进行修改；完成后验证结果。" },
+				{ name: "tools", text: "可使用文件读取、编辑和终端工具完成工作。" },
+			] };
 			if (command.includes("design_asset")) return designAssets.invoke(command, args);
 			if (command.startsWith("browser_")) return browser.invoke(command, args);
 			if (command.includes("image_generation")) return generation.invoke(command, args);
@@ -225,7 +234,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				if (command === "preview_relay_batch") return impact;
 				if (failBatch) { failBatch = false; throw new Error("模拟保存失败，整批未提交"); }
 				if (token !== args.expectedToken) throw new Error("配置已变化，操作未提交，请重新确认影响预览");
-				if (args.operation === "delete") { for (let i = relays.length - 1; i >= 0; i--) if (args.relayIds.includes(relays[i].id)) relays.splice(i, 1); }
+				if (args.operation === "delete") { await ensureConnectionUnused(args.relayIds); for (let i = relays.length - 1; i >= 0; i--) if (args.relayIds.includes(relays[i].id)) relays.splice(i, 1); }
 				else { for (const relay of relays) if (args.relayIds.includes(relay.id)) relay.enabled = args.operation === "enable"; }
 				return providerConfig();
 			}
@@ -265,6 +274,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				return providerConfig();
 			}
 			if (command === "delete_relay") {
+				await ensureConnectionUnused([args.relayId]);
 				const index = relays.findIndex((relay) => relay.id === args.relayId);
 				if (index < 0) throw new Error("找不到要删除的中转");
 				relays.splice(index, 1);

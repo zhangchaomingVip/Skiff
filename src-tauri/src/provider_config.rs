@@ -846,8 +846,9 @@ pub fn preview_relay_batch(relay_ids: Vec<String>) -> Result<RelayBatchPreview, 
 }
 
 #[tauri::command]
-pub fn batch_relays(relay_ids: Vec<String>, operation: String, expected_token: String) -> Result<ProvidersConfig, String> {
+pub fn batch_relays(app: tauri::AppHandle, relay_ids: Vec<String>, operation: String, expected_token: String) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
+	if operation == "delete" { super::service_connection::ensure_unused(&super::generation::data_dir(&app)?, &relay_ids)?; }
 	batch_relays_in(&agent_dir()?, &relay_ids, &operation, &expected_token)
 }
 
@@ -916,8 +917,9 @@ pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> Re
 }
 
 #[tauri::command]
-pub fn delete_relay(relay_id: String) -> Result<ProvidersConfig, String> {
+pub fn delete_relay(app: tauri::AppHandle, relay_id: String) -> Result<ProvidersConfig, String> {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
+	super::service_connection::ensure_unused(&super::generation::data_dir(&app)?, std::slice::from_ref(&relay_id))?;
 	delete_relay_in(&agent_dir()?, &relay_id)
 }
 

@@ -13,7 +13,7 @@ if (command === "dev") {
 	const dataRoot = process.env.LOCALAPPDATA ?? (process.platform === "darwin"
 		? join(homedir(), "Library", "Application Support")
 		: join(homedir(), ".local", "share"));
-	env.PI_CODING_AGENT_DIR = join(dataRoot, "Skiff Dev", "pi-agent");
+	env.PI_CODING_AGENT_DIR ??= join(dataRoot, "Skiff Dev", "pi-agent");
 	if (!args.includes("--config") && !args.includes("-c")) args.push("--config", "src-tauri/tauri.dev.conf.json");
 } else {
 	delete env.SKIFF_PROFILE;

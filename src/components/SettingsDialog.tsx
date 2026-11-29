@@ -9,7 +9,7 @@ import { PromptSettings } from "./PromptSettings";
 import { TitleModelSettings } from "./TitleModelSettings";
 import { ProvidersSettingsContent, type ProvidersSettingsProps } from "./ProvidersSettings";
 import { Button, Dialog, SegmentedControl } from "./ui";
-import { settingsCategories, type SettingsCategory, type SettingsDeferred, type SettingsRestrictions } from "./settingsNavigation";
+import { settingsCategories, settingsSectionFor, type SettingsCategory, type SettingsDeferred, type SettingsRestrictions } from "./settingsNavigation";
 import type { SettingsEditorHandle } from "./settingsEditor";
 import type { WebSearchControls } from "../chat/webSearch";
 import { WebSearchSettings } from "./WebSearchSettings";
@@ -20,7 +20,7 @@ import { VideoGenerationSettings } from "./VideoGenerationSettings";
 import { AboutSettings } from "./AboutSettings";
 import type { GenerationStudio } from "../workbench/useGenerationStudio";
 
-export function SettingsWorkspace({ initialCategory, restrictions, deferred, prompt, providers, archives, statistics, search, images, videos, onRetryModels, onClose, onCategoryChange }: {
+export function SettingsWorkspace({ initialCategory, restrictions, deferred, prompt, providers, archives, statistics, search, images, videos, onRetryModels, onBrowserSaved, onClose, onCategoryChange }: {
 	initialCategory: SettingsCategory;
 	restrictions: SettingsRestrictions;
 	deferred: SettingsDeferred;
@@ -32,6 +32,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 	images: GenerationStudio["images"];
 	videos: GenerationStudio["videos"];
 	onRetryModels: () => void;
+	onBrowserSaved: () => void;
 	onClose: () => void;
 	/** Lets the shell reopen preferences on the tab the user left. */
 	onCategoryChange?: (category: SettingsCategory) => void;
@@ -57,7 +58,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 	const switchCancel = useRef<HTMLButtonElement>(null);
 	const navigationLocked = pending || (locked && editor.current?.dirty === undefined);
 	const switchCategory = (next: SettingsCategory) => {
-		if (next === category) return;
+		if (next === category || navigationLocked || restrictions[next]) return;
 		if (editor.current?.dirty) setSwitchTarget(next);
 		else setCategory(next);
 	};
@@ -75,7 +76,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 	// handled here. Nested dialogs get the key first and close themselves.
 	useEffect(() => {
 		const parts = () => [...document.querySelectorAll<HTMLElement>(".settings-workspace, .settings-nav")];
-		const tabbable = () => parts().flatMap((part) => [...part.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')]).filter((element) => element.getClientRects().length > 0);
+		const tabbable = () => parts().flatMap((part) => [...part.querySelectorAll<HTMLElement>('a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')]).filter((element) => element.getClientRects().length > 0);
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
 			if (event.key === "Escape") { event.preventDefault(); escapeRef.current(); return; }
@@ -95,24 +96,40 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 			queueMicrotask(() => document.querySelector<HTMLElement>(".settings-trigger")?.focus());
 		};
 	}, []);
-	const noteLabel = (id: string) => id === "prompt" ? "自定义附加指令" : settingsCategories.find((item) => item.id === id)?.label;
+	const noteLabel = (id: string) => settingsCategories.find((item) => item.id === id)?.label;
+	const section = settingsSectionFor(category);
+	const connectionUsage = Object.fromEntries(providers.relays.map((relay) => [relay.id, [
+		...(images.config?.services.filter((service) => service.relayId === relay.id).map((service) => `图片：${service.name}`) ?? []),
+		...(videos.config?.services.filter((service) => service.relayId === relay.id).map((service) => `视频：${service.name}`) ?? []),
+	]]));
 	const navigation = <nav className="settings-nav" aria-label="设置分类"><Button className="settings-back" variant="ghost" onClick={close} disabled={pending}><Icon name="arrowLeft" size={16} />返回工作区</Button><h1 className="settings-nav-title" id="settings-title">设置</h1>{([
 				["通用", ["appearance", "chat"]],
-				["模型与能力", ["providers", "websearch", "browser", "images", "videos"]],
+				["模型与能力", ["providers", "websearch", "images"]],
 				["数据", ["statistics", "archives"]],
 				// An untitled trailing group: one entry needs no heading of its own.
 				["", ["about"]],
-			] as const).map(([group, ids]) => <div className="settings-nav-group" key={group}>{group && <span>{group}</span>}{settingsCategories.filter(({ id }) => (ids as readonly string[]).includes(id)).map(({ id, label, icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} disabled={navigationLocked || !!restrictions[id]} title={navigationLocked ? "请先返回列表或等待保存完成" : restrictions[id]} onClick={() => switchCategory(id)}><Icon name={icon} size={16} />{label}</Button>)}</div>)}
+			] as const).map(([group, ids]) => <div className="settings-nav-group" key={group}>{group && <span>{group}</span>}{settingsCategories.filter(({ id }) => (ids as readonly string[]).includes(id)).map(({ id, label, icon }) => {
+				const parent = settingsSectionFor(id);
+				const active = category === id || !!parent && parent === section;
+				const destination = active ? category : parent?.categories.find((child) => !restrictions[child]) ?? id;
+				return <Button key={id} variant="ghost" aria-pressed={active} disabled={navigationLocked || !!restrictions[destination]} title={navigationLocked ? "请先返回列表或等待保存完成" : restrictions[destination]} onClick={() => switchCategory(destination)}><Icon name={icon} size={16} />{parent?.label ?? label}</Button>;
+			})}</div>)}
 			</nav>;
 	return <div className="settings-workspace" aria-labelledby="settings-title" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); escape(); } }}>
 		{navigationHost ? createPortal(navigation, navigationHost) : narrow ? navigation : null}
 		<div className="settings-layout">
 
-			<div className="settings-content">
-				{category === "browser" && <fieldset className="settings-config" disabled={!!restrictions.browser}><BrowserSettings onSaved={prompt.onSaved} /></fieldset>}
+			<div className={`settings-content${section ? " settings-with-subpages" : ""}`}>
+				{section && <header className="settings-section-header">
+					<h2>{section.label}</h2>
+					<div className="ui-segmented settings-subpages" role="group" aria-label={section.label}>
+						{section.categories.map((id) => <Button key={id} variant="ghost" size="compact" aria-pressed={category === id} disabled={navigationLocked || !!restrictions[id]} title={restrictions[id]} onClick={() => switchCategory(id)}>{noteLabel(id)}</Button>)}
+					</div>
+				</header>}
+				{category === "browser" && <fieldset className="settings-config" disabled={!!restrictions.browser}><BrowserSettings onSaved={onBrowserSaved} /></fieldset>}
 				{category === "statistics" && <SessionStatistics {...statistics} />}
 				{category === "images" && <ImageGenerationSettings images={images} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
-				{category === "videos" && <VideoGenerationSettings videos={videos} ref={editor} onLockChange={updateInteraction} />}
+				{category === "videos" && <VideoGenerationSettings videos={videos} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
 				{category === "appearance" && <section className="settings-page" aria-labelledby="appearance-title"><h2 id="appearance-title">外观</h2>
 					<div className="settings-group">
 						<div className="settings-row">
@@ -142,8 +159,8 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 					<FontSettings />
 				</section>}
 				{category === "websearch" && <section className="settings-page" aria-labelledby="websearch-title"><WebSearchSettings search={search} /></section>}
-				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><TitleModelSettings onManage={() => setCategory("providers")} /><PromptSettings {...prompt} editRestricted={restrictions.prompt} /></section>}
-				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}
+				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
+				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}
 				{category === "about" && <AboutSettings />}
 				{category === "archives" && <section className="settings-page" aria-labelledby="archives-title"><h2 id="archives-title">已归档对话</h2><ArchivedSessions {...archives} busy={archives.busy || !!restrictions.archives} /></section>}
 				{Object.entries(restrictions).map(([id, reason]) => reason && <p className="settings-restriction" key={id}>{noteLabel(id)}：{reason}</p>)}

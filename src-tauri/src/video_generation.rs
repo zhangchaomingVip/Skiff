@@ -23,19 +23,19 @@ pub struct VideoModel { id: String, durations: Vec<u32>, ratios: Vec<String>, #[
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Service { id: String, name: String, base_url: String, api_key: String, models: Vec<VideoModel>, default_model: String }
+struct Service { id: String, name: String, base_url: String, api_key: String, #[serde(default, skip_serializing_if = "Option::is_none")] relay_id: Option<String>, models: Vec<VideoModel>, default_model: String }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Config { services: Vec<Service>, default_service_id: String }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ServiceView { id: String, name: String, base_url: String, configured: bool, key_hint: String, models: Vec<VideoModel>, default_model: String }
+pub struct ServiceView { id: String, name: String, base_url: String, configured: bool, key_hint: String, relay_id: Option<String>, connection_error: Option<String>, models: Vec<VideoModel>, default_model: String }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigView { services: Vec<ServiceView>, default_service_id: String }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ServiceInput { id: Option<String>, name: String, base_url: String, api_key: Option<String>, models: Vec<VideoModel>, default_model: String, make_default: bool }
+pub struct ServiceInput { id: Option<String>, name: String, base_url: String, api_key: Option<String>, #[serde(default)] relay_id: Option<String>, models: Vec<VideoModel>, default_model: String, make_default: bool }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
 	std::fs::create_dir_all(path.parent().ok_or("保存路径无效")?).map_err(|_| "无法创建视频目录")?;
@@ -55,9 +55,12 @@ fn read_config(dir: &Path) -> Result<Config, String> {
 }
 impl Config {
 	fn view(&self) -> ConfigView {
+		self.view_in(crate::get_pi_agent_dir().as_deref())
+	}
+	fn view_in(&self, agent_dir: Option<&Path>) -> ConfigView {
 		ConfigView { default_service_id: self.default_service_id.clone(), services: self.services.iter().map(|s| {
-			let key = super::crypto::open(&s.api_key).ok().filter(|v| !v.is_empty());
-			ServiceView { id: s.id.clone(), name: s.name.clone(), base_url: s.base_url.clone(), configured: key.is_some(), key_hint: key.map(|v| format!("…{}", v.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<String>())).unwrap_or_else(|| "请重新填写".into()), models: s.models.clone(), default_model: s.default_model.clone() }
+			let connection = resolve_service(s, agent_dir);
+			ServiceView { id: s.id.clone(), name: s.name.clone(), base_url: connection.as_ref().map(|c| c.base_url.clone()).unwrap_or_else(|_| s.base_url.clone()), configured: connection.is_ok(), key_hint: connection.as_ref().map(|c| super::service_connection::key_hint(&c.api_key)).unwrap_or_else(|_| "不可用".into()), relay_id: s.relay_id.clone(), connection_error: connection.err(), models: s.models.clone(), default_model: s.default_model.clone() }
 		}).collect() }
 	}
 }
@@ -70,12 +73,16 @@ fn base_url(raw: &str) -> Result<String, String> {
 	Ok(if value.ends_with("/v1") { value.into() } else { format!("{value}/v1") })
 }
 fn save_service(dir: &Path, input: ServiceInput) -> Result<ConfigView, String> {
+	save_service_in(dir, input, crate::get_pi_agent_dir().as_deref())
+}
+fn save_service_in(dir: &Path, input: ServiceInput, agent_dir: Option<&Path>) -> Result<ConfigView, String> {
 	let mut config = read_config(dir)?;
 	let old = input.id.as_ref().and_then(|id| config.services.iter().find(|s| &s.id == id));
 	if input.id.is_some() && old.is_none() { return Err("服务已删除，请重新读取".into()); }
 	let name = input.name.trim().to_string();
 	if name.is_empty() || name.chars().count() > 64 { return Err("服务名称须为 1–64 个字符".into()); }
-	let url = base_url(&input.base_url)?;
+	let relay_id = input.relay_id.filter(|id| !id.is_empty());
+	let url = if relay_id.is_some() { String::new() } else { base_url(&input.base_url)? };
 	let mut ids = std::collections::HashSet::new();
 	if input.models.is_empty() || input.models.len() > 32 { return Err("请配置 1–32 个视频模型".into()); }
 	for model in &input.models {
@@ -87,27 +94,40 @@ fn save_service(dir: &Path, input: ServiceInput) -> Result<ConfigView, String> {
 	if !ids.contains(&input.default_model) { return Err("默认模型须在模型列表中".into()); }
 	let key = input.api_key.as_deref().unwrap_or("").trim();
 	if key.len() > 4096 || key.chars().any(char::is_control) { return Err("API Key 格式无效".into()); }
-	let api_key = if key.is_empty() { old.map(|s| s.api_key.clone()).unwrap_or_default() } else { super::crypto::seal(key)?.ok_or("请填写 Key")? };
-	if api_key.is_empty() { return Err("请填写视频服务的 API Key".into()); }
+	let api_key = if relay_id.is_some() { String::new() } else if key.is_empty() { old.filter(|s| s.relay_id.is_none()).map(|s| s.api_key.clone()).unwrap_or_default() } else { super::crypto::seal(key)?.ok_or("请填写 Key")? };
 	let id = input.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-	let service = Service { id: id.clone(), name, base_url: url, api_key, models: input.models, default_model: input.default_model };
+	let service = Service { id: id.clone(), name, base_url: url, api_key, relay_id, models: input.models, default_model: input.default_model };
+	resolve_service(&service, agent_dir)?;
 	if let Some(index) = config.services.iter().position(|s| s.id == id) { config.services[index] = service; } else { config.services.push(service); }
 	if input.make_default || config.default_service_id.is_empty() { config.default_service_id = id; }
 	write_json(&dir.join("video-config.json"), &config)?;
-	Ok(config.view())
+	Ok(config.view_in(agent_dir))
+}
+
+fn resolve_service(service: &Service, agent_dir: Option<&Path>) -> Result<super::service_connection::Connection, String> {
+	let mut connection = super::service_connection::resolve_in(agent_dir, service.relay_id.as_deref(), &service.base_url, &service.api_key)?;
+	connection.base_url = base_url(&connection.base_url)?;
+	Ok(connection)
+}
+
+pub(crate) fn referenced_services(dir: &Path, ids: &[String]) -> Result<Vec<String>, String> {
+	Ok(read_config(dir)?.services.into_iter().filter(|s| s.relay_id.as_ref().is_some_and(|id| ids.contains(id))).map(|s| format!("视频服务「{}」", s.name)).collect())
 }
 #[tauri::command]
 pub fn get_video_generation_config(app: AppHandle, state: State<'_, VideoState>) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	Ok(read_config(&super::generation::data_dir(&app)?)?.view())
 }
 #[tauri::command]
 pub fn save_video_generation_service(app: AppHandle, state: State<'_, VideoState>, input: ServiceInput) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	save_service(&super::generation::data_dir(&app)?, input)
 }
 #[tauri::command]
 pub fn delete_video_generation_service(app: AppHandle, state: State<'_, VideoState>, id: String) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut config = read_config(&dir)?;
@@ -151,12 +171,18 @@ fn read_jobs(dir: &Path) -> Result<Vec<VideoJob>, String> {
 	Ok(jobs)
 }
 fn credentials(dir: &Path, job: &VideoJob) -> Result<String, String> {
+	credentials_in(dir, job, crate::get_pi_agent_dir().as_deref())
+}
+fn credentials_in(dir: &Path, job: &VideoJob, agent_dir: Option<&Path>) -> Result<String, String> {
 	let config = read_config(dir)?;
-	let service = config.services.iter().find(|s| s.id == job.service_id && s.base_url == job.base_url).ok_or("原视频服务已删除或地址已修改；请恢复原服务后继续查询")?;
-	super::crypto::open(&service.api_key).ok().filter(|s| !s.is_empty()).ok_or("无法读取视频 Key，请重新配置原服务".into())
+	let service = config.services.iter().find(|s| s.id == job.service_id).ok_or("原视频服务已删除；请恢复原服务后继续查询")?;
+	let connection = resolve_service(service, agent_dir)?;
+	if connection.base_url != job.base_url { return Err("原视频服务地址已修改；请恢复原地址后继续查询".into()); }
+	Ok(connection.api_key)
 }
 #[tauri::command]
 pub fn list_video_generation_jobs(app: AppHandle, state: State<'_, VideoState>) -> Result<Vec<VideoJob>, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let mut jobs = read_jobs(&dir)?;
@@ -190,6 +216,9 @@ fn reference_bytes(raw: &str) -> Result<Vec<u8>, String> {
 	Ok(bytes)
 }
 fn prepare(dir: &Path, input: GenerateInput) -> Result<(VideoJob, String, bool), String> {
+	prepare_in(dir, input, crate::get_pi_agent_dir().as_deref())
+}
+fn prepare_in(dir: &Path, input: GenerateInput, agent_dir: Option<&Path>) -> Result<(VideoJob, String, bool), String> {
 	valid_id(&input.id)?;
 	if dir.join(VIDEO_JOBS_DIR).join(format!("{}.json", input.id)).exists() { return Ok((read_job(dir, &input.id)?, String::new(), false)); }
 	if read_jobs(dir)?.iter().any(VideoJob::blocks_submission) { return Err("已有未确认结束的视频任务，请先继续查询或核对记录".into()); }
@@ -199,11 +228,11 @@ fn prepare(dir: &Path, input: GenerateInput) -> Result<(VideoJob, String, bool),
 	if !model.durations.contains(&input.duration) || !model.ratios.contains(&input.ratio) { return Err("模型不支持所选时长或比例".into()); }
 	let prompt = input.prompt.trim().to_string();
 	if prompt.is_empty() || prompt.chars().count() > 32000 { return Err("提示词须为 1–32000 个字符".into()); }
-	let key = super::crypto::open(&service.api_key).map_err(|_| "无法解密视频 Key")?;
-	if key.is_empty() { return Err("请重新配置视频 Key".into()); }
+	let connection = resolve_service(service, agent_dir)?;
+	let key = connection.api_key;
 	if input.reference.is_some() && !model.reference_enabled { return Err("此模型尚未启用实验性单图参考，请先移除参考图或在视频设置中启用".into()); }
 	let reference = input.reference.as_deref().map(reference_bytes).transpose()?;
-	let job = VideoJob { id: input.id, status: "submitting".into(), prompt, service_id: service.id.clone(), service_name: service.name.clone(), base_url: service.base_url.clone(), model_id: input.model_id, duration: input.duration, ratio: input.ratio, resolution: "1080p".into(), created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64, completed_at: None, remote_id: None, remote_status: None, progress: None, message: None, path: None, download_url: None, usage: None, has_reference: reference.is_some(), actual_width: None, actual_height: None, actual_duration: None, actual_fps: None, project_root: input.project_root, canvas_id: input.canvas_id };
+	let job = VideoJob { id: input.id, status: "submitting".into(), prompt, service_id: service.id.clone(), service_name: service.name.clone(), base_url: connection.base_url, model_id: input.model_id, duration: input.duration, ratio: input.ratio, resolution: "1080p".into(), created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64, completed_at: None, remote_id: None, remote_status: None, progress: None, message: None, path: None, download_url: None, usage: None, has_reference: reference.is_some(), actual_width: None, actual_height: None, actual_duration: None, actual_fps: None, project_root: input.project_root, canvas_id: input.canvas_id };
 	if let Some(bytes) = reference {
 		std::fs::create_dir_all(dir.join("video-inputs")).map_err(|_| "无法创建参考图目录")?;
 		std::fs::write(dir.join("video-inputs").join(format!("{}.jpg", job.id)), bytes).map_err(|_| "无法保存参考图快照")?;
@@ -213,6 +242,7 @@ fn prepare(dir: &Path, input: GenerateInput) -> Result<(VideoJob, String, bool),
 }
 #[tauri::command]
 pub fn start_video_generation(app: AppHandle, state: State<'_, VideoState>, input: GenerateInput) -> Result<VideoJob, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let (job, key, created) = prepare(&dir, input)?;
@@ -221,6 +251,7 @@ pub fn start_video_generation(app: AppHandle, state: State<'_, VideoState>, inpu
 }
 #[tauri::command]
 pub fn control_video_generation(app: AppHandle, state: State<'_, VideoState>, id: String, action: String) -> Result<(), String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let mut job = read_job(&dir, &id)?;

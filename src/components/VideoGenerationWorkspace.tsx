@@ -19,7 +19,7 @@ export function VideoControls({ studio, onConfigure, onSubmitted, variant, onOpe
 	const configured = !!service?.configured && !!model;
 	const update = (patch: Partial<typeof draft>) => studio.updateDraft("video", patch);
 	const canGenerate = configured && !studio.canvasLimitReached && !videos.loading && !videos.submitting && !videos.running && !!draft.prompt.trim() && model.durations.includes(draft.duration) && model.ratios.includes(draft.ratio) && (!studio.reference || model.referenceEnabled);
-	const status = videos.loading ? "正在读取视频服务" : videos.running ? "已有视频任务，可在对话流中查看或继续查询" : configured ? "" : "尚未配置视频生成服务";
+	const status = videos.loading ? "正在读取视频服务" : videos.running ? "已有视频任务，可在对话流中查看或继续查询" : configured ? "" : service?.connectionError ?? "尚未配置视频生成服务";
 	// Same growth rule as the image panel: a few lines at rest, capped and scrollable.
 	useEffect(() => {
 		const node = promptInput.current;

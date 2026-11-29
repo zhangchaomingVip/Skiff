@@ -7,12 +7,14 @@ export interface ImageService {
 	baseUrl: string;
 	configured: boolean;
 	keyHint: string;
+	relayId?: string | null;
+	connectionError?: string | null;
 	models: ImageModel[];
 	defaultModel: string;
 }
 export type ImageConcurrencyLimit = 0 | 3 | 5 | 10;
 export interface ImageGenerationConfig { services: ImageService[]; defaultServiceId: string; concurrencyLimit: ImageConcurrencyLimit }
-export type ImageServiceInput = Omit<ImageService, "id" | "configured" | "keyHint"> & { id?: string; apiKey?: string; makeDefault: boolean };
+export type ImageServiceInput = Omit<ImageService, "id" | "configured" | "keyHint" | "connectionError"> & { id?: string; apiKey?: string; makeDefault: boolean };
 export interface ImageJob {
 	id: string;
 	status: "generating" | "saving" | "completed" | "failed" | "cancelled" | "interrupted";

@@ -71,11 +71,12 @@ const PROVIDER_SOURCE_TABS: readonly ProviderSourceTab[] = [
  * Providers alone: one access point per row (endpoint plus one API key, shared
  * by every model on it). Adding starts from a vendor directory (search + kind
  * sections); the editor asks for the key over the preset's endpoint and
- * requires one live connection test before a new provider can be saved. Models,
+ * allows saving before testing, including media-only connections. Models,
  * their capabilities and their prices belong to the provider itself.
  */
 export type ProvidersSettingsProps = {
 	relays: RelaySpec[];
+	connectionUsage?: Record<string, string[]>;
 	usdCnyRate: number;
 	configError?: string;
 	onSaveRelay: (relay: RelaySpec, testRequestIds?: string[]) => Promise<RelaySpec | undefined>;
@@ -90,7 +91,7 @@ export type ProvidersSettingsProps = {
 	onLockChange: (locked: boolean, pending: boolean) => void;
 };
 
-export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, ProvidersSettingsProps>(function ProvidersSettingsContent({ relays, usdCnyRate, configError, onPreviewBatch, onBatch, onSaveRelay, onDeleteRelay, onSetRelayEnabled, onTest, onCancelTest, onDiscover, focusLocation, onLockChange }, ref) {
+export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, ProvidersSettingsProps>(function ProvidersSettingsContent({ relays, connectionUsage = {}, usdCnyRate, configError, onPreviewBatch, onBatch, onSaveRelay, onDeleteRelay, onSetRelayEnabled, onTest, onCancelTest, onDiscover, focusLocation, onLockChange }, ref) {
 	const [syncingPrices, setSyncingPrices] = useState(false);
 	const [query, setQuery] = useState("");
 	const [listQuery, setListQuery] = useState("");
@@ -350,8 +351,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		setProviderModels((previous) => previous.filter((_, row) => row !== index));
 	};
 
-	// A new provider must pass one live connection test (max_tokens=1) before it
-	// can be saved. After failure, the user chooses which models to test next.
+	// Connection tests are optional; stopping preserves completed results.
 	const stopConnectionTest = () => {
 		testRequest.current += 1;
 		setStoppedTestModels([...activeTests.current.values()]);
@@ -460,8 +460,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		if (relay.priceMultiplier !== undefined && (!Number.isFinite(relay.priceMultiplier) || relay.priceMultiplier < 0)) { setError("价格倍率必须为非负数"); return; }
 		if (!/^https?:\/\//i.test(relay.baseUrl.trim())) { setError("接口地址必须以 http:// 或 https:// 开头"); return; }
 		if (relays.some((item) => item.id !== relay.id && item.name.trim().toLowerCase() === relay.name.trim().toLowerCase())) { setError("名称不能重复"); return; }
-		if (draft.isNew && !connectionPassed) { setError("请先在模型区通过模型测试再保存"); return; }
-		const modelError = validateModels(models.map((entry) => entry.model));
+		const modelError = models.length ? validateModels(models.map((entry) => entry.model)) : undefined;
 		if (modelError) { setError(modelError); return; }
 		setPending(true); setError(undefined);
 		try {
@@ -578,6 +577,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: true, models: true, pricing: true, advanced: true })}>全部展开</Button>
 							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: false, models: false, pricing: false, advanced: false })}>全部收起</Button>
 						</div>
+						{!!connectionUsage[relay.id]?.length && <p className="muted">共用连接：{connectionUsage[relay.id].join("、")}。修改地址或密钥后对新任务生效；停用供应商也会停用这些服务。解除引用后才可删除供应商。</p>}
 						<ProviderEditorSection id="connection" title="连接信息" status={`${RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.label} · ${relay.baseUrl || "未设置端点"}`} open={editorSections.connection} onToggle={(open) => setEditorSection("connection", open)}>
 							<div className="editor-field">
 								<label htmlFor="relay-name">名称</label>
@@ -623,7 +623,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 						<ProviderEditorSection id="models" title="模型" status={`${providerModels.length} 个模型${relay.excludedModelIds?.length ? ` · 已剔除 ${relay.excludedModelIds.length} 个` : ""}`} open={editorSections.models} onToggle={(open) => setEditorSection("models", open)}>
 							<div className="provider-model-editor">
 								<div className="provider-model-editor-heading">
-									<small className="muted">测试会发送短回复请求，可能产生少量 token 费用。{draft.isNew ? "新供应商需至少一个未剔除的模型测试成功才能保存。" : ""}</small>
+									<small className="muted">测试会发送短回复请求，可能产生少量 token 费用。{draft.isNew && !connectionPassed ? "可先保存连接，稍后测试。仅供图片或视频使用时，可不添加对话模型。" : ""}</small>
 									<div className="provider-section-actions">
 										<Button type="button" variant="secondary" size="compact" onClick={() => void testRelay(undefined, true)} disabled={pending || testing || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)}>测试所有模型（5 并发）</Button>
 										<Button type="button" variant="secondary" size="compact" disabled={pending || testing || discoveringModels || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void discoverProviderModels()}><Icon name="refresh" size={14} />{discoveringModels ? "获取中…" : "获取模型列表"}</Button>
@@ -730,11 +730,11 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 						{(configError || error) && <p className="form-error" role="alert">{configError || error}</p>}
 					</div>
 					<div className="dialog-actions editor-actions">
-						{!draft.isNew && <Button type="button" variant="danger" onClick={() => setRemoving({ title: "删除供应商", description: `将删除供应商「${relay.name}」，其全部模型与密钥会一并删除。`, action: async () => { const ok = await onDeleteRelay(relay.id); if (ok) setDraft(undefined); return ok; } })} disabled={pending}>删除</Button>}
+						{!draft.isNew && <Button type="button" variant="danger" title={connectionUsage[relay.id]?.length ? "请先解除图片与视频服务的引用" : undefined} onClick={() => setRemoving({ title: "删除供应商", description: `将删除供应商「${relay.name}」，其全部模型与密钥会一并删除。`, action: async () => { const ok = await onDeleteRelay(relay.id); if (ok) setDraft(undefined); return ok; } })} disabled={pending || !!connectionUsage[relay.id]?.length}>删除</Button>}
 						{dirty && <span className="provider-editor-dirty" role="status">有未保存的更改</span>}
 						<span className="grow" />
 						<Button type="button" variant="secondary" onClick={closeDraft} disabled={pending}>取消</Button>
-						<Button type="submit" variant="primary" size="primary" disabled={pending || testing || (draft.isNew && !connectionPassed)}>{pending ? "保存中…" : draft.isNew ? "添加" : "保存"}</Button>
+						<Button type="submit" variant="primary" size="primary" disabled={pending || testing}>{pending ? "保存中…" : draft.isNew ? "添加" : "保存"}</Button>
 					</div>
 				</form>;
 			})()
@@ -826,7 +826,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			onPatch={(value) => patchProviderModel(editingModelIndex, value)}
 			onClose={() => setEditingModelIndex(null)}
 		/>}
-		{batchAction && <ProviderBatchDialog operation={batchAction} ids={selected} initialImpact={batchImpact} onPreview={onPreviewBatch} onCommit={async (ids, operation, token) => {
+		{batchAction && <ProviderBatchDialog operation={batchAction} ids={selected} linkedServices={selected.flatMap((id) => connectionUsage[id] ?? [])} initialImpact={batchImpact} onPreview={onPreviewBatch} onCommit={async (ids, operation, token) => {
 			let success = false;
 			await mutate(async () => { success = await onBatch(ids, operation, token); return success; });
 			if (success) { setSelected([]); setBatchAction(undefined); setNotice("批量操作已完成"); }

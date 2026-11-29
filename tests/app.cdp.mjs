@@ -34,12 +34,17 @@ import { createVideoGenerationScenario, verifyVideoGeneration } from "./video-ge
 import { verifyWorkspaceModes } from "./workspace-modes.cdp.mjs";
 import { seedSessionStatistics, verifySessionStatistics } from "./session-statistics.cdp.mjs";
 import { testImage } from "./imageFixture.mjs";
+import { createSharedConnectionScenario, verifySharedConnections } from "./shared-connections.cdp.mjs";
+import { retiredPromptMarker, verifyReadOnlyPrompt } from "./readonly-prompt.cdp.mjs";
 
 const CDP_PORT = 9222;
 const modelPickerOnly = process.argv.includes("--model-picker");
 const statisticsOnly = process.argv.includes("--statistics");
 const imagesOnly = process.argv.includes("--images");
 const videosOnly = process.argv.includes("--videos");
+const readOnlyPrompt = process.argv.includes("--readonly-prompt");
+const sharedConnectionsOnly = process.argv.includes("--shared-connections");
+const sharedConnectionScenario = createSharedConnectionScenario();
 const videoScenario = createVideoGenerationScenario();
 const imageScenario = createImageGenerationScenario();
 const retryOnly = process.argv.includes("--retry");
@@ -72,6 +77,7 @@ const browserScenario = browserLifecycleOnly ? await createLifecycleScenario(MOD
 let retryScenario;
 let scenarioRequests = 0;
 const server = createServer((request, response) => {
+	if (sharedConnectionsOnly && sharedConnectionScenario.handle(request, response)) return;
 	if (imageScenario.handle(request, response)) return;
 	if (videoScenario.handle(request, response)) return;
 	const send = (status, body) => { response.writeHead(status, { "Content-Type": "application/json" }); response.end(body); };
@@ -206,7 +212,7 @@ try {
 	console.log("CDP 端点已就绪，正在附身窗口…");
 
 	browser = await chromium.connectOverCDP(cdpUrl);
-	if (browserOnly || imagesOnly || videosOnly || statisticsOnly) {
+	if (browserOnly || imagesOnly || videosOnly || statisticsOnly || sharedConnectionsOnly || readOnlyPrompt) {
 		const diagnostic = await browser.newBrowserCDPSession();
 		const { arguments: browserArguments } = await diagnostic.send("Browser.getBrowserCommandLine");
 		const profileArgument = browserArguments.find((argument) => argument.startsWith("--user-data-dir="));
@@ -224,6 +230,8 @@ try {
 	page = context.pages().find((candidate) => candidate.url().startsWith(appOrigin));
 	const pageErrors = [];
 	page.on("pageerror", (error) => pageErrors.push(String(error)));
+	const actualAgentDir = await page.evaluate(async () => (await window.__TAURI_INTERNALS__.invoke("get_pi_auth_status")).agent_dir);
+	assert.equal(actualAgentDir?.replaceAll("\\", "/").toLowerCase(), agentDir.replaceAll("\\", "/").toLowerCase(), "The desktop must honour the isolated PI_CODING_AGENT_DIR before seeding or sending");
 
 	// 使用临时 WebView2 profile，同时保留快照/还原保护。
 	// 草稿包含 IndexedDB 实体，仅备份 localStorage 不足以隔离附件测试。
@@ -239,10 +247,10 @@ try {
 		activeId: "c-cdp",
 	};
 	if (statisticsOnly) await seedSessionStatistics(root, agentDir, seed);
-	await page.evaluate((value) => {
+	await page.evaluate(({ value, retiredPromptMarker }) => {
 		localStorage.setItem("skiff.workspace.v1", JSON.stringify(value));
-		localStorage.setItem("skiff.prompt.append", ""); // Existing explicit empty preferences must still receive product identity.
-	}, seed);
+		localStorage.setItem("skiff.prompt.append", retiredPromptMarker);
+	}, { value: seed, retiredPromptMarker });
 	await page.reload({ waitUntil: "domcontentloaded" });
 
 	// 空会话直接进入聊天视图，通过模型选择器选择测试模型后开始。
@@ -263,7 +271,20 @@ try {
 	console.log("已在模型选择器选择测试模型，等待聊天视图…");
 
 	await page.waitForSelector(".composer-input", { timeout: 60_000 });
-	if (videosOnly || imagesOnly) {
+	if (sharedConnectionsOnly) {
+		await page.fill(".composer-input", "验证共用连接前的普通聊天。");
+		await page.click(".send-btn");
+		await page.waitForFunction((reply) => document.body.innerText.includes(reply), REPLY, { timeout: 90000 });
+		assert.ok(requests.length > 0, "Real pi still reaches the local provider");
+		await verifySharedConnections(page, sharedConnectionScenario, `http://127.0.0.1:${mockPort}`, join(root, "generation"), artifacts);
+		assert.deepEqual(pageErrors, []);
+	} else if (readOnlyPrompt) {
+		await page.fill(".composer-input", "验证默认指令。");
+		await page.click(".send-btn");
+		await page.waitForFunction((reply) => document.body.innerText.includes(reply), REPLY, { timeout: 90000 });
+		await verifyReadOnlyPrompt(page, requests, REPLY, artifacts);
+		assert.deepEqual(pageErrors, []);
+	} else if (videosOnly || imagesOnly) {
 		if (videosOnly) page = await verifyVideoGeneration(page, videoScenario, `http://127.0.0.1:${mockPort}/v1`, join(root, "generation"), artifacts, async () => {
 			await new Promise((resolve) => { execFile("taskkill", ["/PID", String(dev.pid), "/T", "/F"], () => resolve()); });
 			await browser.close().catch(() => {});
@@ -319,7 +340,7 @@ try {
 
 	if (!requests.length) throw new Error("UI 渲染了回复，但本地 mock 没有收到请求，链路不完整。");
 	if (requests[0].model !== MODEL_ID) throw new Error(`pi 请求了错误的模型：${requests[0].model}`);
-	assert.ok(requests[0].systemText.includes(SKIFF_PREAMBLE), "Built-in identity must reach the provider even with an explicitly empty preference");
+	assert.ok(requests[0].systemText.includes(SKIFF_PREAMBLE), "Built-in identity must reach the provider while retired preferences are ignored");
 
 	if (statisticsOnly) {
 		await verifySessionStatistics(page, root, artifacts);
@@ -342,34 +363,7 @@ try {
 
 	}
 
-	// Save through the real settings UI and restart the session. Both the built-in
-	// identity and user-authored multiline text must reach the next provider request.
-	await page.keyboard.press("Control+Comma");
-	const settings = page.locator(".settings-workspace");
-	await page.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: "对话", exact: true }).click();
-	await settings.getByRole("button", { name: "查看完整指令", exact: true }).click();
-	const promptReader = page.getByRole("dialog", { name: "系统内置指令 · 完整提示词" });
-	assert.equal(await promptReader.locator(".prompt-reader-content").textContent() === requests[0].systemText, true, "The reader reconstructs the real provider prompt");
-	await page.keyboard.press("Escape");
-	await promptReader.waitFor({ state: "detached" });
-	const editor = settings.getByRole("textbox", { name: "自定义附加指令" });
-	assert.equal(await editor.inputValue(), "", "The editor must not contain built-in instructions");
-	const customPrompt = "自定义验证指令：用简洁中文回答。\n保留用户的第二行指令。";
-	await editor.fill(customPrompt);
-	await settings.getByRole("button", { name: "保存并重启", exact: true }).click();
-	await settings.waitFor({ state: "detached" });
-	await page.fill(".composer-input", "再次验证附加指令。");
-	await page.click(".send-btn", { timeout: 60_000 });
-	await page.waitForFunction((reply) => [...document.querySelectorAll(".md")].filter((node) => node.textContent.includes(reply)).length >= 2, REPLY, { timeout: 90_000 });
-	assert.equal(requests.length, 2);
-	assert.ok(requests[1].systemText.includes(SKIFF_PREAMBLE), "Identity must survive saving user instructions and reconnecting");
-	assert.ok(requests[1].systemText.includes(customPrompt.replace(/\n/g, " ")), "Multiline user instructions must survive the native CLI argument path");
-	assert.equal(await page.evaluate(() => localStorage.getItem("skiff.prompt.append")), customPrompt);
-	for (const request of requests) {
-		assert.ok(!request.systemText.includes("You can inspect PI_* environment variables"), "Skiff must remove pi's model-lookup guidance before the provider request");
-		assert.ok(request.systemText.includes("Use read to examine files"), "Other built-in tool rules must survive");
-	}
-	console.log("身份提示词验证通过：已存空值、自定义多行指令、保存重启均到达真实 pi 请求。");
+	await verifyReadOnlyPrompt(page, requests, REPLY, artifacts);
 	if (pageErrors.length) throw new Error(`页面出现未捕获异常：${pageErrors.join(" | ")}`);
 
 	// Exercise the same native command as the model-test buttons, over real IPC.

@@ -105,7 +105,7 @@ export function ReferenceAddMenu({ label, onUpload, onHistory }: { label: string
 
 /** One entry per model across services. A model id offered by two services names its
  *  service on the closed chip, so the toolbar never shows two identical choices. */
-export function modelOptions(services: Array<{ id: string; name: string; configured: boolean; models: Array<{ id: string }> }>) {
+export function modelOptions(services: Array<{ id: string; name: string; configured: boolean; connectionError?: string | null; models: Array<{ id: string }> }>) {
 	const seen = new Map<string, number>();
 	for (const service of services) for (const model of service.models) seen.set(model.id, (seen.get(model.id) ?? 0) + 1);
 	return services.flatMap((service) => service.models.map((model) => ({
@@ -113,6 +113,6 @@ export function modelOptions(services: Array<{ id: string; name: string; configu
 		label: model.id,
 		group: service.name,
 		display: (seen.get(model.id) ?? 0) > 1 ? `${model.id} · ${service.name}` : undefined,
-		hint: service.configured ? undefined : "未配置密钥",
+		hint: service.configured ? undefined : service.connectionError ?? "未配置密钥",
 	})));
 }

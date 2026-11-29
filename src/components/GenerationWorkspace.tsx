@@ -130,7 +130,7 @@ function ImageGenerationControls({ studio, onConfigure, onSubmitted, variant, on
 	const canGenerate = configured && !studio.canvasLimitReached && !images.loading && !images.atCapacity && !images.submitting && !!draft.prompt.trim() && !!model?.sizes.includes(draft.size);
 	// The model chip already names the service, so the footer only speaks up when
 	// it has something to say: loading, queueing or a missing configuration.
-	const status = images.loading ? "正在读取图片生成服务" : images.running ? `进行中 ${images.runningCount} / ${images.concurrencyLimit || "不限"}${images.atCapacity ? " · 已达上限，可在生图设置中调整" : " · 可继续生成"}` : configured ? "" : "尚未配置图片生成服务";
+	const status = images.loading ? "正在读取图片生成服务" : images.running ? `进行中 ${images.runningCount} / ${images.concurrencyLimit || "不限"}${images.atCapacity ? " · 已达上限，可在生图设置中调整" : " · 可继续生成"}` : configured ? "" : service?.connectionError ?? "尚未配置图片生成服务";
 	// The expanded canvas panel starts at three lines and grows with the text,
 	// then scrolls inside the same box instead of pushing the works away.
 	useEffect(() => {

@@ -75,6 +75,18 @@ test("RPC listeners precede startup; sessions restore and transport failures rej
 	assert.equal(mock.listeners.size, 0);
 });
 
+test("RPC startup ignores retired custom instruction options", async () => {
+	globalThis.window = globalThis;
+	const mock = installMockPi(window);
+	const rpc = new PiRpc("readonly_prompt");
+	try {
+		await rpc.start({ cwd: "D:\\workspace\\Skiff", appendSystemPrompt: "obsolete custom instructions" } as Parameters<PiRpc["start"]>[0]);
+		const options = mock.commands.find((item) => item.command === "rpc_start")?.args.options;
+		assert.equal(options.cwd, "D:\\workspace\\Skiff");
+		assert.equal("appendSystemPrompt" in options, false);
+	} finally { await rpc.stop(); }
+});
+
 test("bridge exit rejects pending requests instead of leaving the UI waiting", async () => {
 	globalThis.window = globalThis;
 	const mock = installMockPi(window);

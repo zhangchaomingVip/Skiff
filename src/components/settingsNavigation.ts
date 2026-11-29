@@ -14,9 +14,17 @@ export const settingsCategories = [
 	{ id: "about", label: "关于", icon: "info" },
 ] as const;
 
-export type SettingsRestrictions = Partial<Record<SettingsCategory | "prompt", string>>;
+// Keep leaf destinations stable for workspace shortcuts and remembered pages.
+export const settingsSections = [
+	{ label: "联网与浏览器", categories: ["websearch", "browser"] },
+	{ label: "图片与视频", categories: ["images", "videos"] },
+] as const;
+
+export const settingsSectionFor = (category: SettingsCategory) => settingsSections.find((section) => (section.categories as readonly SettingsCategory[]).includes(category));
+
+export type SettingsRestrictions = Partial<Record<SettingsCategory, string>>;
 /** Deferred edits stay editable while a conversation runs; the note only hints that changes apply on the next session. */
-export type SettingsDeferred = Partial<Record<SettingsCategory | "prompt", string>>;
+export type SettingsDeferred = Partial<Record<SettingsCategory, string>>;
 export const isMacPlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** Precise, in-dialog destination; never persisted as a routing preference. */

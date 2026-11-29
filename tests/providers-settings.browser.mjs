@@ -91,15 +91,14 @@ try {
 	const draftIds = dialog().getByRole("textbox", { name: /^模型 ID / });
 	await draftIds.last().fill("gpt-5.2");
 	assert.equal(await draftIds.last().inputValue(), "gpt-5.2");
-	// A single tested model carries the connection evidence, so renaming it
-	// invalidates the save until the ID is restored.
+	// Testing remains optional; changing a model must clear its old evidence.
 	await dialog().locator(".provider-model-test").first().getByRole("button", { name: "测试", exact: true }).click();
 	await dialog().locator(".provider-model-test .test-result.ok").first().waitFor();
 	const testedId = await page.evaluate(() => window.skiffPreview.testRequests.at(-1).modelId);
 	const ids = dialog().getByRole("textbox", { name: /^模型 ID / });
 	const testedIndex = await ids.evaluateAll((nodes, id) => nodes.findIndex((node) => node.value === id), testedId);
 	await ids.nth(testedIndex).fill("deepseek-changed-model");
-	assert.equal(await button("添加").isDisabled(), true, "A test for the previous model ID cannot validate its replacement");
+	assert.equal(await button("添加").isEnabled(), true, "Untested connections can be saved");
 	await ids.nth(testedIndex).fill(testedId);
 	await page.locator("#relay-name").fill("仅改名称");
 	assert.equal(await button("添加").isEnabled(), true, "A label change does not invalidate connection evidence");

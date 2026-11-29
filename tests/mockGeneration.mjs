@@ -1,7 +1,8 @@
 // Preview-only implementation. Production always calls Rust; secrets are never
 // persisted or recorded in the preview command log.
 const fixtureImage = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMIqLizBQAFGQJZDqNUNAAAAABJRU5ErkJggg==";
-export function installMockGeneration(target, storage) {
+import { connectionView, saveConnection } from "./mockServiceConnections.mjs";
+export function installMockGeneration(target, storage, getRelays = () => []) {
 	let config = JSON.parse(storage?.getItem("skiff.test.images.config") ?? '{"services":[],"defaultServiceId":""}');
 	config.concurrencyLimit ??= 5;
 	let jobs = JSON.parse(storage?.getItem("skiff.test.images.jobs") ?? "[]");
@@ -9,6 +10,7 @@ export function installMockGeneration(target, storage) {
 	let deferJobs = false, deferredJobs;
 	const calls = [];
 	const persist = () => { storage?.setItem("skiff.test.images.config", JSON.stringify(config)); storage?.setItem("skiff.test.images.jobs", JSON.stringify(jobs)); };
+	const view = () => ({ ...structuredClone(config), services: config.services.map((service) => connectionView(service, getRelays())) });
 	return {
 		calls, setMode(value) { mode = value; },
 		deferNextJobs() { deferJobs = true; },
@@ -16,7 +18,7 @@ export function installMockGeneration(target, storage) {
 		releaseJobs() { deferredJobs?.(); deferredJobs = undefined; },
 		finishJob(id, status = "completed") { const job = jobs.find((item) => item.id === id); if (!job || job.status !== "generating") throw new Error("Job is not generating"); Object.assign(job, status === "failed" ? { status, message: "mock failure (HTTP 429)" } : { status, path: fixtureImage, actualSize: "1x1" }); persist(); },
 		async invoke(command, args) {
-			if (command === "get_image_generation_config") return structuredClone(config);
+			if (command === "get_image_generation_config") return view();
 			if (command === "list_image_generation_jobs") {
 				const snapshot = structuredClone(jobs);
 				if (deferJobs) { deferJobs = false; return new Promise((resolve) => { deferredJobs = () => resolve(snapshot); }); }
@@ -24,20 +26,19 @@ export function installMockGeneration(target, storage) {
 			}
 			if (command === "set_image_generation_concurrency") {
 				if (![0, 3, 5, 10].includes(args.limit)) throw new Error("图片并发数无效");
-				config.concurrencyLimit = args.limit; persist(); return structuredClone(config);
+				config.concurrencyLimit = args.limit; persist(); return view();
 			}
 			if (command === "save_image_generation_service") {
 				const input = args.input;
-				if (!input.apiKey && !input.id) throw new Error("请填写图片生成服务的 API Key");
 				const { apiKey, makeDefault, ...fields } = input;
 				const id = input.id ?? crypto.randomUUID();
 				const previous = config.services.find((service) => service.id === id);
-				const service = { ...fields, id, configured: true, keyHint: apiKey ? `…${apiKey.slice(-4)}` : previous?.keyHint };
+				const service = { ...fields, id, ...saveConnection(input, previous, getRelays()) };
 				config.services = [...config.services.filter((item) => item.id !== id), service];
 				if (makeDefault || !config.defaultServiceId) config.defaultServiceId = id;
-				persist(); return structuredClone(config);
+				persist(); return view();
 			}
-			if (command === "delete_image_generation_service") { config.services = config.services.filter((item) => item.id !== args.id); if (config.defaultServiceId === args.id) config.defaultServiceId = config.services[0]?.id ?? ""; persist(); return structuredClone(config); }
+			if (command === "delete_image_generation_service") { config.services = config.services.filter((item) => item.id !== args.id); if (config.defaultServiceId === args.id) config.defaultServiceId = config.services[0]?.id ?? ""; persist(); return view(); }
 			if (command === "start_image_generation") {
 				const existing = jobs.find((job) => job.id === args.input.id); if (existing) return structuredClone(existing);
 				if (config.concurrencyLimit && jobs.filter((job) => job.status === "generating" || job.status === "saving").length >= config.concurrencyLimit) throw new Error("已达到图片并发上限");
@@ -49,7 +50,9 @@ export function installMockGeneration(target, storage) {
 					const bitmap = await createImageBitmap(blob);
 					metadata = { name: reference.name, mime: blob.type, width: bitmap.width, height: bitmap.height }; bitmap.close();
 				}
-				const service = config.services.find((item) => item.id === args.input.serviceId);
+				const storedService = config.services.find((item) => item.id === args.input.serviceId);
+				const service = connectionView(storedService, getRelays());
+				if (service.connectionError) throw new Error(service.connectionError);
 				const job = { ...input, ...(metadata ? { reference: metadata } : {}), serviceName: service.name, createdAt: Date.now(), status: "generating" };
 				jobs.unshift(job); persist();
 				const outcome = mode;

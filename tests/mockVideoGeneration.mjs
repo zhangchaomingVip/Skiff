@@ -1,10 +1,12 @@
 
-export function installMockVideoGeneration(target, storage) {
+import { connectionView, saveConnection } from "./mockServiceConnections.mjs";
+export function installMockVideoGeneration(target, storage, getRelays = () => []) {
 	let config = JSON.parse(storage?.getItem("skiff.test.videos.config") ?? '{"services":[],"defaultServiceId":""}');
 	let jobs = JSON.parse(storage?.getItem("skiff.test.videos.jobs") ?? "[]");
 	let mode = "success";
 	const calls = [];
 	const persist = () => { storage?.setItem("skiff.test.videos.config", JSON.stringify(config)); storage?.setItem("skiff.test.videos.jobs", JSON.stringify(jobs)); };
+	const view = () => ({ ...structuredClone(config), services: config.services.map((service) => connectionView(service, getRelays())) });
 	const finish = (job) => {
 		if (mode === "pending") return;
 		const outcome = mode;
@@ -24,25 +26,26 @@ export function installMockVideoGeneration(target, storage) {
 	return {
 		calls, setMode(value) { mode = value; },
 		async invoke(command, args) {
-			if (command === "get_video_generation_config") return structuredClone(config);
+			if (command === "get_video_generation_config") return view();
 			if (command === "list_video_generation_jobs") return structuredClone(jobs);
 			if (command === "save_video_generation_service") {
 				const { apiKey, makeDefault, ...fields } = args.input;
-				if (!apiKey && !fields.id) throw new Error("请填写视频服务的 API Key");
 				const id = fields.id ?? crypto.randomUUID();
 				const old = config.services.find((s) => s.id === id);
-				const service = { ...fields, id, configured: true, keyHint: apiKey ? `…${apiKey.slice(-4)}` : old?.keyHint };
+				const service = { ...fields, id, ...saveConnection(args.input, old, getRelays()) };
 				config.services = [...config.services.filter((s) => s.id !== id), service];
 				if (makeDefault || !config.defaultServiceId) config.defaultServiceId = id;
-				persist(); return structuredClone(config);
+				persist(); return view();
 			}
-			if (command === "delete_video_generation_service") { config.services = config.services.filter((s) => s.id !== args.id); if (config.defaultServiceId === args.id) config.defaultServiceId = config.services[0]?.id ?? ""; persist(); return structuredClone(config); }
+			if (command === "delete_video_generation_service") { config.services = config.services.filter((s) => s.id !== args.id); if (config.defaultServiceId === args.id) config.defaultServiceId = config.services[0]?.id ?? ""; persist(); return view(); }
 			if (command === "start_video_generation") {
 				const existing = jobs.find((j) => j.id === args.input.id); if (existing) return structuredClone(existing);
 				if (jobs.some((j) => !["completed", "failed", "download_failed", "abandoned"].includes(j.status))) throw new Error("已有视频任务");
 				const { reference, ...input } = args.input;
 				calls.push({ ...input, hasReference: !!reference, referencePrefix: reference?.slice(0, 23) });
-				const service = config.services.find((s) => s.id === input.serviceId);
+				const storedService = config.services.find((s) => s.id === input.serviceId);
+				const service = connectionView(storedService, getRelays());
+				if (service.connectionError) throw new Error(service.connectionError);
 				const job = { ...input, hasReference: !!reference, serviceName: service.name, baseUrl: service.baseUrl, resolution: "1080p", status: "in_progress", remoteStatus: "in_progress", progress: 10, remoteId: `muse_${input.id}`, createdAt: Date.now() };
 				jobs.unshift(job); persist(); finish(job); return structuredClone(job);
 			}

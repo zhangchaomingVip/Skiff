@@ -1,4 +1,28 @@
 use super::*;
+
+#[test]
+fn shared_video_connection_pins_job_address_and_preserves_legacy_services() {
+	let dir = TestDir::new(); let agent = dir.0.join("agent");
+	let provider = |url: &str, key: &str, enabled: bool| write_json(&agent.join("skiff-families.json"), &json!({"version":7,"relays":[{"id":"shared","name":"Shared","baseUrl":url,"apiKey":key,"enabled":enabled}]})).unwrap();
+	provider("https://video.example", "dummy-video-1234", true);
+	let service: ServiceInput = serde_json::from_value(json!({"name":"Shared Video","baseUrl":"","relayId":"shared","models":[{"id":"muse-video","durations":[5,10],"ratios":["9:16"]}],"defaultModel":"muse-video","makeDefault":true})).unwrap();
+	let view = save_service_in(&dir.0, service, Some(&agent)).unwrap();
+	let stored = read_config(&dir.0).unwrap(); assert!(stored.services[0].api_key.is_empty()); assert!(stored.services[0].base_url.is_empty());
+	assert_eq!(view.services[0].base_url, "https://video.example/v1");
+	let mut request = input(); request.service_id = view.default_service_id.clone();
+	let (job, key, _) = prepare_in(&dir.0, request, Some(&agent)).unwrap();
+	assert_eq!(key, "dummy-video-1234"); assert_eq!(job.base_url, "https://video.example/v1");
+	provider("https://video.example/v1", "dummy-rotated-5678", true);
+	assert_eq!(credentials_in(&dir.0, &job, Some(&agent)).unwrap(), "dummy-rotated-5678");
+	provider("https://different.example/v1", "dummy-other-9999", true);
+	assert!(credentials_in(&dir.0, &job, Some(&agent)).is_err(), "Do not query the old remote job on a different endpoint");
+	provider("https://video.example/v1", "dummy-rotated-5678", false);
+	assert!(credentials_in(&dir.0, &job, Some(&agent)).is_err());
+	assert!(super::super::service_connection::ensure_unused(&dir.0, &["shared".into()]).is_err());
+	let legacy: Service = serde_json::from_value(json!({"id":"old","name":"Old","baseUrl":"https://old.example/v1","apiKey":"dummy-old-key","models":[],"defaultModel":"old-model"})).unwrap();
+	assert!(legacy.relay_id.is_none());
+	assert_eq!(resolve_service(&legacy, None).unwrap().api_key, "dummy-old-key");
+}
 use axum::{extract::Request, response::IntoResponse, Router};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -10,7 +34,7 @@ impl Drop for TestDir {
 	fn drop(&mut self) { assert!(self.0.starts_with(std::env::temp_dir()) && self.0.file_name().unwrap().to_string_lossy().starts_with("skiff-video-test-")); let _ = std::fs::remove_dir_all(&self.0); }
 }
 fn config(dir: &Path, base: &str) {
-	write_json(&dir.join("video-config.json"), &Config { default_service_id: "test".into(), services: vec![Service { id: "test".into(), name: "Test Videos".into(), base_url: base.into(), api_key: "dummy-video-key".into(), models: vec![VideoModel { id: "muse-video".into(), durations: vec![5], ratios: vec!["9:16".into()], reference_enabled: true }], default_model: "muse-video".into() }] }).unwrap();
+	write_json(&dir.join("video-config.json"), &Config { default_service_id: "test".into(), services: vec![Service { relay_id: None, id: "test".into(), name: "Test Videos".into(), base_url: base.into(), api_key: "dummy-video-key".into(), models: vec![VideoModel { id: "muse-video".into(), durations: vec![5], ratios: vec!["9:16".into()], reference_enabled: true }], default_model: "muse-video".into() }] }).unwrap();
 }
 fn input() -> GenerateInput { GenerateInput { id: uuid::Uuid::new_v4().to_string(), service_id: "test".into(), model_id: "muse-video".into(), prompt: "A blue paper boat".into(), duration: 5, ratio: "9:16".into(), reference: None, project_root: None, canvas_id: None } }
 fn video() -> Vec<u8> { STANDARD.decode(include_str!("../../../tests/fixtures/video.mp4.b64").trim()).unwrap() }
@@ -45,7 +69,7 @@ fn validates_capabilities_references_paths_and_preserves_idempotence() {
 #[test]
 fn encrypts_key_and_keeps_existing_key_on_edit() {
 	let dir = TestDir::new();
-	let request = || ServiceInput { id: None, name: "Muse".into(), base_url: "https://api.example.com".into(), api_key: Some("dummy-video-key-5678".into()), models: vec![VideoModel { id: "muse-video".into(), durations: vec![5], ratios: vec!["9:16".into()], reference_enabled: true }], default_model: "muse-video".into(), make_default: true };
+	let request = || ServiceInput { relay_id: None, id: None, name: "Muse".into(), base_url: "https://api.example.com".into(), api_key: Some("dummy-video-key-5678".into()), models: vec![VideoModel { id: "muse-video".into(), durations: vec![5], ratios: vec!["9:16".into()], reference_enabled: true }], default_model: "muse-video".into(), make_default: true };
 	let view = save_service(&dir.0, request()).unwrap();
 	let disk = std::fs::read_to_string(dir.0.join("video-config.json")).unwrap(); assert!(disk.contains("dpapi1:")); assert!(!disk.contains("dummy-video-key"));
 	assert!(!serde_json::to_string(&view).unwrap().contains("apiKey")); assert_eq!(view.services[0].key_hint, "…5678");

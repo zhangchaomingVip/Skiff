@@ -52,7 +52,7 @@ impl Drop for TestDir {
 }
 
 fn input() -> ServiceInput {
-	ServiceInput { id: None, name: "Test Images".into(), base_url: "https://api.openai.com/v1/".into(), api_key: Some("dummy-generation-secret-1234".into()), models: vec![ImageModel { id: "test-image".into(), sizes: vec!["1024x1024".into()] }], default_model: "test-image".into(), make_default: true }
+	ServiceInput { relay_id: None, id: None, name: "Test Images".into(), base_url: "https://api.openai.com/v1/".into(), api_key: Some("dummy-generation-secret-1234".into()), models: vec![ImageModel { id: "test-image".into(), sizes: vec!["1024x1024".into()] }], default_model: "test-image".into(), make_default: true }
 }
 
 fn job() -> ImageJob {
@@ -124,6 +124,47 @@ fn rejects_bad_endpoints_dimensions_and_model_config() {
 }
 
 #[test]
+fn shared_connection_tracks_provider_changes_without_copying_credentials() {
+	let dir = TestDir::new(); let agent = dir.0.join("agent");
+	let provider = |url: &str, key: &str, enabled: bool| write_json(&agent.join("skiff-families.json"), &json!({"version":7,"relays":[{"id":"shared","name":"Shared","baseUrl":url,"apiKey":key,"enabled":enabled}]})).unwrap();
+	provider("https://first.example/v1", "dummy-first-1234", true);
+	let mut request = input(); request.relay_id = Some("shared".into());
+	// Even a stale caller's supplied URL/key must not be copied into a reference.
+	let view = save_service_in(&dir.0, request, Some(&agent)).unwrap();
+	let saved = read_config(&dir.0).unwrap(); let service = &saved.services[0];
+	assert!(service.api_key.is_empty()); assert!(service.base_url.is_empty());
+	assert_eq!(view.services[0].base_url, "https://first.example/v1"); assert_eq!(view.services[0].key_hint, "…1234");
+	let disk = std::fs::read_to_string(dir.0.join("config.json")).unwrap();
+	assert!(!disk.contains("dummy-")); assert!(!disk.contains("first.example"));
+	assert!(!serde_json::to_string(&view).unwrap().contains("apiKey"));
+	let snapshot = super::super::service_connection::resolve_in(Some(&agent), service.relay_id.as_deref(), &service.base_url, &service.api_key).unwrap();
+	provider("https://second.example/v1", "dummy-second-5678", true);
+	let updated = read_config(&dir.0).unwrap().view_in(Some(&agent));
+	assert_eq!(updated.services[0].base_url, "https://second.example/v1"); assert_eq!(updated.services[0].key_hint, "…5678");
+	assert_eq!(snapshot.base_url, "https://first.example/v1"); assert_eq!(snapshot.api_key, "dummy-first-1234", "Accepted requests retain their connection snapshot");
+	assert!(super::super::service_connection::ensure_unused(&dir.0, &["shared".into()]).is_err());
+	assert!(super::super::service_connection::ensure_unused(&dir.0, &["other".into()]).is_ok());
+	provider("https://second.example/v1", "dummy-second-5678", false);
+	assert!(!read_config(&dir.0).unwrap().view_in(Some(&agent)).services[0].configured);
+	provider("https://second.example/v1", "dummy-second-5678", true);
+	let mut detach = input(); detach.id = Some(view.default_service_id); detach.api_key = None;
+	assert!(save_service_in(&dir.0, detach, Some(&agent)).is_err(), "Detaching cannot inherit another source's key");
+	assert_eq!(std::fs::read_to_string(dir.0.join("config.json")).unwrap(), disk);
+	write_json(&agent.join("skiff-families.json"), &json!({"version":7,"relays":[]})).unwrap();
+	let missing = read_config(&dir.0).unwrap().view_in(Some(&agent));
+	assert!(!missing.services[0].configured); assert!(missing.services[0].connection_error.as_ref().unwrap().contains("不存在"));
+	#[cfg(windows)] {
+		let mut independent = input(); independent.id = Some(service.id.clone());
+		let view = save_service_in(&dir.0, independent, Some(&agent)).unwrap();
+		assert!(view.services[0].relay_id.is_none()); assert!(view.services[0].configured);
+		let independent = read_config(&dir.0).unwrap();
+		assert!(independent.services[0].api_key.starts_with("dpapi1:"));
+		assert!(super::super::service_connection::ensure_unused(&dir.0, &["shared".into()]).is_ok());
+		assert_eq!(super::super::crypto::open(&independent.services[0].api_key).unwrap(), "dummy-generation-secret-1234");
+	}
+}
+
+#[test]
 fn reload_marks_orphan_jobs_interrupted_and_rejects_path_traversal() {
 	let dir = TestDir::new();
 	let task = job(); task.save(&dir.0).unwrap();
@@ -186,7 +227,7 @@ async fn mock(mode: &'static str) -> (String, Arc<AtomicUsize>, tokio::task::Joi
 async fn persists_base64_and_url_results_with_metadata_and_without_auth_on_download() {
 	for mode in ["base64", "url"] {
 		let dir = TestDir::new(); let (base, count, server) = mock(mode).await;
-		let service = Service { id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
+		let service = Service { relay_id: None, id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
 		let mut task = job();
 		generate(&dir.0, &service, "dummy-key", &mut task).await.unwrap(); task.save(&dir.0).unwrap();
 		assert_eq!(count.load(Ordering::SeqCst), 1);
@@ -203,7 +244,7 @@ async fn persists_base64_and_url_results_with_metadata_and_without_auth_on_downl
 async fn reports_provider_and_download_errors_without_retrying_or_saving_bad_images() {
 	for (mode, expected) in [("unauthorized", "401"), ("rate-limit", "429"), ("html", "JSON"), ("empty", "未返回图片"), ("invalid-image", "PNG"), ("download-failure", "下载失败")] {
 		let dir = TestDir::new(); let (base, count, server) = mock(mode).await;
-		let service = Service { id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
+		let service = Service { relay_id: None, id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
 		let mut task = job(); let error = generate(&dir.0, &service, "dummy-key", &mut task).await.unwrap_err();
 		assert!(error.contains(expected), "{mode}: {error}"); assert!(!error.contains("dummy-key"));
 		assert_eq!(count.load(Ordering::SeqCst), 1, "Never automatically retry a billable POST");
@@ -214,7 +255,7 @@ async fn reports_provider_and_download_errors_without_retrying_or_saving_bad_ima
 #[tokio::test]
 async fn timeout_never_repeats_a_billable_request() {
 	let dir = TestDir::new(); let (base, count, server) = mock("timeout").await;
-	let service = Service { id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
+	let service = Service { relay_id: None, id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
 	let client = reqwest::Client::builder().timeout(Duration::from_millis(80)).retry(reqwest::retry::never()).build().unwrap();
 	let mut task = job();
 	let error = generate_with_client(&dir.0, &service, "dummy-key", &mut task, &client).await.unwrap_err();
@@ -227,7 +268,7 @@ async fn timeout_never_repeats_a_billable_request() {
 async fn edits_send_snapshot_as_multipart_and_never_fall_back_or_retry() {
 	for mode in ["edit", "edit-error", "edit-timeout"] {
 		let dir = TestDir::new(); let (base, count, server) = mock(mode).await;
-		let service = Service { id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
+		let service = Service { relay_id: None, id: "test".into(), name: "Test".into(), base_url: base, api_key: "unused".into(), models: vec![], default_model: "test-image".into() };
 		let (reference, bytes) = validate_reference(ReferenceInput { name: "source.png".into(), data_url: format!("data:image/png;base64,{}", STANDARD.encode(reference_png())) }).unwrap();
 		let mut task = job(); task.reference = Some(reference); save_reference(&dir.0, &task, &bytes).unwrap(); task.save(&dir.0).unwrap();
 		let client = reqwest::Client::builder().timeout(Duration::from_millis(if mode == "edit-timeout" { 80 } else { 2000 })).retry(reqwest::retry::never()).build().unwrap();

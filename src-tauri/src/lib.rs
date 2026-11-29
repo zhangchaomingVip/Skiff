@@ -18,6 +18,7 @@ mod settings_metadata;
 mod project_workbench;
 mod browser;
 mod generation;
+mod service_connection;
 mod video_generation;
 mod design_assets;
 
@@ -42,9 +43,6 @@ struct RpcStartOptions {
 	pi_path: Option<String>,
 	cwd: Option<String>,
 	env: Option<HashMap<String, String>>,
-	/// Forwarded to pi as `--append-system-prompt`; this is the user's editable
-	/// instructions plus Skiff's built-in identity guidance.
-	append_system_prompt: Option<String>,
 }
 
 /// Locate the `pi` launcher. Returns the program to run plus any prefix
@@ -195,12 +193,6 @@ async fn rpc_start(app: AppHandle, state: State<'_, AppState>, options: RpcStart
 		.await.map_err(|e| e.to_string())?
 }
 
-fn flatten_line_breaks(text: &str) -> String {
-	text.replace("\r\n", " ")
-		.replace('\n', " ")
-		.replace('\r', " ")
-}
-
 fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, options: RpcStartOptions) -> Result<(), String> {
 	let instance_id = options.instance_id.unwrap_or_else(|| "main".to_string());
 	if let Some(cwd) = &options.cwd {
@@ -226,17 +218,6 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 		cmd.arg(arg);
 	}
 	cmd.arg("--mode").arg("rpc");
-	if let Some(prompt) = options.append_system_prompt.as_deref() {
-		if !prompt.trim().is_empty() {
-			// Defense-in-depth for the `cmd /C` fallback path: a newline inside an
-			// argument terminates cmd's command line and drops every argument that
-			// follows (`--extension`, which would leave pi with no managed
-			// providers and a placeholder "unknown" model). The direct-node path
-			// in `resolve_pi` would survive a newline, but flattening keeps both
-			// paths safe and the hint stays a single argument.
-			cmd.arg("--append-system-prompt").arg(flatten_line_breaks(prompt));
-		}
-	}
 	if let Some(cwd) = &options.cwd {
 		cmd.current_dir(cwd);
 	}
@@ -799,14 +780,6 @@ mod tests {
 		assert!(PathBuf::from(&project.path).is_dir());
 		assert!(!project.name.is_empty());
 		assert!(!project.path.starts_with("\\\\?\\"));
-	}
-
-	#[test]
-	fn flatten_line_breaks_joins_crlf_lf_and_cr() {
-		assert_eq!(flatten_line_breaks("a\nb"), "a b");
-		assert_eq!(flatten_line_breaks("a\r\nb"), "a b");
-		assert_eq!(flatten_line_breaks("a\rb"), "a b");
-		assert_eq!(flatten_line_breaks("no-break"), "no-break");
 	}
 
 	#[cfg(windows)]

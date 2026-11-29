@@ -54,7 +54,7 @@ function PromptReader({ initialSection, sections, fullText, onClose }: {
 	return <Dialog variant="modal" className="prompt-reader" aria-labelledby="prompt-reader-title"
 		initialFocus={selectedFilter} returnFocusSelector=".prompt-open-reader" onClose={onClose}>
 		<header className="prompt-reader-heading">
-			<h2 id="prompt-reader-title"><span className="prompt-dot" data-tone={current?.tone ?? "rules"} aria-hidden="true" />系统内置指令 · {current?.label ?? "完整提示词"}</h2>
+			<h2 id="prompt-reader-title"><span className="prompt-dot" data-tone={current?.tone ?? "rules"} aria-hidden="true" />当前对话指令 · {current?.label ?? "完整提示词"}</h2>
 			<div className="prompt-reader-tools">
 				<span>{formatSize(stats)}</span>
 				{text.length > 0 && <CopyButton key={selected ?? ""} text={text} label={copyLabel} />}
@@ -118,7 +118,7 @@ export function SystemPromptViewer({ sessionPath }: { sessionPath?: string }) {
 	return <section className="prompt-system family-card" aria-labelledby="prompt-system-title">
 		<div className="prompt-card-heading">
 			<div className="prompt-card-title">
-				<h3 id="prompt-system-title"><Icon name="file" size={16} />系统内置指令</h3>
+				<h3 id="prompt-system-title"><Icon name="file" size={16} />当前对话指令</h3>
 				{canRead && <span>共 {integer.format(sections.length)} 段 · {formatSize(stats)}</span>}
 			</div>
 			<div className="prompt-card-actions">

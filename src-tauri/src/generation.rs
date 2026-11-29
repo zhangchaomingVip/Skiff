@@ -28,6 +28,8 @@ pub struct ImageModel { pub id: String, pub sizes: Vec<String> }
 #[serde(rename_all = "camelCase")]
 struct Service {
 	id: String, name: String, base_url: String, api_key: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	relay_id: Option<String>,
 	models: Vec<ImageModel>, default_model: String,
 }
 
@@ -49,6 +51,7 @@ impl Default for Config {
 #[serde(rename_all = "camelCase")]
 pub struct ServiceView {
 	id: String, name: String, base_url: String, configured: bool, key_hint: String,
+	relay_id: Option<String>, connection_error: Option<String>,
 	models: Vec<ImageModel>, default_model: String,
 }
 
@@ -60,15 +63,22 @@ pub struct ConfigView { services: Vec<ServiceView>, default_service_id: String, 
 #[serde(rename_all = "camelCase")]
 pub struct ServiceInput {
 	id: Option<String>, name: String, base_url: String, api_key: Option<String>,
+	#[serde(default)] relay_id: Option<String>,
 	models: Vec<ImageModel>, default_model: String, make_default: bool,
 }
 
 impl Config {
 	fn view(&self) -> ConfigView {
-		ConfigView { concurrency_limit: self.concurrency_limit, default_service_id: self.default_service_id.clone(), services: self.services.iter().map(|service| ServiceView {
-			id: service.id.clone(), name: service.name.clone(), base_url: service.base_url.clone(), models: service.models.clone(), default_model: service.default_model.clone(),
-			configured: !service.api_key.is_empty(),
-			key_hint: super::crypto::open(&service.api_key).map(|key| format!("…{}", key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<String>())).unwrap_or_else(|_| "密钥需重新填写".into()),
+		self.view_in(crate::get_pi_agent_dir().as_deref())
+	}
+	fn view_in(&self, agent_dir: Option<&Path>) -> ConfigView {
+		ConfigView { concurrency_limit: self.concurrency_limit, default_service_id: self.default_service_id.clone(), services: self.services.iter().map(|service| {
+			let connection = super::service_connection::resolve_in(agent_dir, service.relay_id.as_deref(), &service.base_url, &service.api_key);
+			ServiceView {
+				id: service.id.clone(), name: service.name.clone(), base_url: connection.as_ref().map(|c| c.base_url.clone()).unwrap_or_else(|_| service.base_url.clone()), models: service.models.clone(), default_model: service.default_model.clone(),
+				relay_id: service.relay_id.clone(), configured: connection.is_ok(), connection_error: connection.as_ref().err().cloned(),
+				key_hint: connection.as_ref().map(|c| super::service_connection::key_hint(&c.api_key)).unwrap_or_else(|_| "不可用".into()),
+			}
 		}).collect() }
 	}
 }
@@ -90,6 +100,10 @@ fn read_config(dir: &Path) -> Result<Config, String> {
 	let path = dir.join("config.json");
 	if !path.exists() { return Ok(Config::default()); }
 	serde_json::from_slice(&std::fs::read(path).map_err(|_| "无法读取图片生成配置")?).map_err(|_| "图片生成配置损坏，请恢复配置文件".into())
+}
+
+pub(crate) fn referenced_services(dir: &Path, ids: &[String]) -> Result<Vec<String>, String> {
+	Ok(read_config(dir)?.services.into_iter().filter(|s| s.relay_id.as_ref().is_some_and(|id| ids.contains(id))).map(|s| format!("图片服务「{}」", s.name)).collect())
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
@@ -114,12 +128,17 @@ fn dimensions(size: &str) -> Option<(u32, u32)> {
 }
 
 fn save_service(dir: &Path, input: ServiceInput) -> Result<ConfigView, String> {
+	save_service_in(dir, input, crate::get_pi_agent_dir().as_deref())
+}
+
+fn save_service_in(dir: &Path, input: ServiceInput, agent_dir: Option<&Path>) -> Result<ConfigView, String> {
 	let mut config = read_config(dir)?;
 	let existing = input.id.as_ref().and_then(|id| config.services.iter().find(|service| &service.id == id));
 	if input.id.is_some() && existing.is_none() { return Err("生成服务已被删除，请重新读取".into()); }
 	let name = input.name.trim().to_string();
 	if name.is_empty() || name.chars().count() > 64 { return Err("服务名称须为 1–64 个字符".into()); }
-	let base_url = base_url(&input.base_url)?;
+	let relay_id = input.relay_id.filter(|id| !id.is_empty());
+	let base_url = if relay_id.is_some() { String::new() } else { base_url(&input.base_url)? };
 	let mut ids = std::collections::HashSet::new();
 	if input.models.is_empty() || input.models.len() > 32 { return Err("请配置 1–32 个图片模型".into()); }
 	for model in &input.models {
@@ -129,30 +148,33 @@ fn save_service(dir: &Path, input: ServiceInput) -> Result<ConfigView, String> {
 	if !ids.contains(&input.default_model) { return Err("默认模型必须在模型列表中".into()); }
 	let key = input.api_key.as_deref().unwrap_or("").trim();
 	if key.len() > 4096 || key.chars().any(char::is_control) { return Err("API Key 格式无效".into()); }
-	let api_key = if key.is_empty() { existing.map(|service| service.api_key.clone()).unwrap_or_default() } else { super::crypto::seal(key)?.ok_or("API Key 不能为空")? };
-	if api_key.is_empty() { return Err("请填写图片生成服务的 API Key".into()); }
+	let api_key = if relay_id.is_some() { String::new() } else if key.is_empty() { existing.filter(|s| s.relay_id.is_none()).map(|service| service.api_key.clone()).unwrap_or_default() } else { super::crypto::seal(key)?.ok_or("API Key 不能为空")? };
+	super::service_connection::resolve_in(agent_dir, relay_id.as_deref(), &base_url, &api_key)?;
 	let id = input.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-	let service = Service { id: id.clone(), name, base_url, api_key, models: input.models, default_model: input.default_model };
+	let service = Service { id: id.clone(), name, base_url, api_key, relay_id, models: input.models, default_model: input.default_model };
 	if let Some(index) = config.services.iter().position(|item| item.id == id) { config.services[index] = service; } else { config.services.push(service); }
 	if input.make_default || config.default_service_id.is_empty() { config.default_service_id = id; }
 	write_json(&dir.join("config.json"), &config)?;
-	Ok(config.view())
+	Ok(config.view_in(agent_dir))
 }
 
 #[tauri::command]
 pub fn get_image_generation_config(app: AppHandle, state: State<'_, GenerationState>) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	Ok(read_config(&data_dir(&app)?)?.view())
 }
 
 #[tauri::command]
 pub fn save_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, input: ServiceInput) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	save_service(&data_dir(&app)?, input)
 }
 
 #[tauri::command]
 pub fn delete_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, id: String) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	let dir = data_dir(&app)?;
 	let mut config = read_config(&dir)?;
@@ -172,6 +194,7 @@ fn save_concurrency_limit(dir: &Path, limit: usize) -> Result<ConfigView, String
 
 #[tauri::command]
 pub fn set_image_generation_concurrency(app: AppHandle, state: State<'_, GenerationState>, limit: usize) -> Result<ConfigView, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	save_concurrency_limit(&data_dir(&app)?, limit)
 }
@@ -323,6 +346,7 @@ pub async fn start_image_generation(app: AppHandle, input: GenerateInput) -> Res
 }
 
 fn start_image_generation_inner(app: AppHandle, input: GenerateInput) -> Result<ImageJob, String> {
+	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let state = app.state::<GenerationState>();
 	let _gate = state.gate.lock().map_err(|_| "生成服务正在使用")?;
 	let dir = data_dir(&app)?;
@@ -332,13 +356,15 @@ fn start_image_generation_inner(app: AppHandle, input: GenerateInput) -> Result<
 	let mut active = state.active.lock().map_err(|_| "生成状态不可用")?;
 	let config = read_config(&dir)?;
 	check_capacity(config.concurrency_limit, active.len())?;
-	let service = config.services.iter().find(|service| service.id == input.service_id).ok_or("请先配置图片生成服务")?.clone();
+	let mut service = config.services.iter().find(|service| service.id == input.service_id).ok_or("请先配置图片生成服务")?.clone();
 	let model = service.models.iter().find(|model| model.id == input.model_id).ok_or("请选择有效的图片模型")?;
 	if !model.sizes.contains(&input.size) { return Err("所选模型未配置此尺寸".into()); }
 	if !["auto", "low", "medium", "high"].contains(&input.quality.as_str()) { return Err("图片质量无效".into()); }
 	let prompt = input.prompt.trim().to_string();
 	if prompt.is_empty() || prompt.chars().count() > 32000 { return Err("提示词须为 1–32000 个字符".into()); }
-	let key = super::crypto::open(&service.api_key).map_err(|_| "无法解密生图 Key，请在设置中重新填写")?;
+	let connection = super::service_connection::resolve(service.relay_id.as_deref(), &service.base_url, &service.api_key)?;
+	service.base_url = connection.base_url;
+	let key = connection.api_key;
 	let reference = input.reference.map(validate_reference).transpose()?;
 	let job = ImageJob { id: input.id, status: "generating".into(), prompt, service_id: service.id.clone(), service_name: service.name.clone(), model_id: input.model_id, size: input.size, quality: input.quality, created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64, completed_at: None, message: None, path: None, usage: None, revised_prompt: None, actual_size: None, reference: reference.as_ref().map(|(info, _)| info.clone()), removed: false, project_root: input.project_root, canvas_id: input.canvas_id };
 	if let Some((_, bytes)) = reference { save_reference(&dir, &job, &bytes)?; }

@@ -8,6 +8,7 @@ import { useSettingsEditor, type SettingsEditorHandle } from "./settingsEditor";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { Button, IconButton, Input, SegmentedControl, Select } from "./ui";
+import { ServiceConnectionFields } from "./ServiceConnectionFields";
 
 let modelKeySeed = 0;
 const nextModelKey = () => `img-model-${++modelKeySeed}`;
@@ -36,12 +37,11 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 	});
 	const [removing, setRemoving] = useState<ImageService>();
 	const services = images.config?.services ?? [];
-	const importableRelays = (relays ?? []).filter((relay) => relay.baseUrl.trim());
 
 	const edit = (service?: ImageService) => {
 		rememberEditorTrigger();
 		const input: Draft["input"] = service
-			? { id: service.id, name: service.name, baseUrl: service.baseUrl, defaultModel: service.defaultModel, apiKey: "", makeDefault: images.config?.defaultServiceId === service.id }
+			? { id: service.id, name: service.name, baseUrl: service.baseUrl, relayId: service.relayId, defaultModel: service.defaultModel, apiKey: "", makeDefault: images.config?.defaultServiceId === service.id }
 			: { name: "OpenAI", baseUrl: "https://api.openai.com/v1", apiKey: "", defaultModel: defaultImageModel.id, makeDefault: !services.length };
 		const models: DraftModel[] = (service ? service.models : [defaultImageModel]).map((model) => ({
 			key: nextModelKey(),
@@ -57,6 +57,7 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 			id: service.id,
 			name: service.name,
 			baseUrl: service.baseUrl,
+			relayId: service.relayId,
 			models: service.models,
 			defaultModel: service.defaultModel,
 			apiKey: "",
@@ -136,11 +137,13 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 							<span className="provider-row-title">
 								<strong title={service.name}>{service.name}</strong>
 								{isDefault && <span className="provider-tag image-default-tag">默认</span>}
+								{service.relayId && <span className="provider-tag">引用：{relays?.find((relay) => relay.id === service.relayId)?.name ?? "供应商不可用"}</span>}
 							</span>
 							<small className="provider-row-meta">
 								<span className="provider-row-endpoint" title={settingsProviderEndpointTitle(service.baseUrl)}>{settingsProviderEndpointLabel(service.baseUrl)}</span>
 								<span className="provider-row-count" title={allModelsTitle}>· {modelSummary}</span>
 							</small>
+							{service.connectionError && <small className="form-error">{service.connectionError}</small>}
 						</span>
 					</div>
 					<div className="provider-row-side">
@@ -157,29 +160,9 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 		</> : <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
 			<div className="image-settings-actions"><Button onClick={closeDraft} disabled={pending}><Icon name="arrowLeft" />返回服务列表</Button></div>
 			<fieldset className="settings-config" disabled={pending}>
-				{importableRelays.length > 0 && <div className="settings-group">
-					<div className="settings-row is-stacked">
-						<label htmlFor="image-import-relay" className="settings-row-title">从已有供应商填充</label>
-						<Select id="image-import-relay" value="" onChange={(event) => {
-							const relay = importableRelays.find((item) => item.id === event.target.value);
-							if (!relay) return;
-							const shouldUpdateName = !draft.input.id && (!draft.input.name.trim() || draft.input.name === "OpenAI");
-							patch({
-								...(shouldUpdateName ? { name: relay.name } : {}),
-								baseUrl: relay.baseUrl,
-								...(relay.apiKey ? { apiKey: relay.apiKey } : {}),
-							});
-						}}>
-							<option value="">选择已有供应商以填入地址与 Key…</option>
-							{importableRelays.map((relay) => <option key={relay.id} value={relay.id}>{relay.name} ({settingsProviderEndpointLabel(relay.baseUrl)})</option>)}
-						</Select>
-						<span className="settings-row-hint">仅填入 API 地址与 Key；图片模型与尺寸仍需按服务商实际能力配置。</span>
-					</div>
-				</div>}
 				<div className="settings-group">
 					<div className="settings-row is-stacked"><label htmlFor="image-service-name" className="settings-row-title">服务名称</label><Input id="image-service-name" required maxLength={64} value={draft.input.name} onChange={(event) => patch({ name: event.target.value })} /></div>
-					<div className="settings-row is-stacked"><label htmlFor="image-service-url" className="settings-row-title">API 地址</label><Input id="image-service-url" required type="url" placeholder="https://api.openai.com/v1" value={draft.input.baseUrl} onChange={(event) => patch({ baseUrl: event.target.value })} /><span className="settings-row-hint">填写 API 根地址，例如以 /v1 结尾；无需填写 /images/generations。</span></div>
-					<div className="settings-row is-stacked"><label htmlFor="image-service-key" className="settings-row-title">API Key</label><Input id="image-service-key" type="password" autoComplete="new-password" required={!draft.input.id} value={draft.input.apiKey ?? ""} placeholder={draft.input.id ? "已保存，留空保留原 Key" : "填写图片服务的 API Key"} onChange={(event) => patch({ apiKey: event.target.value })} /><span className="settings-row-hint">Key 在本机加密保存。保存配置不会发起生成或消耗额度。</span></div>
+					<ServiceConnectionFields kind="image" value={draft.input} relays={relays ?? []} hasSavedKey={!!services.find((service) => service.id === draft.input.id && !service.relayId && service.configured)} onChange={patch} />
 				</div>
 				<h3>图片模型</h3><p className="muted">手动填写服务实际提供的模型 ID 和支持的尺寸。识图模型不一定支持生图，尺寸不会被自动拉伸转换。</p>
 				{draft.models.map((model, index) => {

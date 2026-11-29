@@ -89,6 +89,11 @@ export default function App() {
 	const lastFileTab = useRef<FileWorkbenchTab>(isFileWorkbenchTab(codeTool) ? codeTool : "files");
 	useEffect(() => { if (isFileWorkbenchTab(codeTool)) lastFileTab.current = codeTool; }, [codeTool]);
 	const generationStudio = useGenerationStudio(activeProject);
+	useEffect(() => {
+		if (!providerConfig.config) return;
+		void generationStudio.images.refresh();
+		void generationStudio.videos.refresh();
+	}, [providerConfig.config, generationStudio.images.refresh, generationStudio.videos.refresh]);
 	const generationKind = designTool === "video-generation" ? "video" : "image";
 	const [codeSidebarOpen, setCodeSidebarOpen] = useState(() => { if (window.innerWidth <= 760) return false; try { return localStorage.getItem("skiff.sidebar.open") !== "false"; } catch { return true; } });
 	const [designSidebarOpen, setDesignSidebarOpen] = useState(() => { if (window.innerWidth <= 760) return false; try { return localStorage.getItem("skiff.design.sidebar.open") !== "false"; } catch { return true; } });
@@ -169,18 +174,16 @@ export default function App() {
 	useEffect(() => { void showVoyageIcon(pool.runningIds.size > 0).catch(() => undefined); }, [pool.runningIds.size > 0]);
 	const navigationDisabled = lifecyclePending || search.busy || !library.workspace;
 	const locked = navigationDisabled || session.loading;
-	// A running conversation must not change its model, prompt or browser tooling.
-	// Those three pages stay editable, but their edits only apply on the next
+	// A running conversation must not change its model or browser tooling.
+	// Those pages stay editable, but their edits only apply on the next
 	// session, so a busy run is a deferred note rather than a hard lock.
 	const settingsRestrictions = useMemo<SettingsRestrictions>(() => ({
 		browser: locked ? "正在加载对话，请稍后再试" : undefined,
-		prompt: locked ? "正在加载对话，请稍后再试" : undefined,
 		providers: locked || providerConfig.loading ? "正在加载对话或更新配置，请稍后再试" : undefined,
 		archives: locked ? "正在加载对话或切换工作区，请稍后再试" : undefined,
 	}), [locked, providerConfig.loading]);
 	const settingsDeferred = useMemo<SettingsDeferred>(() => ({
 		browser: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
-		prompt: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
 		providers: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
 	}), [busy]);
 	// Opening from the footer resumes the tab last used, like a desktop preferences window.
@@ -443,7 +446,7 @@ export default function App() {
 	</>;
 
 	// Code and Design mount settings in different shells; both render this one element.
-	const settingsWorkspace = settingsCategory && <SettingsWorkspace onRetryModels={() => void providerConfig.refresh()} initialCategory={settingsCategory} images={generationStudio.images} videos={generationStudio.videos} prompt={{ sessionPath: session.sessionFile, onSaved: () => { setSettingsCategory(undefined); session.reconnect(); } }} restrictions={settingsRestrictions} deferred={settingsDeferred} providers={{ configError: providerConfig.error, relays: providerConfig.relays, usdCnyRate: providerConfig.usdCnyRate, onPreviewBatch: providerConfig.previewRelayBatch, onBatch: providerConfig.batchRelays, onSaveRelay: providerConfig.saveRelay, onDeleteRelay: providerConfig.deleteRelay, onSetRelayEnabled: providerConfig.setRelayEnabled, onTest: providerConfig.test, onCancelTest: providerConfig.cancelTest, onDiscover: providerConfig.discover }} statistics={{ chats: allChats, projects: library.workspace?.projects ?? [], offers: providerConfig.offers, workspaceMode }} archives={{ chats: archivedChats, projects: library.workspace?.projects ?? [], busy: locked, canClose: pool.canClose, onRestore: restoreArchivedChat, onDelete: deleteArchivedChat }} search={search} onCategoryChange={rememberSettingsCategory} onClose={() => setSettingsCategory(undefined)} />;
+	const settingsWorkspace = settingsCategory && <SettingsWorkspace onRetryModels={() => void providerConfig.refresh()} initialCategory={settingsCategory} images={generationStudio.images} videos={generationStudio.videos} prompt={{ sessionPath: session.sessionFile }} onBrowserSaved={() => { setSettingsCategory(undefined); session.reconnect(); }} restrictions={settingsRestrictions} deferred={settingsDeferred} providers={{ configError: providerConfig.error, relays: providerConfig.relays, usdCnyRate: providerConfig.usdCnyRate, onPreviewBatch: providerConfig.previewRelayBatch, onBatch: providerConfig.batchRelays, onSaveRelay: providerConfig.saveRelay, onDeleteRelay: providerConfig.deleteRelay, onSetRelayEnabled: providerConfig.setRelayEnabled, onTest: providerConfig.test, onCancelTest: providerConfig.cancelTest, onDiscover: providerConfig.discover }} statistics={{ chats: allChats, projects: library.workspace?.projects ?? [], offers: providerConfig.offers, workspaceMode }} archives={{ chats: archivedChats, projects: library.workspace?.projects ?? [], busy: locked, canClose: pool.canClose, onRestore: restoreArchivedChat, onDelete: deleteArchivedChat }} search={search} onCategoryChange={rememberSettingsCategory} onClose={() => setSettingsCategory(undefined)} />;
 
 	return (
 		<ModelContext.Provider value={modelContext}>
