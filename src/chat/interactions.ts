@@ -3,6 +3,7 @@ import type { RpcEvent } from "../rpc/RpcClient";
 export type Delivery = "steer" | "follow_up";
 export interface QueueSnapshot { steering: string[]; followUp: string[] }
 export interface ExtensionDialog {
+	questions?: Array<{ id: string; question: string; options: string[]; secret?: boolean }>;
 	id: string;
 	method: "select" | "confirm" | "input" | "editor";
 	title: string;
@@ -15,7 +16,7 @@ export interface ExtensionDialog {
 	sending?: boolean;
 	error?: string;
 }
-export type DialogReply = { cancelled: true } | { confirmed: boolean } | { value: string };
+export type DialogReply = { cancelled: true } | { confirmed: boolean } | { value: string } | { answers: Record<string, { answers: string[] }> };
 export const emptyQueue = (): QueueSnapshot => ({ steering: [], followUp: [] });
 export const queueSize = (queue?: QueueSnapshot) => (queue?.steering.length ?? 0) + (queue?.followUp.length ?? 0);
 export function queueSnapshot(event: Record<string, unknown>): QueueSnapshot {

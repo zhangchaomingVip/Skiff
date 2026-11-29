@@ -10,22 +10,36 @@ import { snapshotsForMessages } from "./routeSnapshot";
 import { performancesForMessages } from "./turnPerformance";
 import { isArchived, type Conversation, type Project } from "./workspace";
 
-type PiSession = ReturnType<typeof usePiSession> & ReturnType<typeof useRuntimeRoutes>;
+import { useCodexSession } from "./useCodexSession";
+import type { EngineSession } from "./engine";
+
+type PiSession = EngineSession & ReturnType<typeof useRuntimeRoutes>;
 type Configuration = { config?: ProvidersConfig; ready: boolean; deferReload?: boolean };
-const sessionKey = (target: SessionTarget) => JSON.stringify([target.id, target.cwd]);
+const sessionKey = (target: SessionTarget) => JSON.stringify([target.id, target.cwd, target.engine ?? "pi"]);
 
 /** Runs independently of the visible transcript, including metadata persistence. */
-function SessionRuntime({ target, chat, offers, configuration, report, updateChat }: {
+type RuntimeProps = {
 	target: SessionTarget;
 	chat: Conversation;
 	offers: readonly RuntimeOffer[];
 	configuration: Configuration;
 	report: (key: string, session: PiSession) => void;
 	updateChat: (id: string, patch: Partial<Conversation>) => void;
-}) {
+};
+function PiRuntime(props: RuntimeProps) {
+	const { target, chat, offers, configuration, updateChat } = props;
 	const base = usePiSession(target, offers, configuration);
 	const routes = useRuntimeRoutes(base, chat, offers, configuration, updateChat);
 	const session = useMemo(() => ({ ...base, ...routes }), [base, routes]);
+	return <RuntimeMetadata {...props} session={session} />;
+}
+function CodexRuntime(props: RuntimeProps) {
+	const base = useCodexSession(props.target);
+	const session = useMemo<PiSession>(() => ({ ...base, modelBlocked: undefined, modelNotice: undefined, setModelNotice: () => undefined, needsConfirmation: !!base.state.dialogs?.length }), [base]);
+	return <RuntimeMetadata {...props} session={session} />;
+}
+function SessionRuntime(props: RuntimeProps) { return props.target.engine === "codex" ? <CodexRuntime {...props} /> : <PiRuntime {...props} />; }
+function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: RuntimeProps & { session: PiSession }) {
 	useEffect(() => { report(sessionKey(target), session); }, [target.id, target.cwd, session, report]);
 	const latest = useRef({ chat, offers, updateChat });
 	latest.current = { chat, offers, updateChat };
@@ -37,7 +51,8 @@ function SessionRuntime({ target, chat, offers, configuration, report, updateCha
 		const title = deriveTitle(state.messages);
 		const patch: Partial<Conversation> = {
 			...(session.sessionFile ? { sessionFile: session.sessionFile } : {}),
-			hasMessages: !!firstUser,
+			...(session.codexThreadId ? { codexThreadId: session.codexThreadId } : {}),
+			hasMessages: !!firstUser || !!session.codexThreadId,
 			...(!chat.customTitle ? { title } : {}),
 			elapsedMs: session.elapsedMs,
 		};
@@ -49,7 +64,7 @@ function SessionRuntime({ target, chat, offers, configuration, report, updateCha
 		const turnPerformances = performancesForMessages(state.messages);
 		if (JSON.stringify(chat.turnPerformances) !== JSON.stringify(turnPerformances)) patch.turnPerformances = turnPerformances;
 		updateChat(target.id, patch);
-	}, [session.isCurrent, session.loadedId, session.sessionFile, session.elapsedMs, session.state.messages, session.state.model, target.id]);
+	}, [session.isCurrent, session.loadedId, session.sessionFile, session.codexThreadId, session.elapsedMs, session.state.messages, session.state.model, target.id]);
 	// After the first reply of a freshly started conversation settles, ask the
 	// configured title model for a summary title. Restored history never sees a
 	// streaming transition, so old chats keep their derived titles.
@@ -63,7 +78,7 @@ function SessionRuntime({ target, chat, offers, configuration, report, updateCha
 		if (!titleRun.current.observed || titleRun.current.attempted) return;
 		titleRun.current.observed = false;
 		const { chat } = latest.current;
-		if (chat.customTitle) return;
+		if (chat.customTitle || chat.engine === "codex") return;
 		if (!titleSummaryNeeded(session.state.messages)) return;
 		const prompt = buildTitlePrompt(session.state.messages);
 		if (!prompt) return;
@@ -88,7 +103,7 @@ export function usePiSessions(activeId: string | undefined, chats: Conversation[
 	const visited = useRef(new Set<string>());
 	const targets = chats.flatMap((chat) => {
 		const project = projects.find((item) => item.id === chat.projectId);
-		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
+		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, engine: chat.engine, codexThreadId: chat.codexThreadId, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
 	});
 	const activeTarget = targets.find(({ chat }) => chat.id === activeId)?.target;
 	const activeKey = activeTarget ? sessionKey(activeTarget) : undefined;

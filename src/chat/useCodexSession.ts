@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CodexRpc, CodexRpcError, type CodexEvent } from "../rpc/CodexRpc";
+import { codexInput } from "./codexInput";
+import { hydrateCodexTurns } from "./codexHistory";
+import { codexDialog, codexHistory, codexReduce, codexReply, record } from "./codexState";
+import type { EngineSession } from "./engine";
+import type { PiSessionActions, SessionOwner, SessionTarget } from "./usePiSession";
+import { initialSessionState, type SessionState } from "./types";
+
+let generation = 0;
+interface Snapshot { owner: SessionOwner; phase: "loading" | "ready" | "error"; state: SessionState; threadId?: string; touched?: boolean; pending?: boolean; elapsedMs: number }
+export function useCodexSession(target: SessionTarget): EngineSession {
+	const [revision, setRevision] = useState(0);
+	const owner = useMemo(() => ({ id: target.id, cwd: target.cwd, generation: ++generation }), [target.id, target.cwd, revision]);
+	const ownerRef = useRef<SessionOwner>(); ownerRef.current = owner;
+	const targetRef = useRef(target); targetRef.current = target;
+	const empty = useMemo<Snapshot>(() => ({ owner, phase: "loading", state: { ...initialSessionState, engine: "codex" }, elapsedMs: targetRef.current.elapsedMs ?? 0 }), [owner]);
+	const [saved, setSaved] = useState(empty);
+	const snapshot = saved.owner === owner ? saved : empty;
+	const snapshotRef = useRef(snapshot); snapshotRef.current = snapshot;
+	const rpcRef = useRef<CodexRpc>();
+	const previousStop = useRef<Promise<void>>(Promise.resolve());
+	const submitting = useRef<Promise<unknown>>();
+	const requests = useRef(new Map<string, CodexEvent>());
+	const replies = useRef(new Set<string>());
+	const current = useCallback(() => ownerRef.current === owner, [owner]);
+	const update = useCallback((fn: (value: Snapshot) => Snapshot) => {
+		if (!current()) return;
+		const next = fn(snapshotRef.current.owner === owner ? snapshotRef.current : empty);
+		snapshotRef.current = next; setSaved(next);
+	}, [current, owner, empty]);
+	const fail = useCallback((error: unknown) => update(s => ({ ...s, phase: "error", state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })), [update]);
+	useEffect(() => {
+		ownerRef.current = owner;
+		const rpc = new CodexRpc(); rpcRef.current = rpc;
+		const selected = targetRef.current;
+		requests.current.clear(); replies.current.clear(); submitting.current = undefined;
+		let live = true, ready = false;
+		let threadId = selected.codexThreadId;
+		const buffered: CodexEvent[] = [];
+		const onEvent = (event: CodexEvent) => {
+			if (!live || !current()) return;
+			if (!ready && event.method !== "bridge/exit") { buffered.push(event); return; }
+			if (event.params.threadId && event.params.threadId !== threadId) return;
+			if (event.id !== undefined) {
+				const key = JSON.stringify(event.id);
+				if (requests.current.has(key) || replies.current.has(key)) return;
+				const dialog = codexDialog(event);
+				if (!dialog) { void rpc.reject(event.id).catch(fail); update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: key, kind: "warning", text: "Codex 请求了暂不支持的交互，已告知引擎。" }] } })); return; }
+				requests.current.set(key, event);
+				if (event.method === "item/fileChange/requestApproval" && event.params.itemId) {
+					const message = snapshotRef.current.state.messages.find(message => message.id === `codex:${String(event.params.turnId)}:${String(event.params.itemId)}`);
+					const tool = message?.blocks.find(block => block.kind === "tool");
+					if (tool?.kind === "tool") dialog.message = [dialog.message, tool.argsText].filter(Boolean).join("\n\n");
+				}
+				update(s => ({ ...s, state: { ...s.state, dialogs: [...(s.state.dialogs ?? []), dialog] } })); return;
+			}
+			if (event.method === "serverRequest/resolved") requests.current.delete(JSON.stringify(event.params.requestId));
+			if (event.method === "turn/completed" || event.method === "bridge/exit") requests.current.clear();
+			update(s => {
+				const reduced = codexReduce(s.state, event);
+				// A late completion cannot hide the reconnect action after an uncertain write.
+				const state = s.phase === "error" && !reduced.lastError ? { ...reduced, lastError: s.state.lastError } : reduced;
+				return { ...s, ...(event.method === "bridge/exit" ? { phase: "error" as const } : {}), elapsedMs: event.method === "turn/completed" && s.state.activeRun ? s.elapsedMs + Date.now() - s.state.activeRun.startedAt : s.elapsedMs, state };
+			});
+		};
+		const off = rpc.onEvent(onEvent);
+		const started = previousStop.current.then(async () => {
+			if (!live) return;
+			await rpc.start(selected.cwd, selected.id);
+			if (!live) return;
+			const result = await rpc.request<Record<string, unknown>>(threadId ? "thread/resume" : "thread/start", threadId ? { threadId } : { cwd: selected.cwd });
+			if (!live || !current()) return;
+			const thread = record(result.thread);
+			if (typeof thread.id !== "string") throw new Error("Codex 未返回有效的对话标识");
+			threadId = thread.id;
+			const unique = await hydrateCodexTurns(rpc, threadId, result, () => live && current());
+			if (!live || !current()) return;
+			const model = { provider: String(result.modelProvider ?? "codex"), id: String(result.model ?? "Codex 默认模型"), name: String(result.model ?? "Codex 默认模型"), input: ["text"] };
+			update(s => ({ ...s, phase: "ready", threadId, touched: !!selected.codexThreadId, state: { ...empty.state, messages: codexHistory(unique), model, availableModels: [model] } }));
+			ready = true; buffered.splice(0).forEach(onEvent);
+		});
+		void started.catch(error => { if (live) fail(error); });
+		return () => {
+			live = false; off(); if (ownerRef.current === owner) ownerRef.current = undefined;
+			previousStop.current = started.catch(() => undefined).then(() => rpc.stop()).catch(() => undefined);
+		};
+	}, [owner, current, update, fail, empty]);
+	const actions = useMemo<PiSessionActions>(() => ({
+		async prompt(text, images, delivery) {
+			const rpc = rpcRef.current, s = snapshotRef.current;
+			if (!current() || !rpc || s.phase !== "ready" || !s.threadId || s.state.stopping || submitting.current || !text.trim()) return false;
+			if (images?.length) { update(s => ({ ...s, state: { ...s.state, lastError: "Codex 对话暂不支持图片附件" } })); return false; }
+			let submission: ReturnType<typeof codexInput>;
+			try { submission = codexInput(s.threadId, text, s.state.isStreaming, s.state.activeRun?.turnId, delivery); }
+			catch (error) { update(s => ({ ...s, state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })); return false; }
+			const steering = submission.method === "turn/steer";
+			update(s => ({ ...s, touched: true, pending: true, state: { ...s.state, lastError: undefined, notices: s.state.notices.filter(notice => notice.id !== "codex-steer" && notice.id !== "codex-steer-rejected"), ...(!steering ? { isStreaming: true, lastOutcome: undefined, pendingPrompt: { id: crypto.randomUUID(), userMessage: { id: crypto.randomUUID(), role: "user" as const, blocks: [{ kind: "text" as const, text }] } } } : {}) } }));
+			const request = rpc.request(submission.method, submission.params); submitting.current = request;
+			try {
+				await request;
+				if (steering) update(s => s.state.activeRun?.turnId === submission.params.expectedTurnId ? { ...s, state: { ...s.state, notices: [...s.state.notices.filter(notice => notice.id !== "codex-steer"), { id: "codex-steer", kind: "info", text: "插话已提交，Codex 将在当前任务中处理。" }] } } : s);
+				return current();
+			}
+			catch (error) {
+				if (steering && error instanceof CodexRpcError && [-32600, -32601, -32602].includes(error.code)) update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: "codex-steer-rejected", kind: "warning", text: `插话未发送：${error.message}。输入已保留。` }] } }));
+				else { fail(error); if (!steering) update(s => ({ ...s, state: { ...s.state, isStreaming: false, activeRun: undefined, pendingPrompt: undefined } })); }
+				return false;
+			}
+			finally { if (current()) { submitting.current = undefined; update(s => ({ ...s, pending: false })); } }
+		},
+		async abort() {
+			if (!current()) return;
+			update(s => ({ ...s, state: { ...s.state, stopping: true } }));
+			try {
+				if (!snapshotRef.current.state.activeRun?.turnId) await submitting.current;
+				const deadline = Date.now() + 5000;
+				while (current() && snapshotRef.current.state.isStreaming && !snapshotRef.current.state.activeRun?.turnId && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+				if (current() && snapshotRef.current.state.isStreaming && !snapshotRef.current.state.activeRun?.turnId) throw new Error("尚未收到 Codex 轮次标识，请重连核对停止结果");
+				const s = snapshotRef.current;
+				if (current() && s.state.activeRun?.turnId) await rpcRef.current?.request("turn/interrupt", { threadId: s.threadId, turnId: s.state.activeRun.turnId });
+			} catch (error) { if (snapshotRef.current.state.isStreaming) fail(error); }
+			finally { update(s => ({ ...s, state: { ...s.state, stopping: false } })); }
+		},
+		async replyDialog(id, reply) {
+			const event = requests.current.get(id), rpc = rpcRef.current;
+			if (!current() || !rpc || !event || event.id === undefined || replies.current.has(id)) return false;
+			replies.current.add(id);
+			update(s => ({ ...s, state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, sending: true } : d) } }));
+			try { await rpc.respond(event.id, codexReply(event, reply)); requests.current.delete(id); update(s => ({ ...s, state: { ...s.state, dialogs: s.state.dialogs?.filter(d => d.id !== id) } })); return current(); }
+			catch { update(s => ({ ...s, phase: "error", state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, error: "回复结果不明，请重新连接核对。" } : d) } })); return false; }
+		},
+		getCommands: async () => [], rewind: async () => false, captureEdit: async () => undefined, validateEdit: async () => undefined,
+		clearQueue: async () => {}, updateQueuedMessage: async () => false, setModel: async () => false, setThinkingLevel: async () => {}, setWebSearch: async () => {},
+		clearError: () => update(s => ({ ...s, state: { ...s.state, lastError: undefined } })),
+	}), [current, update, fail]);
+	const reconnect = useCallback(() => { if (!snapshotRef.current.state.isStreaming || snapshotRef.current.phase === "error") setRevision(value => value + 1); }, []);
+	const canNavigate = useCallback(() => !snapshotRef.current.state.isStreaming && !snapshotRef.current.state.stopping && !submitting.current, []);
+	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", isCurrent: current, canNavigate, state: snapshot.state, connected: snapshot.phase === "ready", rawLines: [], actions, sessionFile: undefined, codexThreadId: snapshot.touched ? snapshot.threadId : undefined, loadedId: snapshot.threadId ? target.id : undefined, loadedConfig: undefined, pending: !!snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect]);
+}

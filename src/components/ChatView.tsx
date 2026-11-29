@@ -1,3 +1,4 @@
+import { engineCapabilities } from "../chat/engine";
 import { CopyButton } from "./CopyButton";
 import { ExtensionDialog } from "./ExtensionDialog";
 import { turnDraft } from "../chat/turns";
@@ -73,7 +74,8 @@ export function ChatView({
 			loggedMissingModel.current = false;
 		}
 	}, [missingModel, state.model, state.availableModels.length]);
-	const canEdit = connected && !pending && !state.isStreaming && !state.activeRun && !state.stopping && !queueSize(state.queue) && !editPending;
+	const capabilities = engineCapabilities[state.engine ?? "pi"];
+	const canEdit = capabilities.edit && connected && !pending && !state.isStreaming && !state.activeRun && !state.stopping && !queueSize(state.queue) && !editPending;
 	const degradeEdit = () => {
 		setEditing(undefined); fallbackEdit.current = undefined;
 		if (draftTarget) storedDraft.update({ edit: undefined });
@@ -158,7 +160,11 @@ export function ChatView({
 			{state.lastOutcome?.reason === "manual" && !state.messages.some((message) => message.role === "user" && `turn:${message.id}` === state.lastOutcome?.turnId) && <div className="turn-outcome manual" role="status">{outcomeLabel("manual")}<Button disabled={continuing || state.stopping} onClick={() => void continueRun()}>继续</Button></div>}
 			{draftTarget && storedDraft.notice && <div className="draft-notice" role="status">{storedDraft.notice}{storedDraft.canRetry && <Button variant="ghost" onClick={storedDraft.retry}>重试保存</Button>}</div>}
 			<Composer
-				disabled={(!!draftTarget && !storedDraft.ready) || !connected || state.stopping || editPending || (!state.isStreaming && pending) || !state.model || !state.availableModels.length}
+				allowQueue={capabilities.queue}
+				allowSteer={capabilities.steer}
+				allowModelSelection={capabilities.modelSelection}
+				allowCommands={capabilities.commands}
+				disabled={(state.isStreaming && !capabilities.queue && !(capabilities.steer && state.activeRun?.turnId)) || (!!draftTarget && !storedDraft.ready) || !connected || state.stopping || editPending || ((capabilities.steer || !state.isStreaming) && pending) || !state.model || !state.availableModels.length}
 				missingAttachments={draftTarget ? storedDraft.attachments.filter((item) => item.body === undefined) : undefined}
 				onRemoveMissing={storedDraft.removeMissing}
 				streaming={state.isStreaming}

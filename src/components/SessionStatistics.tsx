@@ -103,6 +103,7 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 		: "当前筛选没有记录。";
 
 	return <section className="settings-page statistics-page" aria-labelledby="statistics-title" aria-busy={loading}>
+		{chats.some(chat => chat.engine === "codex") && <p className="settings-row-hint">Codex 对话暂不计入请求与费用汇总；当前上下文用量可在对话中查看。</p>}
 		<header className="statistics-header">
 			<div className="statistics-heading"><h2 id="statistics-title">对话统计</h2>
 				<Button variant="secondary" size="compact" disabled={loading} onClick={() => setRevision((value) => value + 1)}><Icon name="refresh" size={14} />刷新</Button></div>

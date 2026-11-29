@@ -1,6 +1,8 @@
 import type { ChatMessage } from "./types";
 import type { Conversation } from "./workspace";
 
+export const historyReference = (chat: Pick<Conversation, "sessionFile" | "engine" | "codexThreadId">) => chat.engine === "codex" ? chat.codexThreadId : chat.sessionFile;
+
 export interface HistoryMessage { entryId?: string; role: "user" | "assistant"; text: string; timestamp?: string | number | null }
 export interface HistoryProjection { version: string; messages: HistoryMessage[]; unchanged?: boolean }
 export interface MessageLocation { chatId: string; sessionFile?: string; version: string; entryId?: string; fingerprint: string; occurrence: number; occurrences: number; query: string }
@@ -31,7 +33,7 @@ export function mergeHistory(history: readonly HistoryMessage[], runtime: readon
 	}
 	return result;
 }
-export function bodyMatches(chat: Pick<Conversation, "id" | "sessionFile">, projection: HistoryProjection, query: string): BodyMatch[] {
+export function bodyMatches(chat: Pick<Conversation, "id" | "sessionFile" | "engine" | "codexThreadId">, projection: HistoryProjection, query: string): BodyMatch[] {
 	const needle = query.trim().toLocaleLowerCase();
 	if (!needle) return [];
 	const found = projection.messages.flatMap((message) => {
@@ -44,7 +46,7 @@ export function bodyMatches(chat: Pick<Conversation, "id" | "sessionFile">, proj
 	return found.map(({ message, index, key }) => {
 		const occurrence = seen.get(key) ?? 0;
 		seen.set(key, occurrence + 1);
-		return { location: { chatId: chat.id, sessionFile: chat.sessionFile, version: projection.version, entryId: message.entryId, fingerprint: key, occurrence, occurrences: counts.get(key)!, query }, snippet: `${index > 48 ? "…" : ""}${message.text.slice(Math.max(0, index - 48), index + needle.length + 80)}${index + needle.length + 80 < message.text.length ? "…" : ""}` };
+		return { location: { chatId: chat.id, sessionFile: historyReference(chat), version: projection.version, entryId: message.entryId, fingerprint: key, occurrence, occurrences: counts.get(key)!, query }, snippet: `${index > 48 ? "…" : ""}${message.text.slice(Math.max(0, index - 48), index + needle.length + 80)}${index + needle.length + 80 < message.text.length ? "…" : ""}` };
 	});
 }
 export function locateMessage(messages: readonly HistoryMessage[], location: MessageLocation): number | undefined {
@@ -69,10 +71,10 @@ export class HistorySearch {
 	private maxBytes: number;
 	constructor(load: (chat: Conversation, knownVersion?: string) => Promise<HistoryProjection>, maxEntries = 50, maxBytes = 20 * 1024 * 1024) { this.load = load; this.maxEntries = maxEntries; this.maxBytes = maxBytes; }
 	cancel() { this.generation++; }
-	prune(chats: readonly Conversation[]) { const valid = this.valid = new Set(chats.map((chat) => `${chat.id}:${chat.sessionFile ?? ""}`)); for (const key of this.cache.keys()) if (!valid.has(key)) this.cache.delete(key); for (const key of this.issued.keys()) if (!valid.has(key)) this.issued.set(key, this.issued.get(key)! + 1); this.cancel(); }
+	prune(chats: readonly Conversation[]) { const valid = this.valid = new Set(chats.map((chat) => `${chat.id}:${historyReference(chat) ?? ""}`)); for (const key of this.cache.keys()) if (!valid.has(key)) this.cache.delete(key); for (const key of this.issued.keys()) if (!valid.has(key)) this.issued.set(key, this.issued.get(key)! + 1); this.cancel(); }
 	get cacheSize() { return this.cache.size; }
 	async history(chat: Conversation, fresh = false): Promise<HistoryProjection> {
-		const key = `${chat.id}:${chat.sessionFile ?? ""}`, cached = this.cache.get(key);
+		const key = `${chat.id}:${historyReference(chat) ?? ""}`, cached = this.cache.get(key);
 		const issued = (this.issued.get(key) ?? 0) + 1; this.issued.set(key, issued);
 		if (this.active >= 2) await new Promise<void>((resolve) => this.queue.push(resolve));
 		else this.active++;
@@ -91,7 +93,7 @@ export class HistorySearch {
 	async search(chats: readonly Conversation[], query: string, runtime: ReadonlyMap<string, readonly ChatMessage[]>, progress: (value: SearchProgress) => void): Promise<void> {
 		const generation = ++this.generation;
 		const result: SearchProgress = { matches: [], scanned: 0, total: chats.length, failures: [], loading: true };
-		const ordered = [...chats].sort((a, b) => Number(this.cache.has(`${b.id}:${b.sessionFile ?? ""}`)) - Number(this.cache.has(`${a.id}:${a.sessionFile ?? ""}`)));
+		const ordered = [...chats].sort((a, b) => Number(this.cache.has(`${b.id}:${historyReference(b) ?? ""}`)) - Number(this.cache.has(`${a.id}:${historyReference(a) ?? ""}`)));
 		let cursor = 0;
 		let publishedAt = -Infinity;
 		const publish = (force = false) => { const now = performance.now(); if (generation === this.generation && (force || now - publishedAt >= 50)) { publishedAt = now; progress({ ...result, matches: [...result.matches], failures: [...result.failures] }); } };
@@ -100,7 +102,7 @@ export class HistorySearch {
 			while (generation === this.generation && cursor < chats.length) {
 				const chat = ordered[cursor++];
 				let history: HistoryProjection = { version: "runtime", messages: [] };
-				try { if (chat.sessionFile) history = await this.history(chat); }
+				try { if (historyReference(chat)) history = await this.history(chat); }
 				catch { result.failures.push(chat.id); }
 				if (generation !== this.generation) return;
 				history = { ...history, messages: mergeHistory(history.messages, runtimeHistory(runtime.get(chat.id) ?? [])) };

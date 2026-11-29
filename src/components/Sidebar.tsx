@@ -106,7 +106,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	const search = searchQuery ?? localSearch;
 	const setSearch = (value: string) => { setLocalSearch(value); onSearch?.(value); setResultLimit(200); };
 	const [editing, setEditing] = useState<{ id: string; kind: "chat" | "project"; text: string; scope?: string }>();
-	const [deleting, setDeleting] = useState<{ id: string; kind: "chat" | "purge"; name: string; hasFile?: boolean }>();
+	const [deleting, setDeleting] = useState<{ id: string; kind: "chat" | "purge"; name: string; hasFile?: boolean; codex?: boolean }>();
 	const [removingProject, setRemovingProject] = useState<{ id: string; name: string; chatCount: number; sessionCount: number }>();
 	const [selecting, setSelecting] = useState(false);
 	const [bulkIds, setBulkIds] = useState<Set<string>>(() => new Set());
@@ -311,11 +311,11 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(search.toLowerCase()) || chats.some((chat) => chat.projectId === project.id && chat.title.toLowerCase().includes(search.toLowerCase()))), [projects, chats, search]);
 	return (
 		<aside className="sidebar" aria-label="项目与对话导航" data-connected={connected}>
-			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? "永久删除对话" : "删除对话"} description={deleting.kind === "purge" ? `永久删除 ${deleting.name}？${deleting.hasFile ? "将直接删除会话目录中的对话文件，无法恢复。" : "该对话还没有会话文件，只会移除侧栏索引。"}` : `从侧栏删除 ${deleting.name} 及其专用浏览器登录数据，会话文件会保留。`} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
+			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? "永久删除对话" : "删除对话"} description={deleting.kind === "purge" ? `永久删除 ${deleting.name}？${deleting.codex ? "仅移除 Skiff 索引，Codex 历史仍会保留。" : deleting.hasFile ? "将直接删除会话目录中的对话文件，无法恢复。" : "该对话还没有会话文件，只会移除侧栏索引。"}` : `从侧栏删除 ${deleting.name} 及其专用浏览器登录数据，会话文件会保留。`} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
 			{removingProject && <ProjectRemoveDialog name={removingProject.name} chatCount={removingProject.chatCount} sessionCount={removingProject.sessionCount} onHide={() => onHideProject(removingProject.id)} onPurge={() => void onPurgeProject(removingProject.id)} onClose={() => setRemovingProject(undefined)} />}
 			{bulkDeleting && <Dialog className="project-dialog" aria-label="批量删除对话" onClose={() => setBulkDeleting(false)}>
 				<div className="dialog-heading"><h2>删除 {bulkCount} 个对话</h2><IconButton aria-label="关闭批量删除确认" onClick={() => setBulkDeleting(false)}><Icon name="close" /></IconButton></div>
-				<p>从侧栏移除：删除侧栏索引及专用浏览器登录数据，会话文件保留。永久删除：同时删除会话目录中的对话文件，无法恢复。</p>
+				<p>从侧栏移除：删除侧栏索引及专用浏览器登录数据，会话文件保留。永久删除：同时删除 pi 对话文件，无法恢复。Codex 对话仅移除 Skiff 索引，其历史仍会保留。</p>
 				<div className="dialog-actions">
 					<Button aria-label="取消批量删除" onClick={() => setBulkDeleting(false)}>取消</Button>
 					<Button disabled={bulkActionsDisabled} title={bulkHint} aria-label="从侧栏移除所选对话" onClick={() => { setBulkDeleting(false); bulkRemove(); }}>从侧栏移除</Button>
@@ -410,7 +410,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 				<button disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { onArchiveChat(menu.chatId); closeMenu(); }}><Icon name="archive" size={14} />归档</button>
 				<div className="sidebar-menu-divider" role="separator" />
 				<button disabled={disabled} onClick={() => { setDeleting({ id: menu.chatId, kind: "chat", name: menuChat.title }); closeMenu(); }}><Icon name="close" size={14} />从侧栏移除</button>
-				<button className="danger" disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { setDeleting({ id: menu.chatId, kind: "purge", name: menuChat.title, hasFile: !!menuChat.sessionFile && menuChat.hasMessages }); closeMenu(); }}><Icon name="trash" size={14} />永久删除</button>
+				<button className="danger" disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { setDeleting({ id: menu.chatId, kind: "purge", name: menuChat.title, codex: menuChat.engine === "codex", hasFile: !!menuChat.sessionFile && menuChat.hasMessages }); closeMenu(); }}><Icon name="trash" size={14} />永久删除</button>
 			</div>}
 			{menu?.kind === "project" && menuProject && <div className="sidebar-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu" aria-label={`项目 ${menuProject.name}`}>
 				<button disabled={disabled} onClick={() => { startEdit({ id: menuProject.id, kind: "project", text: menuProject.name }); closeMenu(); }}><Icon name="edit" size={14} />重命名项目</button>

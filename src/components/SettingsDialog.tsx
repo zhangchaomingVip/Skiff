@@ -17,6 +17,7 @@ import { FontSettings } from "./FontSettings";
 import { BrowserSettings } from "./BrowserSettings";
 import { ImageGenerationSettings } from "./ImageGenerationSettings";
 import { VideoGenerationSettings } from "./VideoGenerationSettings";
+import { CodexSettings } from "./CodexSettings";
 import { AboutSettings } from "./AboutSettings";
 import type { GenerationStudio } from "../workbench/useGenerationStudio";
 
@@ -159,7 +160,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 					<FontSettings />
 				</section>}
 				{category === "websearch" && <section className="settings-page" aria-labelledby="websearch-title"><WebSearchSettings search={search} /></section>}
-				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
+				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><CodexSettings /><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
 				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}
 				{category === "about" && <AboutSettings />}
 				{category === "archives" && <section className="settings-page" aria-labelledby="archives-title"><h2 id="archives-title">已归档对话</h2><ArchivedSessions {...archives} busy={archives.busy || !!restrictions.archives} /></section>}

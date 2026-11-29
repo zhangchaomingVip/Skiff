@@ -37,6 +37,12 @@ import { testImage } from "./imageFixture.mjs";
 import { createSharedConnectionScenario, verifySharedConnections } from "./shared-connections.cdp.mjs";
 import { retiredPromptMarker, verifyReadOnlyPrompt } from "./readonly-prompt.cdp.mjs";
 
+import { codexFixture } from "./codex.fixture.mjs";
+import { verifyCodex } from "./codex.cdp.mjs";
+const occupied = await fetch("http://127.0.0.1:9222/json/version").then(response => response.ok).catch(() => false);
+if (occupied) throw new Error("CDP 9222 已被占用；未启动或连接任何桌面进程。请先结束占用该端口的测试。 ");
+const codexOnly = process.argv.includes("--codex");
+const codexScenario = codexOnly ? await codexFixture() : undefined;
 const CDP_PORT = 9222;
 const modelPickerOnly = process.argv.includes("--model-picker");
 const statisticsOnly = process.argv.includes("--statistics");
@@ -159,11 +165,12 @@ const providerConfig = {
 	}],
 	usdCnyRate: 7.2,
 };
+if (codexOnly) providerConfig.relays = [];
 await writeFile(join(agentDir, "skiff-families.json"), JSON.stringify(providerConfig, null, "\t"));
 if (retryOnly) await writeFile(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: true, maxRetries: 5, baseDelayMs: 250, maxAgentDelayMs: 1000, provider: { maxRetries: 0 } } }));
 
 // --- 拉起桌面 dev 实例（CDP 调试端口 + 临时数据目录）----------------------------
-const env = { ...process.env, PI_CODING_AGENT_DIR: agentDir, SKIFF_GENERATION_DIR: join(root, "generation"), SKIFF_BROWSER_DATA_DIR: join(root, "browsers"), WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT} --enable-automation` };
+const env = { ...process.env, ...(codexScenario ? { CODEX_HOME: codexScenario.home } : {}), PI_CODING_AGENT_DIR: agentDir, SKIFF_GENERATION_DIR: join(root, "generation"), SKIFF_BROWSER_DATA_DIR: join(root, "browsers"), WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT} --enable-automation` };
 // Optional already-built debug binary, for verification while a developer's
 // Vite/Tauri instance owns port 1420. Copy it and isolate WebView2 storage so
 // neither its executable nor its workspace can be affected by this run.
@@ -188,6 +195,7 @@ const writeArtifacts = async () => {
 const cleanup = async () => {
 	await new Promise((resolve) => { execFile("taskkill", ["/PID", String(dev.pid), "/T", "/F"], () => resolve()); });
 	server.close();
+	await codexScenario?.close();
 	browserScenario?.close();
 	await rm(root, { recursive: true, force: true }).catch(() => {});
 	await writeArtifacts();
@@ -212,7 +220,7 @@ try {
 	console.log("CDP 端点已就绪，正在附身窗口…");
 
 	browser = await chromium.connectOverCDP(cdpUrl);
-	if (browserOnly || imagesOnly || videosOnly || statisticsOnly || sharedConnectionsOnly || readOnlyPrompt) {
+	if (codexOnly || browserOnly || imagesOnly || videosOnly || statisticsOnly || sharedConnectionsOnly || readOnlyPrompt) {
 		const diagnostic = await browser.newBrowserCDPSession();
 		const { arguments: browserArguments } = await diagnostic.send("Browser.getBrowserCommandLine");
 		const profileArgument = browserArguments.find((argument) => argument.startsWith("--user-data-dir="));
@@ -242,8 +250,8 @@ try {
 	// 预置工程与聊天，再重载，让应用带着工作区启动。
 	const seed = {
 		version: 1,
-		projects: [{ id: "p-cdp", name: "Skiff 源码", path: repoRoot }],
-		chats: [{ id: "c-cdp", projectId: "p-cdp", title: "CDP 全链路验证", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false }],
+		projects: [{ id: "p-cdp", name: "Skiff 源码", path: codexScenario?.root ?? repoRoot }],
+		chats: [{ id: "c-cdp", ...(codexOnly ? { engine: "codex" } : {}), projectId: "p-cdp", title: "CDP 全链路验证", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false }],
 		activeId: "c-cdp",
 	};
 	if (statisticsOnly) await seedSessionStatistics(root, agentDir, seed);
@@ -253,6 +261,8 @@ try {
 	}, { value: seed, retiredPromptMarker });
 	await page.reload({ waitUntil: "domcontentloaded" });
 
+	// Empty Codex conversations use Codex configuration without a Skiff relay.
+	if (!codexOnly) {
 	// 空会话直接进入聊天视图，通过模型选择器选择测试模型后开始。
 	await page.waitForSelector(".composer-input", { timeout: 60_000 });
 	try {
@@ -269,9 +279,13 @@ try {
 		return chat.selectedModel?.id === modelId;
 	}, MODEL_ID);
 	console.log("已在模型选择器选择测试模型，等待聊天视图…");
+	}
 
 	await page.waitForSelector(".composer-input", { timeout: 60_000 });
-	if (sharedConnectionsOnly) {
+	if (codexOnly) {
+		await verifyCodex(page, codexScenario, artifacts);
+		assert.deepEqual(pageErrors, []);
+	} else if (sharedConnectionsOnly) {
 		await page.fill(".composer-input", "验证共用连接前的普通聊天。");
 		await page.click(".send-btn");
 		await page.waitForFunction((reply) => document.body.innerText.includes(reply), REPLY, { timeout: 90000 });
@@ -353,12 +367,12 @@ try {
 			return workspace.chats.find((chat) => chat.id === workspace.activeId)?.turnPerformances?.some((receipt) => receipt?.decodeMs > 0);
 		});
 		await page.getByRole("button", { name: "航行台", exact: true }).click();
-		const performanceReading = { speed: await page.locator(".voyage-weather-speed strong").textContent(), timing: await page.locator(".voyage-weather-speed p").textContent() };
+		const performanceReading = { speed: await page.locator(".voyage-weather-speed strong").textContent(), timing: await page.locator(".voyage-weather-speed p > span").first().textContent() };
 		assert.notEqual(performanceReading.speed, "—");
 		await page.reload({ waitUntil: "domcontentloaded" });
 		await page.waitForSelector(".composer-input", { timeout: 60_000 });
 		await page.getByRole("button", { name: "航行台", exact: true }).click();
-		await page.waitForFunction((expected) => document.querySelector(".voyage-weather-speed strong")?.textContent === expected.speed && document.querySelector(".voyage-weather-speed p")?.textContent === expected.timing, performanceReading);
+		await page.waitForFunction((expected) => document.querySelector(".voyage-weather-speed strong")?.textContent === expected.speed && document.querySelector(".voyage-weather-speed p > span")?.textContent === expected.timing, performanceReading);
 		console.log("性能记录验证通过：首字延迟与平均解码航速在 WebView 重载和真实 pi 历史恢复后保持一致。");
 
 	}

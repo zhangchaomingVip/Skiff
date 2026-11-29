@@ -15,6 +15,8 @@ import { attachHistoricalPerformances, performancesForMessages, type TurnPerform
 import type { ProvidersConfig } from "./useProviders";
 
 export interface SessionTarget {
+	engine?: "pi" | "codex";
+	codexThreadId?: string;
 	id: string;
 	cwd: string;
 	sessionFile?: string;

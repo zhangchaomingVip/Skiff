@@ -1,0 +1,53 @@
+// Test-only app-server protocol; no CLI or model calls.
+export function installMockCodex(emit) {
+	const processes = new Map(), threads = new Map();
+	return {
+		handles: (command, args) => command.startsWith("codex_") || ((command === "rpc_send" || command === "rpc_stop") && processes.has(args.instanceId)),
+		async invoke(command, args) {
+			if (command === "codex_status") return "codex-cli 0.163.0 (preview)";
+			if (command === "codex_start") { processes.set(args.instanceId, {}); return; }
+			const process = processes.get(args.instanceId);
+			if (command === "rpc_stop") { clearTimeout(process.timer); processes.delete(args.instanceId); return; }
+			const request = JSON.parse(args.message);
+			const reply = result => emit(args.instanceId, { id: request.id, result });
+			const event = (method, params) => emit(args.instanceId, { method, params: { threadId: process.thread?.id, ...params } });
+			if (request.result) { event("serverRequest/resolved", { requestId: request.id }); process.finish?.(); return; }
+			switch (request.method) {
+				case "initialize": reply({ userAgent: "mock-codex" }); break;
+				case "initialized": break;
+				case "account/read": reply({ account: { type: "chatgpt" }, requiresOpenaiAuth: true }); break;
+				case "thread/start": { const thread = { id: crypto.randomUUID(), turns: [] }; threads.set(thread.id, thread); process.thread = thread; reply({ thread, model: "gpt-5.4", modelProvider: "openai" }); break; }
+				case "thread/resume": case "thread/read": { const thread = threads.get(request.params.threadId); process.thread = thread; reply({ thread, model: "gpt-5.4", modelProvider: "openai" }); break; }
+				case "turn/start": {
+					const turn = { id: crypto.randomUUID(), status: "inProgress", items: [], itemsView: "full" }; process.turn = turn; process.thread.turns.push(turn);
+					reply({ turn }); event("turn/started", { turn });
+					const user = { id: crypto.randomUUID(), type: "userMessage", content: request.params.input }; turn.items.push(user); event("item/completed", { turnId: turn.id, item: user });
+					process.finish = () => {
+						if (!processes.has(args.instanceId)) return;
+						const item = { id: crypto.randomUUID(), type: "agentMessage", text: "Codex 预览回复：已收到任务。" }; turn.items.push(item);
+						event("item/started", { turnId: turn.id, item: { ...item, text: "" } }); event("item/agentMessage/delta", { turnId: turn.id, itemId: item.id, delta: item.text }); event("item/completed", { turnId: turn.id, item });
+						turn.status = "completed"; event("turn/completed", { turn });
+					};
+					const text = JSON.stringify(request.params.input);
+					if (text.includes("APPROVAL")) emit(args.instanceId, { id: "approval-preview", method: "item/commandExecution/requestApproval", params: { threadId: process.thread.id, turnId: turn.id, command: "Write-Output preview", availableDecisions: ["accept", "decline", "cancel"] } });
+					else if (text.includes("QUESTION")) emit(args.instanceId, { id: 8, method: "item/tool/requestUserInput", params: { threadId: process.thread.id, turnId: turn.id, questions: [{ id: "style", question: "选择输出格式", options: [{ label: "表格" }, { label: "文字" }] }, { id: "note", question: "补充要求", options: [] }] } });
+					else if (!text.includes("WAIT")) process.timer = setTimeout(process.finish, 80);
+					break;
+				}
+				case "turn/steer": {
+					const text = JSON.stringify(request.params.input);
+					if (text.includes("INTERNAL_ERROR")) { emit(args.instanceId, { id: request.id, error: { code: -32603, message: "mock internal steer error" } }); process.timer = setTimeout(process.finish, 80); break; }
+					if (text.includes("RACE_END")) process.finish();
+					if (process.turn?.status !== "inProgress" || process.turn.id !== request.params.expectedTurnId) { emit(args.instanceId, { id: request.id, error: { code: -32600, message: "no active turn to steer" } }); break; }
+					const user = { id: crypto.randomUUID(), type: "userMessage", content: request.params.input };
+					process.turn.items.push(user); reply({ turnId: process.turn.id });
+					event("item/completed", { turnId: process.turn.id, item: user });
+					if (!text.includes("KEEP_RUNNING")) process.timer = setTimeout(process.finish, 80);
+					break;
+				}
+				case "turn/interrupt": clearTimeout(process.timer); process.turn.status = "interrupted"; reply({}); event("turn/completed", { turn: process.turn }); break;
+				default: emit(args.instanceId, { id: request.id, error: { code: -32601, message: "Unsupported mock method" } });
+			}
+		},
+	};
+}

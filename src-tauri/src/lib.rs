@@ -8,6 +8,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
+mod codex;
 mod agent_docs;
 mod provider_config;
 mod providers;
@@ -22,9 +23,10 @@ mod service_connection;
 mod video_generation;
 mod design_assets;
 
-/// One spawned `pi --mode rpc` session. `child` is kept only so we can kill it
+/// One spawned engine process. `child` is kept only so we can kill it
 /// on stop; `stdin` is shared with the reader threads so we can write lines.
 struct Proc {
+	codex_chat_id: Option<String>,
 	child: Mutex<Child>,
 	stdin: Arc<Mutex<ChildStdin>>,
 	browser_lease: Option<browser::AgentLease>,
@@ -319,7 +321,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 	let previous = sessions
 		.lock()
 		.map_err(|_| "session lock poisoned".to_string())?
-		.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease });
+		.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease, codex_chat_id: None });
 	if let Some(previous) = previous { terminate_process(previous)?; }
 
 	Ok(())
@@ -639,6 +641,7 @@ pub fn run() {
 		// Native folder picker for the add-project dialog.
 		.plugin(tauri_plugin_dialog::init())
 		.invoke_handler(tauri::generate_handler![
+			codex::codex_start, codex::codex_status,
 			rpc_start,
 			rpc_send,
 			rpc_stop,
@@ -711,7 +714,7 @@ mod tests {
 		let mut command = Command::new("cat");
 		let mut child = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
 		let stdin = Arc::new(Mutex::new(child.stdin.take().unwrap()));
-		let sessions = Arc::new(Mutex::new(HashMap::from([("test".to_string(), Proc { child: Mutex::new(child), stdin: Arc::clone(&stdin), browser_lease: None })])));
+		let sessions = Arc::new(Mutex::new(HashMap::from([("test".to_string(), Proc { child: Mutex::new(child), stdin: Arc::clone(&stdin), browser_lease: None, codex_chat_id: None })])));
 		let input = session_stdin(&sessions, "test").unwrap();
 		assert!(sessions.try_lock().is_ok());
 		let locked_input = input.lock().unwrap();

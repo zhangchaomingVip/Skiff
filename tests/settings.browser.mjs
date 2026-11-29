@@ -281,15 +281,15 @@ try {
 		assert.equal(await page.locator(".settings-trigger").evaluate((el) => el === document.activeElement), true, "Narrow return target is the activity rail settings entry");
 	}
 
-	// Active generation allows appearance/help while protecting configuration.
+	// Configuration remains editable during a run; changes apply on reconnect.
 	await page.setViewportSize({ width: 1100, height: 750 });
 	await page.goto(`${origin}/tests/preview.html?fixture=archive&theme=light`); await ready();
 	await input.fill("运行中设置验证"); await input.press("Enter");
 	await page.getByRole("button", { name: "停止生成", exact: true }).waitFor();
 	await page.evaluate(() => { for (const process of window.skiffPreview.processes.values()) clearTimeout(process.timer); });
 	await open();
-	assert.equal(await button("供应商").isDisabled(), true);
-	assert.equal(await button("系统提示词").isDisabled(), true);
+	assert.equal(await button("供应商").isDisabled(), false);
+	assert.equal(await button("对话").isDisabled(), false);
 	await assertNoDisabledFrame(button("供应商"));
 	await button("深色").click();
 	await assertNoDisabledFrame(button("供应商"));

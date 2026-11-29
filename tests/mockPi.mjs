@@ -1,3 +1,4 @@
+import { installMockCodex } from "./mockCodex.mjs";
 // Test-only Tauri bridge. Never imported by the application entry point.
 import { gitHistoryFixture } from "./gitHistoryFixture.mjs";
 import { installMockBrowser } from "./mockBrowser.mjs";
@@ -131,6 +132,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			if (listener.event === `rpc://${instanceId}`) callbacks.get(listener.handler)?.({ payload: JSON.stringify(event) });
 		}
 	};
+	const codex = installMockCodex(emit);
 	target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => {
 		callbacks.delete(listeners.get(id)?.handler);
 		listeners.delete(id);
@@ -139,6 +141,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		transformCallback(callback) { const id = ++sequence; callbacks.set(id, callback); return id; },
 		unregisterCallback(id) { callbacks.delete(id); },
 		async invoke(command, args) {
+			if (codex.handles(command, args)) return codex.invoke(command, args);
 			if (command === "read_system_prompt") return { content: "", sections: [
 				{ name: "preamble", text: "你是 Skiff 桌面助手。这是测试预览的指令快照。" },
 				{ name: "rules", text: "先阅读相关文件，再进行修改；完成后验证结果。" },

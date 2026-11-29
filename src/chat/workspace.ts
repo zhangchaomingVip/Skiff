@@ -24,6 +24,8 @@ export const MAX_PROJECTS = 20;
 export const projectPathKey = (value: string) => /^[a-z]:[\\/]|^\\\\/i.test(value) ? value.replaceAll("/", "\\").toLowerCase().replace(/\\+$/, "") : value.replace(/\/+$/, "");
 
 export interface Conversation {
+	engine?: "pi" | "codex";
+	codexThreadId?: string;
 	id: string;
 	projectId: string;
 	title: string;
@@ -99,6 +101,8 @@ export function normalizeWorkspace(value: unknown): Workspace | null {
 		if (!workspace.chats.some((c) => c.id === workspace.activeId)) return null;
 		for (const project of workspace.projects) if (project.hiddenAt !== undefined && (typeof project.hiddenAt !== "number" || !Number.isFinite(project.hiddenAt))) delete project.hiddenAt;
 		for (const chat of workspace.chats) {
+			if (chat.engine !== undefined && chat.engine !== "pi" && chat.engine !== "codex") return null;
+			if (chat.codexThreadId !== undefined && typeof chat.codexThreadId !== "string") return null;
 			const selected = normalizeSelectedModel(chat.selectedModel);
 			if (selected) chat.selectedModel = selected; else delete chat.selectedModel;
 			const snapshots = normalizeRouteSnapshots(chat.routeSnapshots);
@@ -287,7 +291,7 @@ export function useWorkspace() {
 		setWorkspace((w) => {
 			if (!w) return w;
 			const draft = w.chats.find((c) => c.id === w.activeId && c.projectId === projectId && !c.hasMessages && !c.hasDraft && !hasDraft(drafts.get(c.id)) && !isArchived(c) && !unavailableDraftIds?.has(c.id));
-			const chat = draft ? { ...draft, ...(selectedModel ? { selectedModel } : {}) } : { ...newChat(projectId), ...(selectedModel ? { selectedModel } : {}) };
+			const chat = draft ? { ...draft, engine: "pi" as const, codexThreadId: undefined, ...(selectedModel ? { selectedModel } : {}) } : { ...newChat(projectId), ...(selectedModel ? { selectedModel } : {}) };
 			return { ...w, chats: draft ? w.chats.map((item) => item.id === draft.id ? chat : item) : [...w.chats, chat], activeId: chat.id };
 		});
 	};

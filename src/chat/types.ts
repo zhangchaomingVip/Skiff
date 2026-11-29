@@ -96,7 +96,7 @@ export interface Notice {
 	text: string;
 }
 
-export type ContextUsageSource = "pi" | "last-request" | "local-estimate" | "unknown";
+export type ContextUsageSource = "pi" | "codex" | "last-request" | "local-estimate" | "unknown";
 
 /** A snapshot of the current context, deliberately separate from cumulative usage. */
 export interface ContextUsage {
@@ -111,6 +111,7 @@ export interface ContextUsage {
 }
 
 export interface SessionState {
+	engine?: "pi" | "codex";
 	/** Retry events stay beside the failed attempt for the current run. */
 	retryAttempts?: { id: string; afterMessageId?: string; attempt: number; maxAttempts: number; error: string; status?: "retrying" | "retried" | "recovered" | "failed" | "cancelled" }[];
 	retrying?: boolean;

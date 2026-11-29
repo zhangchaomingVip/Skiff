@@ -9,7 +9,7 @@ export async function verifyReadOnlyPrompt(page, requests, reply, artifacts) {
 	const settings = page.locator(".settings-workspace");
 	await page.getByRole("navigation", { name: "设置分类" }).getByRole("button", { name: "对话", exact: true }).click();
 	await settings.getByRole("heading", { name: "当前对话指令", exact: true }).waitFor();
-	assert.equal(await settings.getByRole("textbox").count(), 0);
+	assert.equal(await settings.locator(".prompt-settings").getByRole("textbox").count(), 0);
 	assert.equal(await settings.getByRole("button", { name: "保存并重启" }).count(), 0);
 	assert.equal(await settings.locator(".prompt-system").evaluate((node) => !!(node.compareDocumentPosition(document.querySelector(".title-model-settings")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
 	await settings.getByRole("button", { name: "查看完整指令", exact: true }).click();

@@ -23,7 +23,7 @@ export type StatisticsTarget = { chatId: string; sessionFile: string; cwd: strin
 
 export function statisticsTargets(chats: readonly Conversation[], projects: readonly Project[]): StatisticsTarget[] {
 	const paths = new Map(projects.map(({ id, path }) => [id, path]));
-	return chats.flatMap(({ id, sessionFile, projectId }) => {
+	return chats.filter(chat => chat.engine !== "codex").flatMap(({ id, sessionFile, projectId }) => {
 		const cwd = paths.get(projectId);
 		return sessionFile && cwd ? [{ chatId: id, sessionFile, cwd }] : [];
 	});

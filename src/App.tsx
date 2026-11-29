@@ -4,7 +4,7 @@ import { useConversationSearch } from "./chat/useConversationSearch";
 import { conversationLabel, conversationTooltip } from "./chat/conversationDisplay";
 import { HistorySearchDialog } from "./components/HistorySearchDialog";
 import { SidebarPresentation } from "./components/SidebarPresentation";
-import { dismissPopovers, Button, IconButton, Tooltip } from "./components/ui";
+import { dismissPopovers, Button, IconButton, Tooltip, Select } from "./components/ui";
 import { BrowserWorkspace } from "./components/BrowserWorkspace";
 import { useBrowserPanel } from "./browser/useBrowserPanel";
 import { browserNative } from "./browser/native";
@@ -259,7 +259,7 @@ export default function App() {
 			setPurgeError(undefined);
 			await browserNative.retireChat(id, true);
 			browserPanel.forget(id);
-			if (chat.hasMessages && chat.sessionFile) {
+			if (chat.engine !== "codex" && chat.hasMessages && chat.sessionFile) {
 				try { await invoke("delete_session_file", { sessionFile: chat.sessionFile }); }
 				catch (error) { setPurgeError(`永久删除失败：${String(error)}`); return; }
 			}
@@ -284,7 +284,7 @@ export default function App() {
 			for (const chat of chats) {
 				try { await browserNative.retireChat(chat.id, true); browserPanel.forget(chat.id); }
 				catch (error) { failures.push(`${chat.title}：${String(error)}`); continue; }
-				if (!chat.hasMessages || !chat.sessionFile) continue;
+				if (chat.engine === "codex" || !chat.hasMessages || !chat.sessionFile) continue;
 				try { await invoke("delete_session_file", { sessionFile: chat.sessionFile }); }
 				catch (error) { failures.push(`${chat.title}：${String(error)}`); }
 			}
@@ -295,7 +295,8 @@ export default function App() {
 		});
 	}, [allChats, library, navigationDisabled, pool.canClose]);
 	const displayModels = useMemo(() => providerConfig.fallback ? state.availableModels : orderedOffers.length ? reconcile(state.model, orderedOffers, state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback]);
-	const displayModel = activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
+	const isCodex = activeChat?.engine === "codex";
+	const displayModel = isCodex ? state.model : activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
 	const pricingModels = useMemo(() => {
 		if (providerConfig.fallback) return state.availableModels;
 		return orderedOffers.map((offer): ModelInfo => ({
@@ -307,7 +308,7 @@ export default function App() {
 		const selected = await actions.setModel(model);
 		if (selected && session.isCurrent() && model.offerId) setRecentOfferIds((ids) => rememberOffer(ids, model.offerId!, validOfferIds));
 	}, [actions, session.isCurrent, validOfferIds]);
-	const displayState = { ...state, model: displayModel, availableModels: displayModels };
+	const displayState = { ...state, model: displayModel, availableModels: isCodex ? state.availableModels : displayModels };
 
 	const selectChat = useCallback((id: string) => {
 		if (navigationDisabled) return;
@@ -366,7 +367,7 @@ export default function App() {
 
 	const send = async (text: string, images?: ImageAttachment[], delivery?: Delivery) => {
 		if (!activeChat || lifecycleLock.current) return false;
-		if (!providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
+		if (!isCodex && !providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
 		const accepted = await actions.prompt(text, images, delivery);
 		if (accepted && displayModel?.offerId) pendingRecentOffer.current = { id: displayModel.offerId, assistantCount: state.messages.filter((message) => message.role === "assistant").length };
 		if (accepted) library.updateChat(activeChat.id, { updatedAt: Date.now() });
@@ -414,11 +415,11 @@ export default function App() {
 	const modelContext = useMemo(() => ({
 		configurationHint: session.modelBlocked,
 		models: displayModels,
-		pricingModels,
+		pricingModels: isCodex ? [] : pricingModels,
 		current: displayModel,
 		select: selectModel,
 		manage: () => openSettings("providers"),
-	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked]);
+	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked, isCodex]);
 
 	// The header belongs to the chat column so the rail divider can run from the
 	// title bar to the bottom edge, the way Codex splits its panes. The folder mark
@@ -431,9 +432,10 @@ export default function App() {
 				<div className="header-title-row"><span title={activeChat ? conversationTooltip(activeChat) : undefined}>{activeChat ? conversationLabel(activeChat) : "新对话"}</span></div>
 			</div>
 			<div className="header-actions">
+				{activeChat && <Select aria-label="对话引擎" value={activeChat.engine ?? "pi"} disabled={activeChat.hasMessages || state.messages.length > 0 || busy || lifecyclePending} onChange={event => { if (!activeChat.hasMessages && !busy) library.updateChat(activeChat.id, { engine: event.target.value as "pi" | "codex", sessionFile: undefined, codexThreadId: undefined }); }}><option value="pi">pi</option><option value="codex">Codex CLI</option></Select>}
 				{busy && <span className="working"><span className="dot busy" />{state.isStreaming ? "运行中" : "等待响应"}</span>}
 				{workspaceMode === "code" && activeChat && <>
-					<Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>
+					{!isCodex && <Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}
 					<Tooltip text="航行台"><IconButton className="voyage-trigger" size="compact" aria-label="航行台" aria-pressed={voyageOpen} onClick={toggleVoyage}><Icon name="gauge" /></IconButton></Tooltip>
 				</>}
 			</div>

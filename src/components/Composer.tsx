@@ -17,6 +17,10 @@ const IMAGE_CAPABILITY_ERROR = "当前模型未启用图片输入，请在模型
 /** Message composer: Enter sends, Shift+Enter inserts a newline. */
 export function Composer({
 	disabled,
+	allowQueue = true,
+	allowSteer = false,
+	allowModelSelection = true,
+	allowCommands = true,
 	streaming,
 	stopping = false,
 	onSend,
@@ -45,6 +49,10 @@ export function Composer({
 	missingAttachments?: Pick<DraftAttachment, "id" | "name">[];
 	onRemoveMissing?: (id: string) => void;
 	recoveryNotice?: string;
+	allowQueue?: boolean;
+	allowSteer?: boolean;
+	allowModelSelection?: boolean;
+	allowCommands?: boolean;
 	disabled: boolean;
 	streaming: boolean;
 	stopping?: boolean;
@@ -87,7 +95,7 @@ export function Composer({
 	const [commandError, setCommandError] = useState(false);
 	const [menuDismissed, setMenuDismissed] = useState(false);
 	const [activeOption, setActiveOption] = useState(0);
-	const slash = /^\/([^\s]*)$/.exec(text);
+	const slash = allowCommands ? /^\/([^\s]*)$/.exec(text) : null;
 	const mention = /(?:^|\s)@([^\n]*)$/.exec(text);
 	const options = commands.filter((command) => command.name.toLowerCase().includes(slash?.[1].toLowerCase() ?? ""));
 	const menuOpen = !menuDismissed && !!(slash || mention);
@@ -108,6 +116,7 @@ export function Composer({
 	const [reading, setReading] = useState(false);
 	const addingRef = useRef(false);
 	const canUseImages = model?.input?.includes("image") ?? false;
+	const imageCapabilityError = allowModelSelection ? IMAGE_CAPABILITY_ERROR : "Codex 对话暂不支持图片附件，请使用文本或 Word 文件。";
 	const hasContent = !!text.trim() || images.length > 0 || files.length > 0;
 	useEffect(() => { setImageError(undefined); }, [model?.provider, model?.id, canUseImages]);
 	const pickAttachments = (replacementId?: string) => { replacementRef.current = replacementId; fileRef.current?.click(); };
@@ -134,11 +143,11 @@ export function Composer({
 	const submit = async () => {
 		const trimmed = text.trim();
 		if ((!trimmed && !images.length && !files.length) || disabled || !!configurationHint || missingAttachments.length > 0 || sendingRef.current || reading) return;
-		if (images.length && !canUseImages) { setImageError(IMAGE_CAPABILITY_ERROR); return; }
+		if (images.length && !canUseImages) { setImageError(imageCapabilityError); return; }
 		sendingRef.current = true;
 		const sentIds = new Set(images.map((image) => image.id));
 		const sentFiles = new Set(files.map((file) => file.id));
-		try { if (await onSend(appendTextFiles(trimmed, files), images, "follow_up")) { if (textRef.current === text) onTextChange(""); updateAttachments(attachmentsRef.current.images.filter((image) => !sentIds.has(image.id)), attachmentsRef.current.files.filter((file) => !sentFiles.has(file.id))); } } finally { sendingRef.current = false; }
+		try { if (await onSend(appendTextFiles(trimmed, files), images, streaming && allowSteer ? "steer" : "follow_up")) { if (textRef.current === text) onTextChange(""); updateAttachments(attachmentsRef.current.images.filter((image) => !sentIds.has(image.id)), attachmentsRef.current.files.filter((file) => !sentFiles.has(file.id))); } } finally { sendingRef.current = false; }
 	};
 
 	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -172,26 +181,27 @@ export function Composer({
 			{files.length > 0 && <div className="text-attachments">{files.map((file) => <div key={file.id}><Icon name={/\.docx$/i.test(file.name) ? "file" : "code"} size={14} /><span>{file.name}</span><button disabled={disabled || sendingRef.current} aria-label={`移除文件 ${file.name}`} onClick={() => updateAttachments(images, files.filter((item) => item.id !== file.id))}><Icon name="close" size={12} /></button></div>)}</div>}
 			{images.length > 0 && <div className="attachment-list">{images.map((image) => <div className="attachment" key={image.id}><button className="image-trigger" aria-label={`放大图片：${image.name}`} onClick={() => setPreviewImage(image)}><img src={`data:${image.mimeType};base64,${image.data}`} alt={image.name} /></button><button className="attachment-remove" aria-label={`移除图片 ${image.name}`} disabled={disabled || sendingRef.current} onClick={() => updateAttachments(images.filter((item) => item.id !== image.id), files)}><Icon name="close" size={12} /></button><span title={image.name}>{image.name}</span></div>)}</div>}
 			{previewImage && <ImageLightbox src={`data:${previewImage.mimeType};base64,${previewImage.data}`} alt={previewImage.name} onClose={() => setPreviewImage(undefined)} />}
-			{(imageError || (images.length > 0 && !canUseImages)) && <p className="attachment-error" role="alert">{imageError ?? IMAGE_CAPABILITY_ERROR}</p>}
+			{(imageError || (images.length > 0 && !canUseImages)) && <p className="attachment-error" role="alert">{imageError ?? imageCapabilityError}</p>}
 			<TextArea
 				appearance="plain"
 				ref={inputRef}
 				className="composer-input"
 				rows={1}
 				value={text}
-				placeholder="描述任务… / 命令 · @文件路径"
+				placeholder={allowCommands ? "描述任务… / 命令 · @文件路径" : "描述任务… @文件路径"}
 				aria-label="对话消息"
 				onChange={(event) => onTextChange(event.target.value)}
 				onKeyDown={onKeyDown}
 				onPaste={(event) => { const selected = Array.from(event.clipboardData.files); if (selected.length) { event.preventDefault(); void addAttachments(selected); } }}
 			/>
-			<div className="composer-bottom"><span className="composer-context"><IconButton  onClick={() => pickAttachments()} disabled={disabled || reading || sendingRef.current} aria-label="添加图片、文本或 Word 文件" title="添加图片、UTF-8 文本或 Word（.docx）文件（支持拖放或粘贴）；Word 提取正文，单个最大 10 MiB"><Icon name="plus" size={20} /></IconButton><ModelMenu models={models} model={model} onModel={onSelectModel} disabled={modelDisabled} thinkingLevel={thinkingLevel} thinkingLevels={thinkingLevels} thinkingDisabled={!connected} onThinkingLevel={onThinkingLevel} />{reading && <span>读取中…</span>}</span><input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.log,.json,.ts,.tsx,.js,.rs,.py,.yaml,.yml,.toml" onChange={(event) => { const replacementId = replacementRef.current; replacementRef.current = undefined; void addAttachments(Array.from(event.target.files ?? []), replacementId); event.target.value = ""; }} /><div className="composer-actions">
-				{streaming && !hasContent ? (
+			<div className="composer-bottom"><span className="composer-context"><IconButton  onClick={() => pickAttachments()} disabled={disabled || reading || sendingRef.current} aria-label="添加图片、文本或 Word 文件" title="添加图片、UTF-8 文本或 Word（.docx）文件（支持拖放或粘贴）；Word 提取正文，单个最大 10 MiB"><Icon name="plus" size={20} /></IconButton>{allowModelSelection ? <ModelMenu models={models} model={model} onModel={onSelectModel} disabled={modelDisabled} thinkingLevel={thinkingLevel} thinkingLevels={thinkingLevels} thinkingDisabled={!connected} onThinkingLevel={onThinkingLevel} /> : <span title="模型由 Codex 配置控制">Codex · {model?.name ?? model?.id ?? "连接中"}</span>}{reading && <span>读取中…</span>}</span><input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.log,.json,.ts,.tsx,.js,.rs,.py,.yaml,.yml,.toml" onChange={(event) => { const replacementId = replacementRef.current; replacementRef.current = undefined; void addAttachments(Array.from(event.target.files ?? []), replacementId); event.target.value = ""; }} /><div className="composer-actions">
+				{streaming && allowSteer && hasContent && <IconButton onClick={onAbort} disabled={stopping || !connected} aria-label="停止生成" title="停止生成（Ctrl+Shift+Backspace）"><Icon name="stop" size={17} /></IconButton>}
+				{streaming && (!hasContent || (!allowQueue && !allowSteer)) ? (
 					<IconButton className="send-btn" variant="primary" size="primary" onClick={onAbort} disabled={stopping || !connected} aria-label="停止生成" title="停止生成（Ctrl+Shift+Backspace）">
 						<Icon name="stop" size={17} />
 					</IconButton>
 				) : (
-					<IconButton className="send-btn" variant="primary" size="primary" onClick={() => void submit()} disabled={disabled || !!configurationHint || missingAttachments.length > 0 || reading || !hasContent || (images.length > 0 && !canUseImages)} aria-label={streaming ? "发送并排队" : "发送消息"} title={missingAttachments.length > 0 ? "请重新添加或移除缺失附件后发送" : streaming ? "发送并排队（Enter）" : "发送消息（Enter）"}>
+					<IconButton className="send-btn" variant="primary" size="primary" onClick={() => void submit()} disabled={disabled || !!configurationHint || missingAttachments.length > 0 || reading || !hasContent || (images.length > 0 && !canUseImages)} aria-label={streaming ? allowSteer ? "插话" : "发送并排队" : "发送消息"} title={missingAttachments.length > 0 ? "请重新添加或移除缺失附件后发送" : streaming ? allowSteer ? "插话到当前任务（Enter）" : "发送并排队（Enter）" : "发送消息（Enter）"}>
 						<Icon name="arrow" size={19} />
 					</IconButton>
 				)}

@@ -69,6 +69,7 @@
 | 编号 | 特性 | 状态 |
 | --- | --- | --- |
 | 025 | [Agent 浏览器](025-agent-browser/DESIGN.md)：A–G 分阶段落地 | 已完成 |
+| 035 | [Codex CLI 引擎接入](035-codex-cli-engine/task.md)：Skiff 界面驱动 app-server，Codex 管理执行与提供商 | 首版完成（Windows / CLI 0.163.0） |
 
 ## 生成与 Design 工作区
 

@@ -40,7 +40,8 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 	let config = await invoke("list_providers");
 	assert.equal(config.version, 7);
 	assert.equal(config.families, undefined, "The retired family layer is gone from the written configuration");
-	assert.ok((await readFile(join(agentDir, "skiff-families.pre-v7.bak.json"), "utf8")).includes('"version": 5'));
+	// The enclosing harness seeds v7 directly; legacy backup creation is covered by Rust migration tests.
+	await assert.rejects(readFile(join(agentDir, "skiff-families.pre-v7.bak.json"), "utf8"), { code: "ENOENT" });
 	const first = config.relays[0];
 	await invoke("save_relay", { relay: first });
 	await invoke("save_relay", { relay: { ...first, id: "local-second", name: "CDP 另一供应商", apiKey: "dummy-second-key", models: first.models.map((model) => ({ ...model, tools: false, streaming: false, reasoning: true, vision: true, thinkingLevels: ["low", "high"], maxTokens: 1024, inputCost: 3, outputCost: 6, legacyProviderKeys: [], legacyRouteIds: [] })) } });
@@ -127,5 +128,5 @@ export async function verifyProviderModels(page, agentDir, requests, modelId, re
 	await page.getByRole("button", { name: "返回工作区", exact: true }).click();
 	await choose("CDP 本地验证"); await waitIdle();
 	assert.deepEqual((await workspace()).routeSnapshots.slice(0, oldSnapshots.length), oldSnapshots);
-	console.log("供应商模型全链路通过：v5 备份迁移、同名模型精确选择、逐模型工具/流式/输出、手动选择重开、停用/恢复、删除及配置加载失败保持选择并阻止发送；历史价格快照未变。");
+	console.log("供应商模型全链路通过：v7 配置保持、同名模型精确选择、逐模型工具/流式/输出、手动选择重开、停用/恢复、删除及配置加载失败保持选择并阻止发送；历史价格快照未变。");
 }
