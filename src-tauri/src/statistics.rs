@@ -85,14 +85,21 @@ struct MediaJob {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Statistics { sessions: Vec<Session>, skipped_sessions: usize, images: Vec<MediaJob>, videos: Vec<MediaJob>, skipped_media: usize }
+pub struct Statistics { sessions: Vec<Session>, skipped_sessions: usize, images: Vec<MediaJob>, videos: Vec<MediaJob>, skipped_media: usize, codex_turns: Vec<crate::codex_usage::TurnUsage> }
 
 #[tauri::command]
-pub async fn read_session_statistics(app: tauri::AppHandle, targets: Vec<Target>) -> Result<Statistics, String> {
-	if targets.len() > 10000 { return Err("会话索引过大".into()); }
+pub async fn read_session_statistics(app: tauri::AppHandle, targets: Vec<Target>, codex_targets: Option<Vec<crate::codex_usage::Target>>) -> Result<Statistics, String> {
+	let codex_targets = codex_targets.unwrap_or_default();
+	if targets.len() + codex_targets.len() > 10000 { return Err("会话索引过大".into()); }
 	let root = crate::get_pi_agent_dir().map(|root| root.join("sessions"));
 	let generation = crate::generation::data_dir(&app).ok();
-	tauri::async_runtime::spawn_blocking(move || read_statistics(root.as_deref(), generation.as_deref(), targets))
+	let usage = crate::codex_usage::data_dir(&app)?;
+	tauri::async_runtime::spawn_blocking(move || {
+		let mut result = read_statistics(root.as_deref(), generation.as_deref(), targets);
+		let (turns, skipped) = crate::codex_usage::read(&usage, &codex_targets);
+		result.codex_turns = turns; result.skipped_sessions += skipped;
+		result
+	})
 		.await.map_err(|_| "无法读取会话统计".into())
 }
 
@@ -117,7 +124,7 @@ fn read_statistics(root: Option<&Path>, generation: Option<&Path>, targets: Vec<
 		read_media(&dir.join(crate::generation::IMAGE_JOBS_DIR), false),
 		read_media(&dir.join(crate::video_generation::VIDEO_JOBS_DIR), true),
 	));
-	Statistics { sessions, skipped_sessions, images, videos, skipped_media: bad_images + bad_videos }
+	Statistics { sessions, skipped_sessions, images, videos, skipped_media: bad_images + bad_videos, codex_turns: Vec::new() }
 }
 
 fn complete_line(reader: &mut impl BufRead, line: &mut Vec<u8>) -> Result<bool, ()> {

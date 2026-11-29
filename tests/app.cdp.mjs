@@ -170,7 +170,7 @@ await writeFile(join(agentDir, "skiff-families.json"), JSON.stringify(providerCo
 if (retryOnly) await writeFile(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: true, maxRetries: 5, baseDelayMs: 250, maxAgentDelayMs: 1000, provider: { maxRetries: 0 } } }));
 
 // --- 拉起桌面 dev 实例（CDP 调试端口 + 临时数据目录）----------------------------
-const env = { ...process.env, ...(codexScenario ? { CODEX_HOME: codexScenario.home } : {}), PI_CODING_AGENT_DIR: agentDir, SKIFF_GENERATION_DIR: join(root, "generation"), SKIFF_BROWSER_DATA_DIR: join(root, "browsers"), WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT} --enable-automation` };
+const env = { ...process.env, ...(codexScenario ? { CODEX_HOME: codexScenario.home } : {}), PI_CODING_AGENT_DIR: agentDir, SKIFF_USAGE_DIR: join(root, "codex-usage"), SKIFF_GENERATION_DIR: join(root, "generation"), SKIFF_BROWSER_DATA_DIR: join(root, "browsers"), WEBVIEW2_USER_DATA_FOLDER: join(root, "webview"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT} --enable-automation` };
 // Optional already-built debug binary, for verification while a developer's
 // Vite/Tauri instance owns port 1420. Copy it and isolate WebView2 storage so
 // neither its executable nor its workspace can be affected by this run.

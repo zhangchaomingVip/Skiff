@@ -29,6 +29,7 @@ export function codexReduce(state: SessionState, event: CodexEvent, now = Date.n
 	const p = event.params;
 	const turn = record(p.turn);
 	const turnId = string(p.turnId) || string(turn.id);
+	if (event.method === "skiff/usageError") return { ...state, notices: [...state.notices.filter(notice => notice.id !== "codex-usage"), { id: "codex-usage", kind: "warning", text: "Codex 用量保存失败，本轮统计可能不完整。" }] };
 	if (event.method === "turn/started") return state.activeRun?.turnId === turnId ? state : { ...state, isStreaming: true, lastError: undefined, lastOutcome: undefined, activeRun: { startedAt: now, turnId }, dialogs: [] };
 	if (event.method === "bridge/exit") return { ...state, isStreaming: false, activeRun: undefined, pendingPrompt: undefined, stopping: false, dialogs: [], lastError: "Codex 连接已断开，请重新连接。", messages: state.messages.map(message => ({ ...message, streaming: false })) };
 	if (event.method === "serverRequest/resolved") return { ...state, dialogs: state.dialogs?.filter(dialog => dialog.id !== JSON.stringify(p.requestId)) };

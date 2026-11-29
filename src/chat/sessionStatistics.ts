@@ -18,7 +18,14 @@ type MediaJob = {
 export type StatisticsProjection = {
 	sessions: { chatId: string; forked: boolean; startedAt?: string | null; requests: RequestRow[] }[];
 	images: MediaJob[]; videos: MediaJob[]; skippedSessions: number; skippedMedia: number;
+	codexTurns?: CodexTurnUsage[];
 };
+export type CodexTurnUsage = {
+	chatId: string; threadId: string; turnId: string; model?: string | null; provider?: string | null;
+	startedAt: number; durationMs?: number | null; status: string; usage?: Tokens | null; complete: boolean;
+};
+export type CodexStatisticsTarget = { chatId: string; threadId: string };
+export const codexStatisticsTargets = (chats: readonly Conversation[]): CodexStatisticsTarget[] => chats.flatMap(chat => chat.engine === "codex" && chat.codexThreadId ? [{ chatId: chat.id, threadId: chat.codexThreadId }] : []);
 export type StatisticsTarget = { chatId: string; sessionFile: string; cwd: string };
 
 export function statisticsTargets(chats: readonly Conversation[], projects: readonly Project[]): StatisticsTarget[] {
@@ -28,15 +35,16 @@ export function statisticsTargets(chats: readonly Conversation[], projects: read
 		return sessionFile && cwd ? [{ chatId: id, sessionFile, cwd }] : [];
 	});
 }
-export const readSessionStatistics = (targets: StatisticsTarget[]) => invoke<StatisticsProjection>("read_session_statistics", { targets });
+export const readSessionStatistics = (targets: StatisticsTarget[], codexTargets: CodexStatisticsTarget[] = []) => invoke<StatisticsProjection>("read_session_statistics", { targets, codexTargets });
 
 export type Dimension = { key: string; label: string };
-export type RecordKind = "request" | "image" | "video";
+export type RecordKind = "request" | "turn" | "image" | "video";
 export type UsageRecord = {
 	id: string; kind: RecordKind; at?: number; project: Dimension; provider: Dimension; model: Dimension;
 	chatTitle?: string; status?: string; tokens?: Tokens; cost?: Partial<Record<Currency, number>>; estimated?: boolean;
+	durationMs?: number; incomplete?: boolean;
 };
-export const kindLabels: Record<RecordKind, string> = { request: "对话请求", image: "图片", video: "视频" };
+export const kindLabels: Record<RecordKind, string> = { request: "Pi 请求", turn: "Codex 轮次", image: "图片", video: "视频" };
 const unknownProject = { key: "unassigned", label: "未归属项目" };
 const tokenCount = (value?: number | null) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 const timestamp = (value?: number | string | null) => {
@@ -95,6 +103,17 @@ export function collectStatistics(data: StatisticsProjection, chats: readonly Co
 				cost: cost && !cost.unconfigured ? cost.totals : undefined, estimated });
 		}
 	}
+	for (const turn of data.codexTurns ?? []) {
+		const chat = byChat.get(turn.chatId);
+		if (!chat || chat.engine !== "codex" || chat.codexThreadId !== turn.threadId) continue;
+		const id = `codex:${JSON.stringify([turn.threadId, turn.turnId])}`;
+		if (seen.has(id)) continue;
+		seen.add(id);
+		result.push({ id, kind: "turn", at: timestamp(turn.startedAt), project: projectIdentity(byProject.get(chat.projectId)),
+			provider: { key: `codex:${turn.provider ?? ""}`, label: `Codex · ${turn.provider || "未知提供商"}` }, model: modelIdentity("turn", turn.model ?? undefined),
+			chatTitle: chat.title, status: turn.status, tokens: turn.usage ? { input: tokenCount(turn.usage.input), output: tokenCount(turn.usage.output), cacheRead: tokenCount(turn.usage.cacheRead), cacheWrite: tokenCount(turn.usage.cacheWrite) } : undefined,
+			durationMs: turn.durationMs ?? undefined, incomplete: !turn.complete });
+	}
 	for (const [kind, jobs] of [["image", data.images], ["video", data.videos]] as const) {
 		for (const job of jobs) {
 			const id = `${kind}:${job.id}`;
@@ -116,13 +135,14 @@ export const cacheHitRate = (tokens: Tokens) => {
 };
 export const showCost = (cost: Partial<Record<Currency, number>> = {}) => formatCosts({ totals: cost, unconfigured: false });
 export type Totals = {
-	request: number; image: number; video: number; usageRows: number; unpriced: number; estimates: number;
+	request: number; turn: number; image: number; video: number; usageRows: number; unpriced: number; estimates: number; incomplete: number;
 	tokens: Tokens; cost: Partial<Record<Currency, number>>;
 };
-const emptyTotals = (): Totals => ({ request: 0, image: 0, video: 0, usageRows: 0, unpriced: 0, estimates: 0, tokens: blankTokens(), cost: {} });
+const emptyTotals = (): Totals => ({ request: 0, turn: 0, image: 0, video: 0, usageRows: 0, unpriced: 0, estimates: 0, incomplete: 0, tokens: blankTokens(), cost: {} });
 function add(totals: Totals, row: UsageRecord) {
 	totals[row.kind] += 1;
-	if (row.kind !== "request") return;
+	if (row.kind !== "request" && row.kind !== "turn") return;
+	if (row.incomplete) totals.incomplete++;
 	if (row.tokens) {
 		totals.usageRows++;
 		for (const key of ["input", "output", "cacheRead", "cacheWrite"] as const) totals.tokens[key] += row.tokens[key];
@@ -164,7 +184,7 @@ export function rangeStart(range: StatisticsRange, now: number) {
 	const start = dayStart(now); start.setDate(start.getDate() - Number(range) + 1);
 	return start.getTime();
 }
-export type StatisticsMetric = "tokens" | "request" | "image" | "video";
+export type StatisticsMetric = "tokens" | "request" | "turn" | "image" | "video";
 const heatLevels = 4;
 /** Bucket a day against the busiest day; zero stays on the empty placeholder. */
 export const heatLevel = (value: number, maximum: number) => !value || !maximum ? 0

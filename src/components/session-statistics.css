@@ -11,6 +11,8 @@
 	.statistics-card { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 	.statistics-kpis { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 	.statistics-kpis[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.statistics-kpis[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+	.statistics-kpis[data-count="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.statistics-card:has(.statistics-trend) .statistics-kpis { border-end-start-radius: 0; border-end-end-radius: 0; }
 	.statistics-stat { background: var(--surface); padding: var(--space-3); min-width: 0; }
 	.statistics-stat dt { font-size: var(--font-size-sm); color: var(--muted); }
@@ -77,9 +79,11 @@
 	.statistics-notice { padding: var(--space-2) var(--space-3); border-inline-start: 2px solid var(--accent); background: var(--subtle); }
 	.statistics-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	@media (max-width: 540px) {
-		.statistics-kpis, .statistics-kpis[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.statistics-kpis, .statistics-kpis[data-count="4"], .statistics-kpis[data-count="5"], .statistics-kpis[data-count="7"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		/* An odd count would leave a bare cell showing the separator colour. */
-		.statistics-kpis[data-count="3"] .statistics-stat:last-child { grid-column: span 2; }
+		.statistics-kpis[data-count="3"] .statistics-stat:last-child,
+		.statistics-kpis[data-count="5"] .statistics-stat:last-child,
+		.statistics-kpis[data-count="7"] .statistics-stat:last-child { grid-column: span 2; }
 		.statistics-chart-dates span:nth-child(even):not(:last-child) { display: none; }
 	}
 }

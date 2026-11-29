@@ -42,3 +42,14 @@
 ## 边界
 
 未验证其他 CLI 版本、其他操作系统或生产提供商。`model/list` 是 Codex 目录，不保证覆盖任意自定义提供商；选择模型不会改变其提供商、认证或权限。内嵌登录、多账号、安装升级、跨引擎历史转交、速度和权限编辑不在本期范围。
+
+## Codex 新轮次统计（2026-11-29）
+
+- Rust 桥接层将发出的 `turn/start` 与响应的 thread/turn 身份对应后记录；只写 Skiff 的 `codex-usage` 目录，不扫描或回补 Codex 历史。统计按 Skiff 对话索引筛选，归档仍保留统计。
+- Tokens 使用累计读数去重，并限制为本次事件的增量；缓存输入从新增输入中扣除，推理输出不重复累加。未知基线、计数回退、遗漏或中断均标记不完整。外部增量不会算入本轮，插话不新建统计轮次。
+- 页面单列 Codex 轮次，支持项目/提供商/模型分组、Tokens、缓存率、时间趋势、日历、状态及耗时。费用保持未定价，不匹配 Pi 的价格配置。
+- `npm test`：471 通过。Rust lib：129 通过、5 个原有真实浏览器专项忽略。构建、UI 类型检查、样式及对比度检查通过。
+- `tests/session-statistics.browser.mjs` 和 `tests/codex-statistics.browser.mjs`：明暗主题、360/600/1200px、分组、计数隔离、重复记录、缺失用量与费用展示通过。
+- 真实 Codex CDP 的全部功能断言通过：发送、模型切换、工具执行、插话、停止、刷新、归档/恢复；先释放 Skiff 写入者，再用独立 CLI 续聊同一线程，统计保持不变。回到 Skiff 新发一轮仅增加 40 输入、12 输出 Tokens。截图：`dist/codex-statistics-light.png`、`dist/codex-statistics-dark.png`。
+- 真实 Pi CDP（`--model-picker`）通过且退出码为 0，模型及供应商链路无回归。测试使用独立 CLI 配置、WebView2 profile 和 `SKIFF_USAGE_DIR`，保留 localStorage 快照与恢复。
+- Codex CDP 最后清理临时目录遇到 Windows EBUSY，功能断言已通过但脚本退出码为 1；该目录的手动清理被自动审批策略拒绝，保留目录。未验证生产模型费用或其他操作系统。

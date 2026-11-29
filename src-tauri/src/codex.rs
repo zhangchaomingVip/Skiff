@@ -41,20 +41,33 @@ pub async fn codex_start(app: tauri::AppHandle, state: State<'_, AppState>, inst
 			for id in previous_ids { crate::stop_session(&sessions, &id)?; }
 		}
 		crate::stop_session(&sessions, &instance_id)?;
+		let usage = chat_id.as_ref().map(|chat| crate::codex_usage::data_dir(&app).map(|root| Arc::new(Mutex::new(crate::codex_usage::Tracker::new(root, chat.clone()))))).transpose()?;
 		let mut child = command(codex_path.as_deref())?.args(["app-server", "--listen", "stdio://"]).current_dir(cwd).spawn().map_err(|_| "无法启动 Codex CLI，请检查安装与配置")?;
 		let stdin = Arc::new(Mutex::new(child.stdin.take().ok_or("Codex stdin 不可用")?));
 		let stdout = child.stdout.take().ok_or("Codex stdout 不可用")?;
 		let stderr = child.stderr.take().ok_or("Codex stderr 不可用")?;
 		let event = format!("rpc://{instance_id}");
+		let reader_usage = usage.clone();
 		std::thread::spawn(move || {
+			let warning = || { let _ = app.emit(&event, serde_json::json!({ "method": "skiff/usageError", "params": { "message": crate::codex_usage::SAVE_ERROR } }).to_string()); };
 			for line in std::io::BufReader::new(stdout).lines() {
-				match line { Ok(line) => { let _ = app.emit(&event, line); }, Err(_) => break }
+				match line { Ok(line) => {
+					if let Some(usage) = &reader_usage {
+						if let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) {
+							if usage.lock().map_err(|_| ()).and_then(|mut tracker| tracker.received(&value).map_err(|_| ())).is_err() { warning(); }
+						}
+					}
+					let _ = app.emit(&event, line);
+				}, Err(_) => break }
+			}
+			if let Some(usage) = &reader_usage {
+				if usage.lock().map_err(|_| ()).and_then(|mut tracker| tracker.disconnected().map_err(|_| ())).is_err() { warning(); }
 			}
 			let _ = app.emit(&event, "{\"type\":\"bridge_exit\",\"message\":\"Codex 连接已断开，请重新连接。\"}");
 		});
 		// Drain diagnostics without exposing config/auth values to the UI or logs.
 		std::thread::spawn(move || { for line in std::io::BufReader::new(stderr).lines() { if line.is_err() { break; } } });
-		let previous = sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: chat_id });
+		let previous = sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: chat_id, codex_usage: usage });
 		if let Some(previous) = previous { crate::terminate_process(previous)?; }
 		Ok(())
 	}).await.map_err(|e| e.to_string())?

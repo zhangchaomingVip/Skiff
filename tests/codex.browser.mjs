@@ -52,6 +52,16 @@ try {
 		await page.locator(".settings-trigger").click();
 		await page.locator(".settings-workspace").waitFor();
 		await page.getByRole("button", { name: "对话引擎（Harness）", exact: true }).click();
+		const table = page.getByRole("table", { name: "对话引擎列表" });
+		assert.equal(await table.getByRole("columnheader").count(), 3);
+		await table.getByText("0.163.0 (preview)", { exact: true }).waitFor();
+		assert.equal(await page.locator("#harness-codex-path").count(), 0, "Path editor is hidden by default");
+		await page.getByRole("button", { name: "Codex 更多操作", exact: true }).click();
+		await page.keyboard.press("Escape");
+		assert.equal(await page.getByRole("dialog", { name: "Codex 操作" }).count(), 0);
+		assert.equal(await page.getByRole("button", { name: "Codex 更多操作", exact: true }).evaluate(el => el === document.activeElement), true);
+		await page.getByRole("button", { name: "Codex 更多操作", exact: true }).click();
+		await page.getByRole("button", { name: "程序设置", exact: true }).click();
 		const codexSettings = page.locator('[aria-label="Codex CLI 设置"]');
 		const beforeDetection = await page.evaluate(() => localStorage.getItem("skiff.harness.v1"));
 		await codexSettings.getByRole("button", { name: "检测程序", exact: true }).click();
@@ -68,15 +78,28 @@ try {
 		await codexSettings.getByRole("button", { name: "保存路径", exact: true }).click();
 		await page.getByRole("alert").filter({ hasText: "路径未保存" }).waitFor();
 		assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("skiff.harness.v1")).codexPath), "codex.cmd");
+		assert.equal(await table.getByText("0.163.0 (preview)", { exact: true }).count(), 1, "Invalid drafts must not replace the saved program's version");
 		await page.locator("#harness-codex-path").fill("codex.cmd");
-		await codexSettings.getByText("认证状态尚未检测。", { exact: true }).waitFor();
+		assert.equal(await codexSettings.getByText("已配置认证（chatgpt）", { exact: true }).count(), 0, "Authentication result belongs to the checked path");
 		await codexSettings.getByRole("button", { name: "检测认证状态", exact: true }).click();
 		await codexSettings.getByText("已配置认证（chatgpt）", { exact: true }).waitFor();
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 		await page.screenshot({ path: `dist/codex-settings-${theme}.png` });
+		await page.locator("#harness-codex-path").fill("discard-this-path.exe");
+		await page.keyboard.press("Escape");
+		assert.equal(await page.getByRole("dialog", { name: "Codex CLI 设置" }).count(), 0);
+		assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("skiff.harness.v1")).codexPath), "codex.cmd");
+		assert.equal(await table.getByText("0.163.0 (preview)", { exact: true }).count(), 1);
+		for (const width of [360, 600, 1200]) {
+			await page.setViewportSize({ width, height: 800 });
+			assert.equal(await table.evaluate(el => el.scrollWidth > el.clientWidth), false);
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+			await page.screenshot({ path: `dist/harness-settings-${theme}-${width}.png` });
+		}
 		await page.setViewportSize({ width: 1200, height: 900 });
 		await page.locator("#harness-default").scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `dist/harness-settings-${theme}.png` });
+		await page.getByRole("button", { name: "Pi 更多操作", exact: true }).click();
 		await page.getByRole("button", { name: "管理供应商", exact: true }).click();
 		await page.getByRole("heading", { name: "供应商", exact: true }).waitFor();
 		assert.deepEqual(errors, []);

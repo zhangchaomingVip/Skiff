@@ -1,0 +1,45 @@
+@layer components {
+	.harness-table { width: 100%; table-layout: fixed; border-spacing: 0; margin-top: var(--space-5); }
+	.harness-table th { padding: var(--space-2) var(--space-4); color: var(--secondary); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); text-align: left; }
+	.harness-table th:nth-child(2) { text-align: right; }
+	.harness-table th:last-child { text-align: center; }
+	.harness-table td { padding: var(--space-5) var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface); }
+	.harness-table tbody tr:first-child td { border-top: 1px solid var(--border); }
+	.harness-table td:first-child { border-left: 1px solid var(--border); }
+	.harness-table td:last-child { border-right: 1px solid var(--border); }
+	.harness-table tbody tr:first-child td:first-child { border-top-left-radius: var(--radius-xl); }
+	.harness-table tbody tr:first-child td:last-child { border-top-right-radius: var(--radius-xl); }
+	.harness-table tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-xl); }
+	.harness-table tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius-xl); }
+	.harness-version-column { width: 180px; }
+	.harness-actions-column { width: 76px; }
+	.harness-identity { display: flex; align-items: center; gap: var(--space-4); min-width: 0; color: var(--text); }
+	.harness-identity > svg { flex: none; }
+	.harness-identity-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+	.harness-name { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
+	.harness-default-badge { color: var(--accent); background: var(--selected); border-radius: var(--radius-base); padding: var(--space-0-5) var(--space-1-5); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+	.harness-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); font-family: var(--font-family-mono); font-size: var(--font-size-sm); }
+	.harness-version { text-align: right; font-family: var(--font-family-mono); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+	.harness-actions { text-align: center; }
+	.harness-menu { width: 180px; }
+	.harness-menu .ui-button { width: 100%; justify-content: flex-start; }
+	.harness-editor { width: 580px; }
+	.harness-editor-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+	.harness-editor-header h3 { margin: 0; font-size: var(--font-size-lg); }
+	.harness-editor > label { display: block; margin-block: var(--space-5) var(--space-2); }
+	.harness-editor > .ui-input { width: 100%; font-family: var(--font-family-mono); }
+	.harness-detection { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); color: var(--secondary); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+	.harness-detection code { font-family: var(--font-family-mono); }
+	.harness-auth { margin-top: var(--space-4); }
+	.harness-editor .form-error { overflow-wrap: anywhere; }
+	.harness-editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); }
+	.harness-editor-footer > div { display: flex; gap: var(--space-2); margin-left: auto; }
+	@media (max-width: 600px) {
+		.harness-table th, .harness-table td { padding-inline: var(--space-2); }
+		.harness-version-column { width: 100px; }
+		.harness-actions-column { width: 52px; }
+		.harness-identity { gap: var(--space-2); }
+		.harness-identity > svg { width: 22px; height: 22px; }
+		.harness-settings .settings-row > select.ui-input { width: 120px; }
+	}
+}

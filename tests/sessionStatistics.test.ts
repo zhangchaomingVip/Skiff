@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheHitRate, calendarWeeks, collectStatistics, groupStatistics, heatLevel, rangeStart, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type StatisticsProjection } from "../src/chat/sessionStatistics";
+import { cacheHitRate, calendarWeeks, codexStatisticsTargets, collectStatistics, groupStatistics, heatLevel, rangeStart, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type StatisticsProjection } from "../src/chat/sessionStatistics";
 import { snapshotForOffer } from "../src/chat/routeSnapshot";
 import type { RuntimeOffer } from "../src/chat/modelOffers";
 import type { Conversation, Project } from "../src/chat/workspace";
@@ -23,6 +23,24 @@ const data: StatisticsProjection = { skippedSessions: 0, skippedMedia: 0, images
 	{ chatId: "fork", forked: true, startedAt: new Date(now).toISOString(), requests: [row, { ...row, id: "entry-2", provider: modelB.providerKey, model: modelB.modelId }] },
 	{ chatId: "original", forked: false, startedAt: new Date(date(-2)).toISOString(), requests: [row, { provider: "retired", model: "same-id-rather-than-same-provider", stopReason: "error", assistantIndex: 1, timestamp: date(-1) }, { provider: "unknown", model: "no-timestamp" }] },
 ] };
+
+test("only indexed Codex turns contribute once; turns and Pi requests stay distinct and Codex is never priced from Pi offers", () => {
+	const codex: Conversation = { ...chat("codex", "a"), engine: "codex", codexThreadId: "thread", archivedAt: now };
+	const turn = { chatId: codex.id, threadId: "thread", turnId: "turn", startedAt: date(-1), provider: offer.providerKey, model: offer.modelId, status: "stop", usage: use, complete: true, durationMs: 1200 };
+	assert.deepEqual(codexStatisticsTargets([...chats, codex, { ...codex, id: "draft", codexThreadId: undefined }]), [{ chatId: codex.id, threadId: "thread" }]);
+	assert.deepEqual(statisticsTargets([codex], projects), []);
+	const rows = collectStatistics({ ...data, codexTurns: [turn, turn, { ...turn, turnId: "wrong", threadId: "external" }, { ...turn, turnId: "interrupted", status: "incomplete", usage: null, complete: false }] }, [...chats, codex], projects, [offer]);
+	const codexRows = rows.filter(row => row.kind === "turn");
+	assert.equal(codexRows.length, 2); assert.equal(codexRows[0].cost, undefined);
+	assert.equal(codexRows[0].project.label, "Project A"); assert.equal(codexRows[0].durationMs, 1200);
+	assert.notEqual(codexRows[0].provider.key, rows.find(row => row.kind === "request")!.provider.key);
+	assert.notEqual(codexRows[0].model.key, rows.find(row => row.kind === "request")!.model.key);
+	const totals = summarizeStatistics(rows); assert.equal(totals.turn, 2); assert.equal(totals.request, 4); assert.equal(totals.incomplete, 1);
+	assert.equal(totalTokens(summarizeStatistics(codexRows).tokens), 600);
+	assert.equal(statisticsTrend(codexRows, "7", now).points.reduce((n, p) => n + p.totals.turn, 0), 2);
+	assert.equal(statisticsCalendar(codexRows, now, "turn").maximum, 2);
+	assert.equal(groupStatistics(codexRows, "provider")[0].totals.unpriced, 2);
+});
 
 test("archives and hidden projects are indexed; drafts and invalid project IDs aren't", () => {
 	assert.deepEqual(statisticsTargets([...chats, { ...chat("draft", "a"), sessionFile: undefined }, chat("orphan", "c")], projects), [

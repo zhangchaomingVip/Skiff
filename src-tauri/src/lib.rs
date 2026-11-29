@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
 mod codex;
+mod codex_usage;
 mod harness;
 mod agent_docs;
 mod provider_config;
@@ -28,6 +29,7 @@ mod design_assets;
 /// on stop; `stdin` is shared with the reader threads so we can write lines.
 struct Proc {
 	codex_chat_id: Option<String>,
+	codex_usage: Option<Arc<Mutex<codex_usage::Tracker>>>,
 	child: Mutex<Child>,
 	stdin: Arc<Mutex<ChildStdin>>,
 	browser_lease: Option<browser::AgentLease>,
@@ -308,7 +310,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 	let previous = sessions
 		.lock()
 		.map_err(|_| "session lock poisoned".to_string())?
-		.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease, codex_chat_id: None });
+		.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease, codex_chat_id: None, codex_usage: None });
 	if let Some(previous) = previous { terminate_process(previous)?; }
 
 	Ok(())
@@ -333,6 +335,12 @@ fn send_message(sessions: &Mutex<HashMap<String, Proc>>, instance_id: &str, mess
 	// A slow pipe write must not lock out stop or other conversations.
 	let input = session_stdin(sessions, instance_id)?;
 	let mut stdin = input.lock().map_err(|_| "stdin lock poisoned".to_string())?;
+	let usage = sessions.lock().map_err(|_| "session lock poisoned")?.get(instance_id).and_then(|proc| proc.codex_usage.clone());
+	if let Some(usage) = usage {
+		if let Ok(value) = serde_json::from_str::<serde_json::Value>(message) {
+			usage.lock().map_err(|_| "usage lock poisoned")?.sent(&value);
+		}
+	}
 	stdin
 		.write_all(message.as_bytes())
 		.map_err(|e| e.to_string())?;
@@ -702,7 +710,7 @@ mod tests {
 		let mut command = Command::new("cat");
 		let mut child = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
 		let stdin = Arc::new(Mutex::new(child.stdin.take().unwrap()));
-		let sessions = Arc::new(Mutex::new(HashMap::from([("test".to_string(), Proc { child: Mutex::new(child), stdin: Arc::clone(&stdin), browser_lease: None, codex_chat_id: None })])));
+		let sessions = Arc::new(Mutex::new(HashMap::from([("test".to_string(), Proc { child: Mutex::new(child), stdin: Arc::clone(&stdin), browser_lease: None, codex_chat_id: None, codex_usage: None })])));
 		let input = session_stdin(&sessions, "test").unwrap();
 		assert!(sessions.try_lock().is_ok());
 		let locked_input = input.lock().unwrap();

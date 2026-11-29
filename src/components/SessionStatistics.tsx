@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { RuntimeOffer } from "../chat/modelOffers";
-import { cacheHitRate, collectStatistics, groupStatistics, heatLevel, kindLabels, rangeStart, readSessionStatistics, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type GroupBy, type StatisticsProjection, type StatisticsRange, type Totals, type UsageRecord } from "../chat/sessionStatistics";
+import { cacheHitRate, codexStatisticsTargets, collectStatistics, groupStatistics, heatLevel, kindLabels, rangeStart, readSessionStatistics, showCost, statisticsCalendar, statisticsTargets, statisticsTrend, summarizeStatistics, totalTokens, type GroupBy, type StatisticsProjection, type StatisticsRange, type Totals, type UsageRecord } from "../chat/sessionStatistics";
 import { formatTokens } from "../chat/usage";
 import type { Conversation, Project } from "../chat/workspace";
 import type { WorkspaceMode } from "../workbench/workspaceMode";
@@ -20,19 +20,22 @@ const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFracti
 const dateTime = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 const views = [{ value: "records", label: "记录明细" }, { value: "project", label: "按项目" }, { value: "provider", label: "按提供商" }, { value: "model", label: "按模型" }] as const;
 const scenes = [{ value: "code", label: "💻 代码工程" }, { value: "design", label: "🎨 设计生成" }, { value: "all", label: "🌐 全部汇总" }] as const;
-const metrics = [{ value: "tokens", label: "Tokens" }, { value: "request", label: "请求" }, { value: "image", label: "图片" }, { value: "video", label: "视频" }] as const;
+const metrics = [{ value: "tokens", label: "Tokens" }, { value: "request", label: "请求" }, { value: "turn", label: "Codex 轮次" }, { value: "image", label: "图片" }, { value: "video", label: "视频" }] as const;
 const dimensions = { project: "项目", provider: "提供商", model: "模型" };
-const statuses: Record<string, string> = { error: "失败", aborted: "已停止", length: "达到长度上限", toolUse: "调用工具", stop: "完成" };
+const statuses: Record<string, string> = { error: "失败", aborted: "已停止", length: "达到长度上限", toolUse: "调用工具", stop: "完成", running: "未结束", incomplete: "连接中断" };
 const pageSize = 25;
 type Metric = typeof metrics[number]["value"];
 type Scene = typeof scenes[number]["value"];
-const metricUnits: Record<Metric, string> = { tokens: "Tokens", request: "次请求", image: "张图片", video: "个视频" };
-const sceneMetrics: Record<Scene, Metric[]> = { code: ["tokens", "request"], design: ["image", "video"], all: metrics.map(({ value }) => value) };
-const inScene = (row: UsageRecord, scene: Scene) => scene === "all" || (scene === "design" ? row.kind !== "request" : row.kind === "request");
+const metricUnits: Record<Metric, string> = { tokens: "Tokens", request: "次请求", turn: "轮 Codex 对话", image: "张图片", video: "个视频" };
+const sceneMetrics: Record<Scene, Metric[]> = { code: ["tokens", "request", "turn"], design: ["image", "video"], all: metrics.map(({ value }) => value) };
+const isConversation = (row: UsageRecord) => row.kind === "request" || row.kind === "turn";
+const inScene = (row: UsageRecord, scene: Scene) => scene === "all" || (scene === "design" ? !isConversation(row) : isConversation(row));
 const costNote = (totals: Totals) => [totals.unpriced ? `${number.format(totals.unpriced)} 次未定价` : "", totals.estimates ? `${number.format(totals.estimates)} 次按现价估算` : ""].filter(Boolean).join(" · ");
 
 export function SessionStatistics({ chats, projects, offers, workspaceMode }: SessionStatisticsProps) {
 	const targets = JSON.stringify(statisticsTargets(chats, projects));
+	const codexTargets = JSON.stringify(codexStatisticsTargets(chats));
+	const hasCodex = codexTargets !== "[]";
 	const [snapshot, setSnapshot] = useState<{ data: StatisticsProjection; at: number }>();
 	const [error, setError] = useState(false);
 	const [loading, setLoading] = useState(true);
@@ -47,11 +50,11 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 	useEffect(() => {
 		let current = true;
 		setError(false); setLoading(true);
-		void readSessionStatistics(JSON.parse(targets)).then((data) => {
+		void readSessionStatistics(JSON.parse(targets), JSON.parse(codexTargets)).then((data) => {
 			if (current) setSnapshot({ data, at: Date.now() });
 		}, () => { if (current) setError(true); }).finally(() => { if (current) setLoading(false); });
 		return () => { current = false; };
-	}, [targets, revision]);
+	}, [targets, codexTargets, revision]);
 	useEffect(() => { setPage(0); }, [range, project, provider, view, scene]);
 
 	const rows = useMemo(() => snapshot ? collectStatistics(snapshot.data, chats, projects, offers) : [], [snapshot, chats, projects, offers]);
@@ -61,7 +64,7 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 	const providersList = useMemo(() => groupStatistics(sceneRows, "provider"), [sceneRows]);
 	const chosenProject = projectsList.some((option) => option.key === project) ? project : "";
 	const chosenProvider = providersList.some((option) => option.key === provider) ? provider : "";
-	const availableMetrics = metrics.filter(({ value }) => sceneMetrics[scene].includes(value));
+	const availableMetrics = metrics.filter(({ value }) => sceneMetrics[scene].includes(value) && (value !== "turn" || hasCodex));
 	const now = snapshot?.at ?? Date.now();
 	const start = rangeStart(range, now);
 	// The calendar is a fixed year overview, so it only follows the subject filters, not the time range.
@@ -89,7 +92,8 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 			? { label: "生成费用", value: showCost(totals.cost) }
 			: { label: "生成任务", value: displayCount(totals.image + totals.video) },
 	] : [
-		{ label: "对话请求", value: displayCount(totals.request) },
+		{ label: hasCodex ? "Pi 请求" : "对话请求", value: displayCount(totals.request) },
+		...(hasCodex ? [{ label: "Codex 轮次", value: displayCount(totals.turn) }] : []),
 		{ label: "消耗 Tokens", value: totals.usageRows ? formatTokens(usageTotal) : "—" },
 		{ label: "已知费用", value: showCost(totals.cost) },
 		{ label: "缓存命中率", value: hit === undefined ? "—" : percent.format(hit) },
@@ -103,7 +107,6 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 		: "当前筛选没有记录。";
 
 	return <section className="settings-page statistics-page" aria-labelledby="statistics-title" aria-busy={loading}>
-		{chats.some(chat => chat.engine === "codex") && <p className="settings-row-hint">Codex 对话暂不计入请求与费用汇总；当前上下文用量可在对话中查看。</p>}
 		<header className="statistics-header">
 			<div className="statistics-heading"><h2 id="statistics-title">对话统计</h2>
 				<Button variant="secondary" size="compact" disabled={loading} onClick={() => setRevision((value) => value + 1)}><Icon name="refresh" size={14} />刷新</Button></div>
@@ -116,6 +119,7 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 		</div>
 		{loading && <p className="statistics-notice" role="status">正在读取本地记录…</p>}
 		{error && <p className="statistics-notice" role="alert">无法读取对话统计。{snapshot ? "正在显示上次成功加载的数据。" : ""}请点击刷新重试。</p>}
+		{!!totals.incomplete && <p className="statistics-notice" role="status">{number.format(totals.incomplete)} 轮 Codex 对话用量可能不完整，当前显示已记录的数据。</p>}
 		<div className="statistics-card">
 			<dl className="statistics-kpis" data-count={stats.length} aria-label="统计概览">
 				{stats.map((stat) => <Stat key={stat.label} label={stat.label} value={stat.value} />)}
@@ -133,6 +137,7 @@ export function SessionStatistics({ chats, projects, offers, workspaceMode }: Se
 			</div>}
 			{pageCount > 1 && <div className="statistics-pager"><span className="statistics-caption">第 {shownPage + 1} / {pageCount} 页 · {number.format(from + 1)}–{number.format(to)}</span><Button size="compact" disabled={shownPage === 0} onClick={() => setPage(shownPage - 1)}>上一页</Button><Button size="compact" disabled={shownPage + 1 >= pageCount} onClick={() => setPage(shownPage + 1)}>下一页</Button></div>}
 		</div>
+		{hasCodex && scene !== "design" && <p className="statistics-footnote">Codex 仅统计功能启用后由 Skiff 发起的轮次，历史不回补。轮次不等同于模型请求，费用暂未定价。</p>}
 		<p className="statistics-footnote">{(scene === "design"
 			? "生成记录只计成功的任务，不含本地导入或失败任务。记录来自本机生成任务，不带 Tokens 或对话费用，也不合并不同币种。"
 			: scene === "code"
@@ -227,12 +232,14 @@ function CalendarHeatmap({ rows, now, metric, options, onMetric }: { rows: Usage
 	const metricDetail = (totals: Totals) => {
 		const primary = metric === "tokens" ? `${formatTokens(totalTokens(totals.tokens))} Tokens`
 			: metric === "request" ? `${number.format(totals.request)} 次请求`
+			: metric === "turn" ? `${number.format(totals.turn)} 轮 Codex 对话`
 			: metric === "image" ? `${number.format(totals.image)} 张图片` : `${number.format(totals.video)} 个视频`;
 		const parts = [primary];
 		// A media day reads better when the other kind is shown next to the selected one.
 		if (metric === "image" && totals.video) parts.push(`${number.format(totals.video)} 个视频`);
 		if (metric === "video" && totals.image) parts.push(`${number.format(totals.image)} 张图片`);
 		if (metric !== "request" && totals.request) parts.push(`${number.format(totals.request)} 次请求`);
+		if (metric !== "turn" && totals.turn) parts.push(`${number.format(totals.turn)} 轮 Codex 对话`);
 		// Media records carry no price, so only the request metrics surface a cost here.
 		if ((metric === "tokens" || metric === "request") && Object.keys(totals.cost).length) parts.push(showCost(totals.cost));
 		return parts.join(" · ");
@@ -291,14 +298,13 @@ function CalendarHeatmap({ rows, now, metric, options, onMetric }: { rows: Usage
 function RequestTable({ rows, scene }: { rows: UsageRecord[]; scene: Scene }) {
 	return <table className="statistics-table"><caption className="statistics-sr-only">{scene === "all" ? "模型请求和生成记录" : "模型请求记录"}</caption><thead><tr>{[scene === "all" ? "时间 / 类型" : "时间 / 状态", "项目 / 对话", "提供商 / 模型", "新增输入", "输出", "缓存读 / 写", "费用"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead><tbody>
 		{rows.map((row) => {
-			// In the code scene every row is a model request, so the type label only adds noise.
-			const detail = row.kind === "request"
-				? [scene === "all" ? kindLabels.request : "", row.status ? statuses[row.status] : ""].filter(Boolean).join(" · ")
+			const detail = isConversation(row)
+				? [scene === "all" || row.kind === "turn" ? kindLabels[row.kind] : "", row.status ? statuses[row.status] : "", row.durationMs !== undefined ? `${(row.durationMs / 1000).toFixed(1)} 秒` : ""].filter(Boolean).join(" · ")
 				: kindLabels[row.kind];
 			return <tr key={row.id}><td>{row.at === undefined ? "未知时间" : dateTime.format(row.at)}{detail && <small>{detail}</small>}</td>
 				<td>{row.project.label}{row.chatTitle && <small>{row.chatTitle}</small>}</td><td>{row.provider.label}<small>{row.model.label}</small></td>
-				<td>{row.tokens ? number.format(row.tokens.input) : "—"}</td><td>{row.tokens ? number.format(row.tokens.output) : "—"}</td><td>{row.tokens ? `${number.format(row.tokens.cacheRead)} / ${number.format(row.tokens.cacheWrite)}` : "—"}</td>
-				<td>{row.kind !== "request" ? "—" : row.cost ? showCost(row.cost) : "未定价"}{row.cost && row.estimated && <small>按现价估算</small>}</td></tr>;
+				<td>{row.tokens ? number.format(row.tokens.input) : "—"}{row.incomplete && <small>用量不完整</small>}</td><td>{row.tokens ? number.format(row.tokens.output) : "—"}</td><td>{row.tokens ? `${number.format(row.tokens.cacheRead)} / ${number.format(row.tokens.cacheWrite)}` : "—"}</td>
+				<td>{!isConversation(row) ? "—" : row.cost ? showCost(row.cost) : "未定价"}{row.cost && row.estimated && <small>按现价估算</small>}</td></tr>;
 		})}
 	</tbody></table>;
 }
@@ -319,9 +325,11 @@ const groupColumns: Record<Scene, string[]> = {
 };
 
 function GroupTable({ groups, by, scene, onFilter }: { groups: ReturnType<typeof groupStatistics>; by: GroupBy; scene: Scene; onFilter?: (key: string) => void }) {
-	return <table className="statistics-table"><caption className="statistics-sr-only">按{dimensions[by]}汇总</caption><thead><tr>{[dimensions[by], ...groupColumns[scene]].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead><tbody>
+	const hasCodex = scene !== "design" && groups.some(group => group.totals.turn > 0);
+	return <table className="statistics-table"><caption className="statistics-sr-only">按{dimensions[by]}汇总</caption><thead><tr>{[dimensions[by], ...(hasCodex ? ["Codex 轮次"] : []), ...groupColumns[scene]].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead><tbody>
 		{groups.map(({ key, label, totals }) => { const hit = cacheHitRate(totals.tokens); return <tr key={key}>
 			<th scope="row">{onFilter ? <Button className="statistics-group-link" variant="ghost" size="compact" aria-label={`筛选${dimensions[by]}：${label}`} onClick={() => onFilter(key)}>{label}</Button> : label}</th>
+			{hasCodex && <td>{number.format(totals.turn)}</td>}
 			{scene !== "design" && <>
 				<td>{number.format(totals.request)}</td><td>{totals.usageRows ? number.format(totalTokens(totals.tokens)) : "—"}</td><td>{hit === undefined ? "—" : percent.format(hit)}</td><td>{showCost(totals.cost)}{costNote(totals) && <small>{costNote(totals)}</small>}</td>
 			</>}

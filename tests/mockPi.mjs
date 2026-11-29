@@ -170,7 +170,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 				});
 				const images = await generation.invoke("list_image_generation_jobs");
 				const videoJobs = await videos.invoke("list_video_generation_jobs");
-				return { sessions, skippedSessions, images: images.filter(({ status }) => status === "completed"), videos: videoJobs.filter(({ status, remoteStatus }) => status === "completed" || remoteStatus === "completed"), skippedMedia: 0 };
+				return { sessions, skippedSessions, images: images.filter(({ status }) => status === "completed"), videos: videoJobs.filter(({ status, remoteStatus }) => status === "completed" || remoteStatus === "completed"), skippedMedia: 0, codexTurns: (target.skiffCodexUsage ?? []).filter(row => (args.codexTargets ?? []).some(t => t.chatId === row.chatId && t.threadId === row.threadId)) };
 			}
 			if (command === "read_session_history") {
 				if (!historyTargets.some((item) => item.chatId === args.chatId && item.sessionFile === args.sessionFile)) throw new Error("Not indexed");
