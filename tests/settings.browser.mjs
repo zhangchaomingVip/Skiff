@@ -243,7 +243,8 @@ try {
 	assert.equal(await dialog().count(), 0);
 
 	await page.getByRole("button", { name: "选择模型", exact: true }).click();
-	await page.getByRole("button", { name: "管理供应商", exact: true }).click();
+	await page.getByRole("button", { name: "更多模型…", exact: true }).click();
+	await page.getByRole("button", { name: "管理提供商", exact: true }).click();
 	await button("编辑 官方直连").waitFor();
 	assert.equal(await page.locator(".settings-workspace").count(), 1);
 	await close();

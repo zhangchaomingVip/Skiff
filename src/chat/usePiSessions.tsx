@@ -10,8 +10,10 @@ import { snapshotsForMessages } from "./routeSnapshot";
 import { performancesForMessages } from "./turnPerformance";
 import { isArchived, type Conversation, type Project } from "./workspace";
 
+import { useClaudeSession } from "./useClaudeSession";
 import { useCodexSession } from "./useCodexSession";
 import type { EngineSession } from "./engine";
+import { permissionBlockReason } from "./codexPermissions";
 
 type PiSession = EngineSession & ReturnType<typeof useRuntimeRoutes>;
 type Configuration = { config?: ProvidersConfig; ready: boolean; deferReload?: boolean };
@@ -35,10 +37,15 @@ function PiRuntime(props: RuntimeProps) {
 }
 function CodexRuntime(props: RuntimeProps) {
 	const base = useCodexSession(props.target);
+	const session = useMemo<PiSession>(() => ({ ...base, modelBlocked: permissionBlockReason(base.state.codexPermissions, props.target.cwd), modelNotice: undefined, setModelNotice: () => undefined, needsConfirmation: !!base.state.dialogs?.length }), [base, props.target.cwd]);
+	return <RuntimeMetadata {...props} session={session} />;
+}
+function ClaudeRuntime(props: RuntimeProps) {
+	const base = useClaudeSession(props.target);
 	const session = useMemo<PiSession>(() => ({ ...base, modelBlocked: undefined, modelNotice: undefined, setModelNotice: () => undefined, needsConfirmation: !!base.state.dialogs?.length }), [base]);
 	return <RuntimeMetadata {...props} session={session} />;
 }
-function SessionRuntime(props: RuntimeProps) { return props.target.engine === "codex" ? <CodexRuntime {...props} /> : <PiRuntime {...props} />; }
+function SessionRuntime(props: RuntimeProps) { return props.target.engine === "claude" ? <ClaudeRuntime {...props} /> : props.target.engine === "codex" ? <CodexRuntime {...props} /> : <PiRuntime {...props} />; }
 function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: RuntimeProps & { session: PiSession }) {
 	useEffect(() => { report(sessionKey(target), session); }, [target.id, target.cwd, session, report]);
 	const latest = useRef({ chat, offers, updateChat });
@@ -50,10 +57,11 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		const firstUser = state.messages.find((message) => message.role === "user");
 		const title = deriveTitle(state.messages);
 		const patch: Partial<Conversation> = {
-			...(chat.engine === "codex" ? { codexSelection: state.codexSelection } : {}),
+			...(chat.engine === "claude" ? { claudeSelection: state.claudeSelection, ...(session.claudeSessionId ? { claudeSessionId: session.claudeSessionId } : {}) } : {}),
+			...(chat.engine === "codex" ? { codexSelection: state.codexSelection, codexPermissionMode: state.codexPermissions?.mode, codexFullAccessConfirmed: state.codexPermissions?.fullAccessConfirmed } : {}),
 			...(session.sessionFile ? { sessionFile: session.sessionFile } : {}),
 			...(session.codexThreadId ? { codexThreadId: session.codexThreadId } : {}),
-			hasMessages: !!firstUser || !!session.codexThreadId,
+			hasMessages: !!firstUser || !!session.codexThreadId || !!session.claudeSessionId,
 			...(!chat.customTitle ? { title } : {}),
 			elapsedMs: session.elapsedMs,
 		};
@@ -65,7 +73,7 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		const turnPerformances = performancesForMessages(state.messages);
 		if (JSON.stringify(chat.turnPerformances) !== JSON.stringify(turnPerformances)) patch.turnPerformances = turnPerformances;
 		updateChat(target.id, patch);
-	}, [session.isCurrent, session.loadedId, session.sessionFile, session.codexThreadId, session.elapsedMs, session.state.messages, session.state.model, session.state.codexSelection, target.id]);
+	}, [session.isCurrent, session.loadedId, session.sessionFile, session.codexThreadId, session.elapsedMs, session.state.messages, session.state.model, session.state.codexSelection, session.state.claudeSelection, session.claudeSessionId, session.state.codexPermissions?.mode, session.state.codexPermissions?.fullAccessConfirmed, target.id]);
 	// After the first reply of a freshly started conversation settles, ask the
 	// configured title model for a summary title. Restored history never sees a
 	// streaming transition, so old chats keep their derived titles.
@@ -79,7 +87,7 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		if (!titleRun.current.observed || titleRun.current.attempted) return;
 		titleRun.current.observed = false;
 		const { chat } = latest.current;
-		if (chat.customTitle || chat.engine === "codex") return;
+		if (chat.customTitle || (chat.engine !== undefined && chat.engine !== "pi")) return;
 		if (!titleSummaryNeeded(session.state.messages)) return;
 		const prompt = buildTitlePrompt(session.state.messages);
 		if (!prompt) return;
@@ -104,7 +112,7 @@ export function usePiSessions(activeId: string | undefined, chats: Conversation[
 	const visited = useRef(new Set<string>());
 	const targets = chats.flatMap((chat) => {
 		const project = projects.find((item) => item.id === chat.projectId);
-		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, engine: chat.engine, codexSelection: chat.codexSelection, codexThreadId: chat.codexThreadId, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
+		return project && !isArchived(chat) ? [{ chat, target: { id: chat.id, cwd: project.path, engine: chat.engine, claudeSelection: chat.claudeSelection, claudeSessionId: chat.claudeSessionId, codexSelection: chat.codexSelection, codexPermissionMode: chat.codexPermissionMode, codexFullAccessConfirmed: chat.codexFullAccessConfirmed, codexThreadId: chat.codexThreadId, sessionFile: chat.hasMessages ? chat.sessionFile : undefined, elapsedMs: chat.elapsedMs, model: chat.selectedModel, routeSnapshots: chat.routeSnapshots, turnPerformances: chat.turnPerformances } satisfies SessionTarget }] : [];
 	});
 	const activeTarget = targets.find(({ chat }) => chat.id === activeId)?.target;
 	const activeKey = activeTarget ? sessionKey(activeTarget) : undefined;

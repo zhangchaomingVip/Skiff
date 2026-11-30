@@ -1,11 +1,12 @@
 # AGENTS.md
 
-Skiff is an AI desktop shell built with React, TypeScript, Vite, and Tauri 2 (Rust), running agents through pi or Codex CLI.
+Skiff is an AI desktop shell built with React, TypeScript, Vite, and Tauri 2 (Rust), running agents through pi, Codex CLI, or Claude Code.
 
 ## Code Map
 
 - `src/components/`: UI; `src/chat/`: session state, message parsing, and event reducer.
 - `src/rpc/RpcClient.ts` / `CodexRpc.ts`: engine-specific RPC bridges; `src-tauri/src/`: native logic, CLI lifecycle, and provider configuration. `src/chat/harnessConfig.ts` and `src-tauri/src/harness.rs` manage harness paths/defaults and passive program detection.
+- `src/rpc/ClaudeRpc.ts`, `src/chat/useClaudeSession.ts`, `src-tauri/claude/helper.mjs`: Claude Agent SDK bridge. `npm run prepare:claude` bundles SDK and the build-host Node runtime as Tauri resources; keep `src-tauri/claude-runtime/` generated and ignored. Claude uses its own config/login and `CLAUDE_CONFIG_DIR`; never snapshot its auth/endpoint into SDK `settings.env`, which would override CC Switch updates. Run `node tests/claude.integration.mjs` and `npm run test:cdp -- --claude` for this path with temporary config and local mocks.
 - `src-tauri/src/provider_config.rs`: relay/model config and pi projection (v7: relays own their models; `legacy` reads v3–v6 files); `src-tauri/src/pi_extensions/provider_runtime.js`: the runtime adapter that dispatches each relay to the pi API matching its protocol.
 - `src-tauri/src/agent_docs/`: pages the prompt's docs section points at (installed to `<app data>/agent-docs`); add one only when a real user task needs it.
 - `src/tokens.css`: design tokens; reuse existing tokens and UI components.
@@ -39,7 +40,7 @@ Run checks relevant to the change. For UI changes, verify interactions and both 
 - Requires Playwright, kept project-local and out of version control: `npm i --prefix .playwright-cli playwright-core` (no browser download — the harness only attaches over CDP). Ports 1420 and 9222 must be free.
 - Timing: a warm cargo build finishes in ~70s; a cold build can take many minutes and the script waits up to 15 minutes for the CDP endpoint.
 - Artifacts: screenshot in `dist/cdp-verify.png`, dev log in `dist/cdp-dev.log`. Read the log tail before assuming a UI bug.
-- Writing new flows: an empty chat opens the chat view directly (there is no separate home/launcher page; new chats come from `newDraft`/Ctrl+N), so `.composer-input` is present as soon as a chat is active. When a test needs a specific model, open `选择模型`, browse the pi/Codex group, choose a model, and close with Escape before sending. The picker stays open after a selection; its trigger remains browsable while busy, with `aria-busy` indicating model-change availability. Prefer clicking real controls over seeding extra state. `page.reload()` is fine but logs a harmless Tauri IPC/postMessage fallback.
+- Writing new flows: an empty chat opens the chat view directly (there is no separate home/launcher page; new chats come from `newDraft`/Ctrl+N), so `.composer-input` is present as soon as a chat is active. Select the harness through `选择 Harness` before the first message; this control disappears permanently after sending. Then open `选择模型`: pi shows current-provider models and favorites, with `更多模型…` opening the searchable full catalog; Codex lists all models directly. The bottom chip contains only the model and thinking level, so do not infer the harness from its text. A full-catalog selection returns to the quick menu; close it with Escape before sending. The trigger remains browsable while busy, with `aria-busy` indicating model-change availability. Prefer clicking real controls over seeding extra state. `page.reload()` is fine but logs a harmless Tauri IPC/postMessage fallback.
 
 ## Change Guidelines
 

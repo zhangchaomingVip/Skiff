@@ -551,10 +551,10 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
 /* Model and reasoning controls */
 .model-menu { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .model-chip-wrap { position: relative; min-width: 0; }
-.model-trigger, .reasoning-trigger { max-width: 240px; }
+.reasoning-trigger { max-width: 240px; }
 .model-trigger > .ui-button-content { width: 100%; }
 .model-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.model-trigger { min-width: 0; }
+.model-trigger { min-width: 0; max-width: min(420px, calc(100vw - 160px)); }
 .model-trigger > .ui-button-content > svg { flex: 0 0 auto; }
 /* The level pill mirrors the model pill. A level is a setting, not a switched-on
    state, so only raised levels tint their star instead of filling the pill. */
@@ -634,9 +634,9 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
 @media (max-width: 760px) {
 
 	.composer-actions { width: auto; }
-	.model-trigger, .reasoning-trigger { max-width: 210px; }
+	.reasoning-trigger { max-width: 210px; }
 }
-@media (max-width: 600px) { .model-trigger, .reasoning-trigger { max-width: 175px; } }
+@media (max-width: 600px) { .reasoning-trigger { max-width: 175px; } }
 
 .resize-separator { --resize-line-offset: calc(-1 * var(--space-px)); position: relative; z-index: 2; flex: 0 0 8px; min-width: 8px; align-self: stretch; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; user-select: none; }
 /* The split line comes from the adjacent panel border (sidebar right, voyage rail
@@ -884,7 +884,7 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
    shared .ui-button/.ui-input base in ui.css cannot outrank their own styling. */
 .ui-popover.model-popover { padding: 0; border-color: var(--border); border-radius: var(--radius-xl); overflow: auto; }
 .model-trigger-thinking { flex: none; color: var(--muted); font-size: var(--font-size-sm); }
-.model-chip-wrap .model-trigger { max-width: min(360px, calc(100vw - 180px)); border-radius: var(--radius-full); }
+.model-chip-wrap .model-trigger { border-radius: var(--radius-full); }
 .model-trigger-thinking.is-on { color: var(--accent); }
 .model-quick-list { min-height: 0; max-height: 220px; overflow: auto; padding: var(--space-2); }
 .model-quick-group + .model-quick-group { margin-top: var(--space-2); }
@@ -932,6 +932,7 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
 .model-catalog-meta { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1-5); min-width: 0; max-width: min(160px, 32vw); margin-inline-end: var(--space-1); color: var(--muted); font-size: var(--font-size-xs); white-space: nowrap; }
 .model-catalog-provider { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .model-catalog-brand { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.model-catalog-option:not([data-brand]) { grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 18px; }
 .model-catalog-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-base); font-weight: var(--font-weight-medium); line-height: var(--line-height-tight); }
 .model-catalog-separator, .model-catalog-spec { flex: none; }
 .model-catalog-spec { font-variant-numeric: tabular-nums; }

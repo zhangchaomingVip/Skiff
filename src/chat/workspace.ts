@@ -6,6 +6,7 @@ import type { RouteEvent } from "./routeAudit";
 import { normalizeRouteEvents } from "./routeAudit";
 import { normalizeTurnPerformances, type TurnPerformance } from "./turnPerformance";
 import { readHarnessConfig, type HarnessKind } from "./harnessConfig";
+import { normalizePermissionMode, type CodexPermissionMode } from "./codexPermissions";
 
 export interface Project {
 	id: string;
@@ -25,8 +26,12 @@ export const MAX_PROJECTS = 20;
 export const projectPathKey = (value: string) => /^[a-z]:[\\/]|^\\\\/i.test(value) ? value.replaceAll("/", "\\").toLowerCase().replace(/\\+$/, "") : value.replace(/\/+$/, "");
 
 export interface Conversation {
-	engine?: "pi" | "codex";
+	engine?: "pi" | "codex" | "claude";
 	codexSelection?: { model?: string; effort?: string };
+	claudeSelection?: import("./claudeState").ClaudeSelection;
+	claudeSessionId?: string;
+	codexPermissionMode?: CodexPermissionMode;
+	codexFullAccessConfirmed?: boolean;
 	codexThreadId?: string;
 	id: string;
 	projectId: string;
@@ -38,6 +43,8 @@ export interface Conversation {
 	sessionFile?: string;
 	updatedAt: number;
 	hasMessages: boolean;
+	/** Once a message is sent, transcript edits must never unlock the harness. */
+	harnessLocked?: boolean;
 	elapsedMs?: number;
 	/** provider/id keep pi compatibility; route/model identify the pinned offer. */
 	selectedModel?: { provider: string; id: string; routeId?: string; modelId?: string; offerId?: string };
@@ -57,9 +64,10 @@ export interface Workspace {
 }
 
 const STORAGE_KEY = "skiff.workspace.v1";
-const newChat = (projectId: string): Conversation => ({
-	id: crypto.randomUUID(), projectId, engine: readHarnessConfig().defaultEngine, title: "新对话", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false,
-});
+const newChat = (projectId: string): Conversation => {
+	const engine = readHarnessConfig().defaultEngine;
+	return { id: crypto.randomUUID(), projectId, engine, ...(engine === "codex" ? { codexPermissionMode: "ask" as const } : {}), title: "新对话", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false };
+};
 
 export function normalizeCodexSelection(value: unknown): Conversation["codexSelection"] {
 	if (!value || typeof value !== "object") return undefined;
@@ -69,10 +77,20 @@ export function normalizeCodexSelection(value: unknown): Conversation["codexSele
 	return model || effort ? { ...(model ? { model } : {}), ...(effort ? { effort } : {}) } : undefined;
 }
 
+/** Legacy conversations with messages are locked even before migration. */
+export const isHarnessLocked = (chat: Conversation): boolean => chat.harnessLocked === true || chat.hasMessages;
+
+export function updateConversation(chat: Conversation, patch: Partial<Conversation>): Conversation {
+	const harnessLocked = isHarnessLocked(chat) || patch.harnessLocked === true || patch.hasMessages === true;
+	return { ...chat, ...patch, ...(harnessLocked ? { harnessLocked: true } : {}), ...(isHarnessLocked(chat) ? { engine: chat.engine } : {}) };
+}
+
 /** Only an unsent draft may change its native session owner. */
 export function selectConversationHarness(chat: Conversation, engine: HarnessKind, model?: import("./types").ModelInfo): Conversation {
-	if (chat.hasMessages) return chat;
-	return { ...chat, engine, sessionFile: undefined, codexThreadId: undefined, modelAlias: undefined,
+	if (isHarnessLocked(chat)) return chat;
+	return { ...chat, engine, sessionFile: undefined, codexThreadId: undefined, claudeSessionId: undefined, claudeSelection: engine === "claude" && model?.id ? { model: model.id } : undefined, modelAlias: undefined,
+		codexPermissionMode: engine === "codex" ? chat.engine === "codex" ? chat.codexPermissionMode : "ask" : undefined,
+		codexFullAccessConfirmed: engine === "codex" && chat.engine === "codex" ? chat.codexFullAccessConfirmed : undefined,
 		selectedModel: engine === "pi" && model ? { provider: model.provider, id: model.id, modelId: model.modelId ?? model.id } : undefined,
 		codexSelection: engine === "codex" && model?.id ? { model: model.id } : undefined };
 }
@@ -119,9 +137,15 @@ export function normalizeWorkspace(value: unknown): Workspace | null {
 		if (!workspace.chats.some((c) => c.id === workspace.activeId)) return null;
 		for (const project of workspace.projects) if (project.hiddenAt !== undefined && (typeof project.hiddenAt !== "number" || !Number.isFinite(project.hiddenAt))) delete project.hiddenAt;
 		for (const chat of workspace.chats) {
-			if (chat.engine !== undefined && chat.engine !== "pi" && chat.engine !== "codex") return null;
+			if (isHarnessLocked(chat)) chat.harnessLocked = true; else delete chat.harnessLocked;
+			if (chat.engine !== undefined && chat.engine !== "pi" && chat.engine !== "codex" && chat.engine !== "claude") return null;
 			if (chat.codexThreadId !== undefined && typeof chat.codexThreadId !== "string") return null;
+			if (chat.claudeSessionId !== undefined && (typeof chat.claudeSessionId !== "string" || !/^[\da-f-]{36}$/i.test(chat.claudeSessionId))) return null;
+			chat.claudeSelection = chat.engine === "claude" ? normalizeCodexSelection(chat.claudeSelection) : undefined;
 			const codexSelection = normalizeCodexSelection(chat.codexSelection);
+			const permissionMode = normalizePermissionMode(chat.codexPermissionMode);
+			if (permissionMode && chat.engine === "codex") chat.codexPermissionMode = permissionMode; else delete chat.codexPermissionMode;
+			if (chat.engine !== "codex" || chat.codexFullAccessConfirmed !== true) delete chat.codexFullAccessConfirmed;
 			if (codexSelection) chat.codexSelection = codexSelection; else delete chat.codexSelection;
 			const selected = normalizeSelectedModel(chat.selectedModel);
 			if (selected) chat.selectedModel = selected; else delete chat.selectedModel;
@@ -160,7 +184,7 @@ export function visibleProjects(projects: Project[]): Project[] {
 }
 
 export function persistableConversations(chats: Conversation[], activeId: string): Conversation[] {
-	return chats.filter((chat) => chat.hasMessages || chat.hasDraft || chat.id === activeId || isArchived(chat));
+	return chats.filter((chat) => isHarnessLocked(chat) || chat.hasDraft || chat.id === activeId || isArchived(chat));
 }
 
 export function archiveConversation(workspace: Workspace, id: string, archivedAt = Date.now(), makeDraft = newChat): Workspace {
@@ -310,7 +334,7 @@ export function useWorkspace() {
 		void drafts.flush();
 		setWorkspace((w) => {
 			if (!w) return w;
-			const draft = !selection?.forceNew ? w.chats.find((c) => c.id === w.activeId && c.projectId === projectId && !c.hasMessages && !c.hasDraft && !hasDraft(drafts.get(c.id)) && !isArchived(c) && !unavailableDraftIds?.has(c.id)) : undefined;
+			const draft = !selection?.forceNew ? w.chats.find((c) => c.id === w.activeId && c.projectId === projectId && !isHarnessLocked(c) && !c.hasDraft && !hasDraft(drafts.get(c.id)) && !isArchived(c) && !unavailableDraftIds?.has(c.id)) : undefined;
 			const engine = selection?.engine ?? readHarnessConfig().defaultEngine;
 			const chat = selectConversationHarness(draft ?? newChat(projectId), engine, selection?.model ?? (engine === "pi" ? selectedModel : undefined));
 			return { ...w, chats: draft ? w.chats.map((item) => item.id === draft.id ? chat : item) : [...w.chats, chat], activeId: chat.id };
@@ -342,13 +366,13 @@ export function useWorkspace() {
 			if (!w) return w;
 			const current = w.chats.find((c) => c.id === id);
 			if (!current || Object.entries(patch).every(([k, v]) => current[k as keyof Conversation] === v)) return w;
-			return { ...w, chats: w.chats.map((c) => c.id === id ? { ...c, ...patch } : c) };
+			return { ...w, chats: w.chats.map((c) => c.id === id ? updateConversation(c, patch) : c) };
 		});
 	};
 
 	return {
 		workspace, activeChat, activeProject, error, loading, draftsReady, initialize, addProject, createChat, selectProject, updateChat,
-		selectHarness: (id: string, engine: HarnessKind, model: import("./types").ModelInfo) => setWorkspace(w => w ? { ...w, chats: w.chats.map(chat => chat.id === id ? selectConversationHarness(chat, engine, model) : chat) } : w),
+		selectHarness: (id: string, engine: HarnessKind, model?: import("./types").ModelInfo) => setWorkspace(w => w ? { ...w, chats: w.chats.map(chat => chat.id === id ? selectConversationHarness(chat, engine, model) : chat) } : w),
 		selectChat: (id: string) => { void drafts.flush(); setWorkspace((w) => w && w.activeId !== id && w.chats.some((chat) => chat.id === id && !isArchived(chat)) ? { ...w, activeId: id } : w); },
 		archiveChat: (id: string, archivedAt = Date.now()) => { drafts.remove(id); setWorkspace((w) => w ? archiveConversation(w, id, archivedAt) : w); },
 		restoreChat: (id: string) => setWorkspace((w) => w ? restoreConversation(w, id) : w),

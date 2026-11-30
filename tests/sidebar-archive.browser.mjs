@@ -43,7 +43,7 @@ try {
 	assert.equal(await projectMark.count(), 1, "The header should mark the chat's project with a folder glyph");
 	assert.equal(await projectMark.getAttribute("aria-label"), "所属项目：Skiff Archive");
 	await projectMark.hover();
-	assert.equal(await page.locator(".chat-header .ui-tooltip").evaluate((node) => getComputedStyle(node).opacity), "1", "Hovering the folder mark reveals the project name");
+	assert.equal(await page.getByRole("tooltip", { name: "Skiff Archive", exact: true }).evaluate((node) => getComputedStyle(node).opacity), "1", "Hovering the folder mark reveals the project name");
 	const beforeArchiveSearch = await page.locator(".sidebar-scroll .chat-row").count();
 	await page.getByRole("button", { name: "搜索项目与对话" }).click();
 	await page.getByRole("textbox", { name: "搜索项目与对话" }).fill("已归档会话");
@@ -177,7 +177,8 @@ try {
 	await waitUntil(() => !document.querySelector(".model-trigger")?.disabled, "Model menu remained disabled after chat selection");
 	await modelTrigger.press("Enter");
 	await waitUntil(() => document.querySelector(".model-trigger")?.getAttribute("aria-expanded") === "true", "Keyboard did not open the model menu");
-	const modelPicker = page.getByRole("dialog", { name: "选择引擎与模型" });
+	await page.getByRole("button", { name: "更多模型…", exact: true }).click();
+	const modelPicker = page.getByRole("dialog", { name: "切换模型", exact: true });
 	const modelSearch = modelPicker.getByRole("combobox", { name: "搜索提供商或模型" });
 	await modelSearch.waitFor();
 	await modelSearch.fill("deepseek-chat");

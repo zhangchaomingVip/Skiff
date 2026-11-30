@@ -15,7 +15,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { usePiSessions } from "./chat/usePiSessions";
 import { useSessionRef } from "./chat/useSessionValue";
 import { showVoyageIcon } from "./taskbarIcon";
-import { MAX_PROJECTS, isArchived, isHiddenProject, useWorkspace, visibleConversations, visibleProjects } from "./chat/workspace";
+import { MAX_PROJECTS, isArchived, isHarnessLocked, isHiddenProject, useWorkspace, visibleConversations, visibleProjects } from "./chat/workspace";
 import { readHarnessConfig, type HarnessKind } from "./chat/harnessConfig";
 import { useProviders } from "./chat/useProviders";
 import { ModelContext } from "./chat/modelContext";
@@ -260,7 +260,7 @@ export default function App() {
 			setPurgeError(undefined);
 			await browserNative.retireChat(id, true);
 			browserPanel.forget(id);
-			if (chat.engine !== "codex" && chat.hasMessages && chat.sessionFile) {
+			if ((chat.engine ?? "pi") === "pi" && chat.hasMessages && chat.sessionFile) {
 				try { await invoke("delete_session_file", { sessionFile: chat.sessionFile }); }
 				catch (error) { setPurgeError(`永久删除失败：${String(error)}`); return; }
 			}
@@ -285,7 +285,7 @@ export default function App() {
 			for (const chat of chats) {
 				try { await browserNative.retireChat(chat.id, true); browserPanel.forget(chat.id); }
 				catch (error) { failures.push(`${chat.title}：${String(error)}`); continue; }
-				if (chat.engine === "codex" || !chat.hasMessages || !chat.sessionFile) continue;
+				if ((chat.engine ?? "pi") !== "pi" || !chat.hasMessages || !chat.sessionFile) continue;
 				try { await invoke("delete_session_file", { sessionFile: chat.sessionFile }); }
 				catch (error) { failures.push(`${chat.title}：${String(error)}`); }
 			}
@@ -296,8 +296,9 @@ export default function App() {
 		});
 	}, [allChats, library, navigationDisabled, pool.canClose]);
 	const isCodex = activeChat?.engine === "codex";
-	const displayModels = useMemo(() => providerConfig.fallback ? (isCodex ? [] : state.availableModels) : orderedOffers.length ? reconcile(isCodex ? undefined : state.model, orderedOffers, isCodex ? [] : state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback, isCodex]);
-	const displayModel = isCodex ? state.model : activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
+	const isExternalEngine = isCodex || activeChat?.engine === "claude";
+	const displayModels = useMemo(() => providerConfig.fallback ? (isExternalEngine ? [] : state.availableModels) : orderedOffers.length ? reconcile(isExternalEngine ? undefined : state.model, orderedOffers, isExternalEngine ? [] : state.availableModels) : [], [state.model, state.availableModels, orderedOffers, providerConfig.fallback, isExternalEngine]);
+	const displayModel = isExternalEngine ? state.model : activeChat?.selectedModel ? displayModels.find((model) => model.provider === activeChat.selectedModel?.provider && model.id === (activeChat.selectedModel.modelId ?? activeChat.selectedModel.id)) ?? { ...activeChat.selectedModel, name: activeChat.selectedModel.id } : undefined;
 	const pricingModels = useMemo(() => {
 		if (providerConfig.fallback) return state.availableModels;
 		return orderedOffers.map((offer): ModelInfo => ({
@@ -309,7 +310,7 @@ export default function App() {
 		const selected = await actions.setModel(model);
 		if (selected && session.isCurrent() && model.offerId) setRecentOfferIds((ids) => rememberOffer(ids, model.offerId!, validOfferIds));
 	}, [actions, session.isCurrent, validOfferIds]);
-	const displayState = { ...state, model: displayModel, availableModels: isCodex ? state.availableModels : displayModels };
+	const displayState = { ...state, model: displayModel, availableModels: isExternalEngine ? state.availableModels : displayModels };
 
 	const selectChat = useCallback((id: string) => {
 		if (navigationDisabled) return;
@@ -332,7 +333,7 @@ export default function App() {
 		// active in the current session, rather than replaying that stale ID and
 		// making pi reject the new session during startup.
 		const defaultEngine = readHarnessConfig().defaultEngine;
-		const selectedModel = defaultEngine === "pi" && !isCodex && !providerConfig.error && !providerConfig.loading && displayModel && providerConfig.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
+		const selectedModel = defaultEngine === "pi" && !isExternalEngine && !providerConfig.error && !providerConfig.loading && displayModel && providerConfig.offers.some((offer) => offer.providerKey === displayModel.provider && offer.modelId === displayModel.id) ? {
 			provider: displayModel.provider,
 			id: displayModel.id,
 			modelId: displayModel.modelId ?? displayModel.id,
@@ -343,25 +344,19 @@ export default function App() {
 		// predate a relay/route change, so rebuild it around the chosen model
 		// instead of replaying a provider that pi rejects
 		// with a fatal "Model not found".
-		const reuseEmptyDraft = !!activeChat && activeChat.projectId === activeProject.id && !activeChat.hasMessages && !activeChat.hasDraft && !hasDraft(drafts.get(activeChat.id)) && pool.canClose(activeChat.id);
+		const reuseEmptyDraft = !!activeChat && activeChat.projectId === activeProject.id && !isHarnessLocked(activeChat) && !activeChat.hasDraft && !hasDraft(drafts.get(activeChat.id)) && pool.canClose(activeChat.id);
 		library.createChat(activeProject.id, selectedModel, new Set(allChats.filter((chat) => !pool.canClose(chat.id) || hasDraft(drafts.get(chat.id))).map((chat) => chat.id)));
 		if (reuseEmptyDraft && (activeChat?.engine ?? "pi") === defaultEngine) session.reconnect(selectedModel ? { provider: selectedModel.provider, id: selectedModel.id, modelId: selectedModel.modelId ?? selectedModel.id,  ...(selectedModel.offerId ? { offerId: selectedModel.offerId } : {}) } : undefined);
 		if (window.innerWidth <= 760) setSidebarOpen(false);
-	}, [library, navigationDisabled, activeProject, activeChat, displayModel, providerConfig.offers, providerConfig.error, providerConfig.loading, allChats, pool.canClose, session.reconnect, isCodex]);
-	const selectHarnessModel = useCallback(async (engine: HarnessKind, model: ModelInfo, createNew = false) => {
+	}, [library, navigationDisabled, activeProject, activeChat, displayModel, providerConfig.offers, providerConfig.error, providerConfig.loading, allChats, pool.canClose, session.reconnect, isExternalEngine]);
+	const selectHarness = useCallback(async (engine: HarnessKind) => {
 		if (!activeChat || !activeProject || navigationDisabled || lifecycleLock.current) return false;
-		if (engine === (activeChat.engine ?? "pi") && !createNew) return actions.setModel(model);
-		if (createNew) {
-			void drafts.flush();
-			library.createChat(activeProject.id, undefined, undefined, { engine, model, forceNew: true });
-			setSelectedProjectId(undefined); setActiveTool("chats"); setActivePreviewId(undefined);
-			return true;
-		}
-		if (activeChat.hasMessages || state.messages.length || busy || session.loading || state.dialogs?.length || !session.canNavigate()) return false;
+		if (isHarnessLocked(activeChat) || state.messages.length || busy || session.loading || state.dialogs?.length || !session.canNavigate()) return false;
+		if (engine === (activeChat.engine ?? "pi")) return true;
 		// The draft keeps its ID; update the latest workspace atomically without an async send gap.
-		library.selectHarness(activeChat.id, engine, model);
+		library.selectHarness(activeChat.id, engine);
 		return true;
-	}, [activeChat, activeProject, navigationDisabled, actions, library, state.messages.length, busy, session.loading, session.canNavigate, state.dialogs?.length, setActiveTool]);
+	}, [activeChat, activeProject, navigationDisabled, library, state.messages.length, busy, session.loading, session.canNavigate, state.dialogs?.length]);
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
@@ -383,10 +378,10 @@ export default function App() {
 
 	const send = async (text: string, images?: ImageAttachment[], delivery?: Delivery) => {
 		if (!activeChat || lifecycleLock.current) return false;
-		if (!isCodex && !providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
+		if (!isExternalEngine && !providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
 		const accepted = await actions.prompt(text, images, delivery);
 		if (accepted && displayModel?.offerId) pendingRecentOffer.current = { id: displayModel.offerId, assistantCount: state.messages.filter((message) => message.role === "assistant").length };
-		if (accepted) library.updateChat(activeChat.id, { updatedAt: Date.now() });
+		if (accepted) library.updateChat(activeChat.id, { updatedAt: Date.now(), harnessLocked: true });
 		return accepted;
 	};
 	const browserActions = useBrowserActions(activeChat?.id, browserPanel, actions, session.isCurrent, send);
@@ -429,14 +424,15 @@ export default function App() {
 	// dialog only needs to close, because changing the configuration must never
 	// restart a running conversation.
 	const modelContext = useMemo(() => ({
-		harness: activeChat && activeProject ? { engine: activeChat.engine ?? "pi", status: session.loading ? "连接中" : !connected ? "未连接" : state.dialogs?.length ? "等待确认" : busy ? "运行中" : "已连接", cwd: activeProject.path, hasMessages: activeChat.hasMessages || state.messages.length > 0, canCreate: !navigationDisabled, piModels: displayModels, catalogError: state.modelCatalogError, refreshModels: session.refreshModels, select: selectHarnessModel, manage: () => openSettings("harness") } : undefined,
+		permissions: isCodex && state.codexPermissions && session.setPermissionMode && session.refreshPermissions ? { state: state.codexPermissions, cwd: activeProject?.path ?? "", disabled: !connected || busy || !!session.pending || !!state.dialogs?.length || !session.canNavigate(), select: session.setPermissionMode, refresh: session.refreshPermissions, reconnect: session.reconnect } : undefined,
+		harness: activeChat && activeProject ? { engine: activeChat.engine ?? "pi", status: session.loading ? "连接中" : !connected ? "未连接" : state.dialogs?.length ? "等待确认" : busy ? "运行中" : "已连接", locked: isHarnessLocked(activeChat) || state.messages.length > 0, canSelect: !navigationDisabled && !busy && !session.loading && !state.dialogs?.length && session.canNavigate(), catalogError: state.modelCatalogError, refreshModels: session.refreshModels, select: selectHarness, selectModel: actions.setModel, manage: () => openSettings("harness") } : undefined,
 		configurationHint: session.modelBlocked,
-		models: isCodex ? state.availableModels : displayModels,
-		pricingModels: isCodex ? [] : pricingModels,
+		models: isExternalEngine ? state.availableModels : displayModels,
+		pricingModels: isExternalEngine ? [] : pricingModels,
 		current: displayModel,
 		select: selectModel,
 		manage: () => openSettings("providers"),
-	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked, isCodex, activeChat, activeProject, state.messages.length, state.modelCatalogError, state.availableModels, navigationDisabled, session.refreshModels, selectHarnessModel, session.loading, connected, state.dialogs?.length, busy]);
+	}), [displayModels, displayModel, selectModel, pricingModels, openSettings, session.modelBlocked, isCodex, isExternalEngine, activeChat, activeProject, state.messages.length, state.modelCatalogError, state.availableModels, navigationDisabled, session.refreshModels, selectHarness, actions.setModel, session.canNavigate, session.loading, connected, state.dialogs?.length, busy, state.codexPermissions, session.setPermissionMode, session.refreshPermissions, session.reconnect, session.pending]);
 
 	// The header belongs to the chat column so the rail divider can run from the
 	// title bar to the bottom edge, the way Codex splits its panes. The folder mark
@@ -451,7 +447,7 @@ export default function App() {
 			<div className="header-actions">
 				{busy && <span className="working"><span className="dot busy" />{state.isStreaming ? "运行中" : "等待响应"}</span>}
 				{workspaceMode === "code" && activeChat && <>
-					{!isCodex && <Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}
+					{!isExternalEngine && <Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}
 					<Tooltip text="航行台"><IconButton className="voyage-trigger" size="compact" aria-label="航行台" aria-pressed={voyageOpen} onClick={toggleVoyage}><Icon name="gauge" /></IconButton></Tooltip>
 				</>}
 			</div>

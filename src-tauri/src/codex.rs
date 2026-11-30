@@ -67,7 +67,7 @@ pub async fn codex_start(app: tauri::AppHandle, state: State<'_, AppState>, inst
 		});
 		// Drain diagnostics without exposing config/auth values to the UI or logs.
 		std::thread::spawn(move || { for line in std::io::BufReader::new(stderr).lines() { if line.is_err() { break; } } });
-		let previous = sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: chat_id, codex_usage: usage });
+		let previous = sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: chat_id, codex_usage: usage, claude_chat_id: None });
 		if let Some(previous) = previous { crate::terminate_process(previous)?; }
 		Ok(())
 	}).await.map_err(|e| e.to_string())?

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { readClaudeHistory } from "./claudeHistory";
 import { readCodexHistory } from "./codexHistory";
 import { historyReference, HistorySearch, locateMessage, runtimeHistory, type HistoryProjection, type MessageLocation, type SearchProgress } from "./historySearch";
 import type { Conversation, Project } from "./workspace";
@@ -16,6 +17,11 @@ export function useConversationSearch(chats: Conversation[], projects: Project[]
 	const projectsRef = useRef(projects); projectsRef.current = projects;
 	const registration = useRef<Promise<unknown>>(Promise.resolve());
 	const engine = useMemo(() => new HistorySearch(async (chat, knownVersion) => {
+		if (chat.engine === "claude") {
+			const cwd = projectsRef.current.find(project => project.id === chat.projectId)?.path;
+			if (!cwd || !chat.claudeSessionId) throw new Error("Claude 对话引用缺失");
+			return readClaudeHistory(chat.claudeSessionId, cwd);
+		}
 		if (chat.engine === "codex") {
 			const cwd = projectsRef.current.find(project => project.id === chat.projectId)?.path;
 			if (!cwd || !chat.codexThreadId) throw new Error("Codex 对话引用缺失");

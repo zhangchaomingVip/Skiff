@@ -1,10 +1,10 @@
-import { Input, Button, IconButton } from "./ui";
+import { Input, Button, IconButton, Select } from "./ui";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { ModelInfo } from "../chat/types";
 import { Icon } from "./Icon";
 import { BrandIcon } from "./BrandIcon";
 import { modelBrand } from "../chat/modelDisplay";
-import { modelFavoriteKey, pickerGroups, pickerModelName } from "../chat/modelPicker";
+import { catalogGroups, modelFamily, modelFavoriteKey, pickerGroups, pickerModelName } from "../chat/modelPicker";
 import { formatContextWindow } from "../chat/modelOffers";
 
 const sameModel = (a?: ModelInfo, b?: ModelInfo) => !!a && !!b && a.provider === b.provider && a.id === b.id;
@@ -18,7 +18,7 @@ const formatPriceNumber = (value: number | undefined, currency: ModelInfo["curre
 	return `${symbol}${rounded}`;
 };
 
-/** The full catalog keeps exact provider/model targets while filtering by provider and search. */
+/** Group by model family while retaining exact provider/model targets and independent filters. */
 export function ModelPicker({ models, current, onSelect, onManage, onClose, favorites, onToggleFavorite, configurationHint, searchRef, disabled = false }: {
 	configurationHint?: string;
 	models: ModelInfo[];
@@ -33,18 +33,20 @@ export function ModelPicker({ models, current, onSelect, onManage, onClose, favo
 }) {
 	const [query, setQuery] = useState("");
 	const [provider, setProvider] = useState<string>();
+	const [family, setFamily] = useState("");
 	const [active, setActive] = useState(0);
 	const id = useId();
 	const providers = useMemo(() => pickerGroups(models, ""), [models]);
+	const families = useMemo(() => [...new Set(models.map(modelFamily))], [models]);
 	const groups = useMemo(() => {
 		let startIndex = 0;
-		const scoped = provider === undefined ? models : models.filter((model) => (model.relayId ?? model.provider) === provider);
-		return pickerGroups(scoped, query).map((group) => {
+		const scoped = models.filter(model => (!provider || (model.relayId ?? model.provider) === provider) && (!family || modelFamily(model) === family));
+		return catalogGroups(scoped, query).map((group) => {
 			const section = { ...group, startIndex };
 			startIndex += group.models.length;
 			return section;
 		});
-	}, [models, query, provider]);
+	}, [models, query, provider, family]);
 	const rows = useMemo(() => groups.flatMap((group) => group.models), [groups]);
 
 	useEffect(() => {
@@ -55,6 +57,7 @@ export function ModelPicker({ models, current, onSelect, onManage, onClose, favo
 		document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
 	}, [id, active, rows]);
 	useEffect(() => { if (provider && !providers.some((group) => group.key === provider)) setProvider(undefined); }, [provider, providers]);
+	useEffect(() => { if (family && !families.includes(family)) setFamily(""); }, [family, families]);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -76,8 +79,9 @@ export function ModelPicker({ models, current, onSelect, onManage, onClose, favo
 				<IconButton aria-label="关闭模型选择" onClick={onClose}><Icon name="close" size={16} /></IconButton>
 			</div>
 		</header>
-		<div className="model-catalog-search"><Icon name="search" size={15} /><Input ref={searchRef} appearance="plain" autoFocus role="combobox" aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={rows[active] ? `${id}-${active}` : undefined} aria-label="搜索提供商或模型" placeholder="搜索模型或提供商…" value={query} disabled={disabled} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown} /></div>
+		<div className="model-catalog-search"><Icon name="search" size={15} /><Input ref={searchRef} appearance="plain" autoFocus role="combobox" aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={rows[active] ? `${id}-${active}` : undefined} aria-label="搜索提供商或模型" placeholder="搜索模型或提供商…" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown} /></div>
 		<div className="model-provider-filters" role="group" aria-label="模型筛选">
+			<Select className="model-catalog-family" aria-label="模型家族" value={family} onChange={event => setFamily(event.target.value)}><option value="">全部家族</option>{families.map(name => <option key={name} value={name}>{name}</option>)}</Select>
 			<div className="model-provider-options" role="group" aria-label="按提供商筛选">
 				<Button variant="ghost" size="compact" aria-pressed={!provider} onClick={() => setProvider(undefined)}>全部</Button>
 				{providers.map((group) => <Button variant="ghost" size="compact" key={group.key} aria-pressed={provider === group.key} onClick={() => setProvider(group.key)}>{group.name}</Button>)}
@@ -93,7 +97,7 @@ export function ModelPicker({ models, current, onSelect, onManage, onClose, favo
 					const name = pickerModelName(model);
 					const providerName = model.providerName ?? model.provider;
 					const showProvider = !provider || provider !== (model.relayId ?? model.provider);
-					const brand = modelBrand(providerName, model.id, model.name);
+					const brand = modelBrand(model.id, model.name, model.modelId);
 					const context = contextLabel(model.contextWindow);
 					const account = model.billingAccountId?.trim();
 					const showAccount = !!account && account !== "未标注";
@@ -109,8 +113,8 @@ export function ModelPicker({ models, current, onSelect, onManage, onClose, favo
 						showAccount ? `扣费账户：${account}` : undefined,
 					].filter(Boolean).join("\n");
 					return <div className={`model-catalog-row${index === active ? " is-active" : ""}${selected ? " is-current" : ""}`} key={modelFavoriteKey(model)}>
-						<button type="button" id={`${id}-${index}`} className="model-catalog-option" role="option" aria-selected={selected} aria-label={`选择 ${providerName} ${model.id}`} title={tooltip} disabled={disabled} onMouseEnter={() => setActive(index)} onClick={() => onSelect(model)}>
-							<span className="model-catalog-brand">{brand ? <BrandIcon name={brand} size={16} /> : <Icon name="tokens" size={16} />}</span>
+						<button type="button" id={`${id}-${index}`} className="model-catalog-option" data-brand={brand} role="option" aria-selected={selected} aria-label={`选择 ${providerName} ${model.id}`} title={tooltip} disabled={disabled} onMouseEnter={() => setActive(index)} onClick={() => onSelect(model)}>
+							{brand && <span className="model-catalog-brand"><BrandIcon name={brand} size={16} /></span>}
 							<span className="model-catalog-name">{name}</span>
 							<span className="model-catalog-meta">
 								{showProvider ? <span className="model-catalog-provider" title={providerName}>{providerName}</span> : <span className="sr-only">{providerName}</span>}

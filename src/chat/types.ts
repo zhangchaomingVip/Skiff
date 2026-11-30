@@ -6,7 +6,7 @@ import type { ExtensionDialog, QueueSnapshot } from "./interactions";
 export type Currency = "CNY" | "USD";
 
 export interface ModelInfo {
-	engine?: "pi" | "codex";
+	engine?: "pi" | "codex" | "claude";
 	defaultThinkingLevel?: string;
 	provider: string;
 	id: string;
@@ -98,7 +98,7 @@ export interface Notice {
 	text: string;
 }
 
-export type ContextUsageSource = "pi" | "codex" | "last-request" | "local-estimate" | "unknown";
+export type ContextUsageSource = "pi" | "codex" | "claude" | "last-request" | "local-estimate" | "unknown";
 
 /** A snapshot of the current context, deliberately separate from cumulative usage. */
 export interface ContextUsage {
@@ -113,7 +113,7 @@ export interface ContextUsage {
 }
 
 export interface SessionState {
-	engine?: "pi" | "codex";
+	engine?: "pi" | "codex" | "claude";
 	/** Retry events stay beside the failed attempt for the current run. */
 	retryAttempts?: { id: string; afterMessageId?: string; attempt: number; maxAttempts: number; error: string; status?: "retrying" | "retried" | "recovered" | "failed" | "cancelled" }[];
 	retrying?: boolean;
@@ -136,6 +136,8 @@ export interface SessionState {
 	/** Last confirmed runtime model, separate from the next-turn selection. */
 	runtimeModel?: ModelInfo;
 	codexSelection?: { model?: string; effort?: string };
+	claudeSelection?: import("./claudeState").ClaudeSelection;
+	codexPermissions?: import("./codexPermissions").CodexPermissionsState;
 	modelCatalogError?: string;
 	availableModels: ModelInfo[];
 	thinkingLevel?: string;

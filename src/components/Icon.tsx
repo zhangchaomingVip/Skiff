@@ -1,4 +1,5 @@
 const paths = {
+	shield: "M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4ZM12 8v5m0 3h.01",
 	sailboat: "M12 3v14M12 3 4 15h8m3-8 5 8h-5M3 18h18l-2 3H5l-2-3Z",
 	type: "M4 5h16M12 5v16M8 21h8",
 	monitor: "M3 3h18v14H3ZM8 21h8m-4-4v4",

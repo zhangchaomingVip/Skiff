@@ -5,15 +5,15 @@ import { CodexRpc } from "../rpc/CodexRpc";
 import { record } from "../chat/codexState";
 import { Button, Dialog, IconButton, Input, Popover, Select } from "./ui";
 import { Icon } from "./Icon";
-import { HarnessIcon } from "./HarnessIcon";
+import { HarnessMark } from "./HarnessIcon";
 import type { SettingsEditorHandle } from "./settingsEditor";
 import "./harness-settings.css";
 
 interface HarnessStatus { path: string; version: string }
 interface Detection { path: string; status?: HarnessStatus; error?: string }
-const pathKey = (engine: HarnessKind) => engine === "pi" ? "piPath" : "codexPath";
-const names = { pi: "pi", codex: "Codex CLI" };
-const displayNames = { pi: "Pi", codex: "Codex" };
+const pathKey = (engine: HarnessKind) => engine === "claude" ? "claudePath" : engine === "pi" ? "piPath" : "codexPath";
+const names = { pi: "pi", codex: "Codex CLI", claude: "Claude Code" };
+const displayNames = { pi: "Pi", codex: "Codex", claude: "Claude" };
 
 export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: (locked: boolean, pending: boolean) => void; onManageProviders: () => void }>(function HarnessSettings({ onLockChange, onManageProviders }, ref) {
 	const [saved, setSaved] = useState(readHarnessConfig);
@@ -27,14 +27,14 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 	const [menu, setMenu] = useState<HarnessKind>();
 	const [editing, setEditing] = useState<HarnessKind>();
 	const menuAnchor = useRef<HTMLButtonElement | null>(null);
-	const detectionRevision = useRef({ pi: 0, codex: 0 });
+	const detectionRevision = useRef({ pi: 0, codex: 0, claude: 0 });
 	const live = useRef(true);
 	const busy = useRef(false);
-	const dirty = saved.piPath !== draft.piPath.trim() || saved.codexPath !== draft.codexPath.trim();
+	const dirty = saved.claudePath !== draft.claudePath.trim() || saved.piPath !== draft.piPath.trim() || saved.codexPath !== draft.codexPath.trim();
 	useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 	useEffect(() => {
 		let cancelled = false;
-		for (const engine of ["pi", "codex"] as const) {
+		for (const engine of ["pi", "codex", "claude"] as const) {
 			const path = saved[pathKey(engine)];
 			const revision = ++detectionRevision.current[engine];
 			const update = (result: Detection) => {
@@ -45,7 +45,7 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 			void invoke<HarnessStatus>("harness_status", { engine, path: path || null }).then(status => update({ path, status }), reason => update({ path, error: String(reason) }));
 		}
 		return () => { cancelled = true; };
-	}, [saved.piPath, saved.codexPath]);
+	}, [saved.piPath, saved.codexPath, saved.claudePath]);
 	useEffect(() => {
 		const changed = () => setSaved(readHarnessConfig());
 		window.addEventListener(HARNESS_CONFIG_EVENT, changed);
@@ -104,17 +104,17 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 		<h2 id="harness-title">对话引擎（Harness）</h2>
 		<div className="settings-group"><div className="settings-row">
 			<div className="settings-row-text"><label className="settings-row-title" htmlFor="harness-default">默认引擎</label><span className="settings-row-hint">用于新建对话</span></div>
-			<Select id="harness-default" value={saved.defaultEngine} disabled={!!pending} onChange={event => setDefault(event.target.value as HarnessKind)}><option value="pi">Pi</option><option value="codex">Codex</option></Select>
+			<Select id="harness-default" value={saved.defaultEngine} disabled={!!pending} onChange={event => setDefault(event.target.value as HarnessKind)}><option value="pi">Pi</option><option value="codex">Codex</option><option value="claude">Claude</option></Select>
 		</div></div>
 		<table className="harness-table" aria-label="对话引擎列表">
 			<colgroup><col /><col className="harness-version-column" /><col className="harness-actions-column" /></colgroup>
-			<thead><tr><th scope="col">引擎 · 2</th><th scope="col">版本</th><th scope="col">操作</th></tr></thead>
-			<tbody>{(["pi", "codex"] as const).map(engine => {
+			<thead><tr><th scope="col">引擎 · 3</th><th scope="col">版本</th><th scope="col">操作</th></tr></thead>
+			<tbody>{(["pi", "codex", "claude"] as const).map(engine => {
 			const path = saved[pathKey(engine)], detection = savedDetections[engine];
 			const result = detection?.path === path ? detection : undefined;
 			const programPath = result?.status?.path || path || "自动检测路径";
 			return <tr key={engine} aria-label={`${displayNames[engine]} 引擎`}>
-				<td><div className="harness-identity"><HarnessIcon engine={engine} /><div className="harness-identity-text"><span className="harness-name">{displayNames[engine]}{saved.defaultEngine === engine && <span className="harness-default-badge">默认</span>}</span><code className="harness-path" title={programPath}>{programPath}</code></div></div></td>
+				<td><div className="harness-identity"><HarnessMark engine={engine} size={28} /><div className="harness-identity-text"><span className="harness-name">{displayNames[engine]}{saved.defaultEngine === engine && <span className="harness-default-badge">默认</span>}</span><code className="harness-path" title={programPath}>{programPath}</code></div></div></td>
 				<td className="harness-version" title={result?.status?.version}>{pending === `${engine}:detect` ? <span className="settings-row-hint" role="status">检测中…</span> : result?.status ? result.status.version.replace(/^(?:codex(?:-cli)?|pi)\s+v?/i, "") : <span className="settings-row-hint">{result?.error ? "不可用" : detection ? "待检测" : "检测中…"}</span>}</td>
 				<td className="harness-actions"><IconButton variant="ghost" disabled={!!pending} aria-label={`${displayNames[engine]} 更多操作`} aria-expanded={menu === engine} aria-haspopup="dialog" onClick={event => { menuAnchor.current = event.currentTarget; setMenu(menu === engine ? undefined : engine); }}><Icon name="more" size={20} /></IconButton></td>
 			</tr>;
@@ -125,10 +125,10 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 			{menu === "pi" && <Button variant="ghost" onClick={() => { setMenu(undefined); onManageProviders(); }}><Icon name="sliders" size={16} />管理供应商</Button>}
 		</Popover>}
 		{editing && <Dialog className="harness-editor" aria-label={`${names[editing]} 设置`} pending={!!pending} onClose={closeEditor} returnFocusSelector={`[aria-label="${displayNames[editing]} 更多操作"]`}>
-			<header className="harness-editor-header"><div className="harness-identity"><HarnessIcon engine={editing} size={24} /><h3>{displayNames[editing]} 设置</h3></div><IconButton variant="ghost" aria-label="关闭程序设置" disabled={!!pending} onClick={closeEditor}><Icon name="close" size={18} /></IconButton></header>
-			<p className="settings-row-hint">{editing === "pi" ? "模型与认证在供应商设置中管理。" : "使用 Codex CLI 的登录与提供商配置。"}</p>
+			<header className="harness-editor-header"><div className="harness-identity"><HarnessMark engine={editing} size={24} /><h3>{displayNames[editing]} 设置</h3></div><IconButton variant="ghost" aria-label="关闭程序设置" disabled={!!pending} onClick={closeEditor}><Icon name="close" size={18} /></IconButton></header>
+			<p className="settings-row-hint">{editing === "claude" ? "沿用 Claude Code 的登录与配置，支持 CC Switch；会话默认请求批准。配置目录遵循 CLAUDE_CONFIG_DIR。" : editing === "pi" ? "模型与认证在供应商设置中管理。" : "使用 Codex CLI 的登录与提供商配置。"}</p>
 			<label className="settings-row-title" htmlFor={`harness-${editing}-path`}>程序路径（留空自动检测）</label>
-			<Input id={`harness-${editing}-path`} value={draft[editKey]} placeholder={editing === "pi" ? "pi 或 pi.cmd" : "codex.exe 或 codex.cmd"} disabled={!!pending} onChange={event => { setDraft(previous => ({ ...previous, [editKey]: event.target.value })); setError(undefined); setNotice(undefined); }} />
+			<Input id={`harness-${editing}-path`} value={draft[editKey]} placeholder={editing === "claude" ? "claude.exe 或 claude.cmd" : editing === "pi" ? "pi 或 pi.cmd" : "codex.exe 或 codex.cmd"} disabled={!!pending} onChange={event => { setDraft(previous => ({ ...previous, [editKey]: event.target.value })); setError(undefined); setNotice(undefined); }} />
 			{editResult?.status && <div className="harness-detection" role="status"><span>{editResult.status.version}</span><code>{editResult.status.path}</code></div>}
 			{editResult?.error && !error && <p className="form-error" role="alert">{editResult.error}</p>}
 			{editing === "codex" && <div className="harness-auth"><Button size="compact" disabled={!!pending} loading={pending === "codex:auth"} onClick={() => void detectAuth()}>检测认证状态</Button>{auth?.path === editPathValue && <p role={auth.error ? "alert" : "status"} className={auth.error ? "form-error" : "settings-row-hint"}>{auth.message}</p>}</div>}

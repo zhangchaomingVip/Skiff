@@ -1,3 +1,4 @@
+import { installMockClaude } from "./mockClaude.mjs";
 import { installMockCodex } from "./mockCodex.mjs";
 // Test-only Tauri bridge. Never imported by the application entry point.
 import { gitHistoryFixture } from "./gitHistoryFixture.mjs";
@@ -133,6 +134,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		}
 	};
 	const codex = installMockCodex(emit, storage);
+	const claude = installMockClaude(emit, storage);
 	codex.controls.catalogFailure = new URLSearchParams(target.location?.search ?? "").has("catalog-error");
 	target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_event, id) => {
 		callbacks.delete(listeners.get(id)?.handler);
@@ -142,7 +144,8 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		transformCallback(callback) { const id = ++sequence; callbacks.set(id, callback); return id; },
 		unregisterCallback(id) { callbacks.delete(id); },
 		async invoke(command, args) {
-			if (command === "harness_status") { if (args.path?.includes("missing")) throw new Error("未找到 CLI，请检查程序路径"); return { path: args.path || `C:\\mock\\${args.engine}.exe`, version: args.engine === "codex" ? "codex-cli 0.163.0 (preview)" : "pi 0.58.0 (preview)" }; }
+			if (command === "harness_status") { if (args.path?.includes("missing")) throw new Error("未找到 CLI，请检查程序路径"); return { path: args.path || `C:\\mock\\${args.engine}.exe`, version: args.engine === "claude" ? "2.1.332 (Claude Code)" : args.engine === "codex" ? "codex-cli 0.163.0 (preview)" : "pi 0.58.0 (preview)" }; }
+			if (claude.handles(command, args)) return claude.invoke(command, args);
 			if (codex.handles(command, args)) return codex.invoke(command, args);
 			if (command === "read_system_prompt") return { content: "", sections: [
 				{ name: "preamble", text: "你是 Skiff 桌面助手。这是测试预览的指令快照。" },

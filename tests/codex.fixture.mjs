@@ -54,17 +54,17 @@ export async function codexFixture() {
 export function launchCodex(fixture) {
 	const executable = process.env.SKIFF_CODEX_PATH || "codex";
 	const child = spawn(executable, ["app-server", "--listen", "stdio://"], { cwd: fixture.root, env: { ...process.env, CODEX_HOME: fixture.home }, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
-	const events = [], pending = new Map(); let seq = 0;
+	const events = [], pending = new Map(), handlers = new Set(); let seq = 0;
 	child.stderr.resume();
 	child.on("error", (error) => { for (const p of pending.values()) p.reject(error); });
 	createInterface({ input: child.stdout }).on("line", (line) => {
 		const event = JSON.parse(line);
-		if (event.method) events.push(event);
+		if (event.method) { events.push(event); for (const handler of handlers) handler(event); }
 		else if (pending.has(event.id)) { const p = pending.get(event.id); pending.delete(event.id); clearTimeout(p.timer); event.error ? p.reject(new Error(JSON.stringify(event.error))) : p.resolve(event.result); }
 	});
 	const send = (value) => child.stdin.write(JSON.stringify(value) + "\n");
 	const request = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 25000); pending.set(id, { resolve, reject, timer }); send({ id, method, params }); });
 	const wait = async (method, predicate = () => true) => { const end = Date.now() + 25000; while (Date.now() < end) { const event = events.find((e) => e.method === method && predicate(e)); if (event) return event; await new Promise((resolve) => setTimeout(resolve, 20)); } throw new Error(`Missing ${method}: ${JSON.stringify(events.map(e => e.method))}`); };
 	const stop = async () => { child.stdin.end(); const timeout = setTimeout(() => child.kill(), 3000); if (child.exitCode === null && child.signalCode === null) await new Promise((resolve) => child.once("exit", resolve)); clearTimeout(timeout); for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error("Stopped")); } pending.clear(); };
-	return { pid: child.pid, request, wait, events, send, stop, async initialize() { await request("initialize", { clientInfo: { name: "skiff_test", version: "0.0.1" }, capabilities: { experimentalApi: false } }); send({ method: "initialized", params: {} }); } };
+	return { pid: child.pid, request, wait, events, send, stop, onEvent(handler) { handlers.add(handler); return () => handlers.delete(handler); }, async initialize(experimentalApi = false) { await request("initialize", { clientInfo: { name: "skiff_test", version: "0.0.1" }, capabilities: { experimentalApi } }); send({ method: "initialized", params: {} }); } };
 }

@@ -14,7 +14,7 @@
 	.harness-version-column { width: 180px; }
 	.harness-actions-column { width: 76px; }
 	.harness-identity { display: flex; align-items: center; gap: var(--space-4); min-width: 0; color: var(--text); }
-	.harness-identity > svg { flex: none; }
+	.harness-identity .harness-mark > svg { flex: none; }
 	.harness-identity-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 	.harness-name { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
 	.harness-default-badge { color: var(--accent); background: var(--selected); border-radius: var(--radius-base); padding: var(--space-0-5) var(--space-1-5); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
@@ -39,7 +39,7 @@
 		.harness-version-column { width: 100px; }
 		.harness-actions-column { width: 52px; }
 		.harness-identity { gap: var(--space-2); }
-		.harness-identity > svg { width: 22px; height: 22px; }
+		.harness-identity .harness-mark > svg { width: 22px; height: 22px; }
 		.harness-settings .settings-row > select.ui-input { width: 120px; }
 	}
 }

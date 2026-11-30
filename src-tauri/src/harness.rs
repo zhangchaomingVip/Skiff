@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum HarnessKind { Pi, Codex }
+pub enum HarnessKind { Pi, Codex, Claude }
 
 impl HarnessKind {
-	fn name(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "Codex CLI" } }
-	fn executable(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "codex" } }
+	fn name(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "Codex CLI", Self::Claude => "Claude Code" } }
+	fn executable(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "codex", Self::Claude => "claude" } }
 }
 
 #[derive(Serialize)]
@@ -20,6 +20,7 @@ pub(crate) fn resolve_path(engine: HarnessKind, explicit: Option<&str>) -> Resul
 			HarnessKind::Pi => std::env::var("SKIFF_PI_PATH").ok().filter(|value| !value.trim().is_empty())
 				.or_else(|| std::env::var("PI_CLI_PATH").ok().filter(|value| !value.trim().is_empty())),
 			HarnessKind::Codex => std::env::var("SKIFF_CODEX_PATH").ok().filter(|value| !value.trim().is_empty()),
+			HarnessKind::Claude => std::env::var("SKIFF_CLAUDE_PATH").ok().filter(|value| !value.trim().is_empty()),
 		});
 	let candidate = configured.as_deref().map(str::trim).unwrap_or(engine.executable());
 	let path = PathBuf::from(candidate);
@@ -86,6 +87,12 @@ pub(crate) fn check_status(engine: HarnessKind, explicit: Option<&str>) -> Resul
 	let path = resolve_path(engine, explicit)?;
 	let path = path.to_string_lossy().to_string();
 	let version = match engine {
+		HarnessKind::Claude => {
+			let executable = crate::claude::executable(Some(&path))?;
+			let version = output(Command::new(executable), "--version", engine.name())?;
+			if !version.contains("Claude Code") { return Err("所选程序不是 Claude Code".into()); }
+			version
+		}
 		HarnessKind::Codex => {
 			let version = output(crate::codex::command(Some(&path))?, "--version", engine.name())?;
 			if !version.starts_with("codex") { return Err("所选程序不是 Codex CLI".into()); }

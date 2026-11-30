@@ -16,8 +16,12 @@ import { attachHistoricalPerformances, performancesForMessages, type TurnPerform
 import type { ProvidersConfig } from "./useProviders";
 
 export interface SessionTarget {
-	engine?: "pi" | "codex";
+	engine?: "pi" | "codex" | "claude";
 	codexSelection?: { model?: string; effort?: string };
+	claudeSelection?: import("./claudeState").ClaudeSelection;
+	claudeSessionId?: string;
+	codexPermissionMode?: import("./codexPermissions").CodexPermissionMode;
+	codexFullAccessConfirmed?: boolean;
 	codexThreadId?: string;
 	id: string;
 	cwd: string;

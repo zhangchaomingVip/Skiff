@@ -1,0 +1,9 @@
+@layer components {
+.harness-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle; }
+.harness-mark[data-harness="claude"] { color: var(--harness-claude); }
+.harness-mark[data-harness="pi"] { color: var(--harness-pi); }
+.harness-mark[data-harness="codex"] { color: var(--harness-codex); }
+.harness-mark[data-pending="true"] { position: relative; color: var(--muted); }
+.harness-mark[data-pending="true"] svg { opacity: .65; }
+.harness-mark[data-pending="true"]::after { content: ""; position: absolute; right: -2px; bottom: -1px; width: 5px; height: 5px; border: 1px solid currentColor; border-radius: var(--radius-full); background: var(--sidebar); }
+}

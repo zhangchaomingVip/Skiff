@@ -2,8 +2,16 @@ import type { ModelInfo } from "./types";
 
 export const pickerModelName = (model: ModelInfo) => model.alias || model.modelId || model.name || model.id;
 
+/** UI-only shortening: keep wire IDs and user aliases intact. */
+export function modelChipName(model: ModelInfo): string {
+	const name = pickerModelName(model);
+	const compact = !model.alias && name === (model.modelId ?? model.id) ? name.split("/").filter(Boolean).pop() || name : name;
+	if (model.engine !== "codex" || model.alias || !/^gpt[-\s]+\S/i.test(compact)) return compact;
+	return compact.replace(/^gpt[-\s]+/i, "").replace(/-/g, " ").replace(/\b[a-z]/g, letter => letter.toUpperCase());
+}
+
 /** Favorites identify an exact API target, so identical models on different relays stay independent. */
-export const modelFavoriteKey = (model: ModelInfo) => model.engine === "codex" ? JSON.stringify(["codex", model.provider, model.id]) : JSON.stringify([model.provider, model.id]);
+export const modelFavoriteKey = (model: ModelInfo) => model.engine && model.engine !== "pi" ? JSON.stringify([model.engine, model.provider, model.id]) : JSON.stringify([model.provider, model.id]);
 
 const providerKey = (model: ModelInfo) => model.relayId ?? model.provider;
 
@@ -23,6 +31,27 @@ export function pickerGroups(models: ModelInfo[], query: string) {
 			groups.set(key, group);
 		}
 		group.models.push(model);
+	}
+	return [...groups.values()];
+}
+
+/** Display families are inferred from model identities, never from a relay's name or configuration. */
+export function modelFamily(model: ModelInfo): string {
+	const identity = `${model.modelId ?? model.id} ${model.name ?? ""}`.toLowerCase();
+	for (const [pattern, name] of [[/deepseek/, "DeepSeek"], [/kimi|moonshot/, "Kimi"], [/glm|zhipu/, "GLM"], [/qwen/, "Qwen"], [/gpt|(?:^|[\s/])o[134](?:\b|-)/, "GPT"], [/claude/, "Claude"], [/gemini/, "Gemini"], [/llama/, "Llama"], [/grok/, "Grok"]] as const) {
+		if (pattern.test(identity)) return name;
+	}
+	return "其他";
+}
+
+export function catalogGroups(models: ModelInfo[], query: string) {
+	const needle = query.trim().toLocaleLowerCase();
+	const groups = new Map<string, { key: string; name: string; models: ModelInfo[] }>();
+	for (const model of models) {
+		if (!matchesQuery(model, needle)) continue;
+		const name = modelFamily(model);
+		if (!groups.has(name)) groups.set(name, { key: name, name, models: [] });
+		groups.get(name)!.models.push(model);
 	}
 	return [...groups.values()];
 }

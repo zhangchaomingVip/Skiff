@@ -7,6 +7,7 @@ import { codexDialog, codexHistory, codexReduce, codexReply, record } from "./co
 import type { EngineSession } from "./engine";
 import type { PiSessionActions, SessionOwner, SessionTarget } from "./usePiSession";
 import { initialSessionState, type SessionState } from "./types";
+import { applyCodexPermissionMode, codexPermissionParams, permissionBlockReason, permissionError, permissionMatches, readEffectivePermissions, readPermissionSupport, type CodexPermissionMode } from "./codexPermissions";
 
 let generation = 0;
 interface Snapshot { owner: SessionOwner; phase: "loading" | "ready" | "error"; state: SessionState; threadId?: string; touched?: boolean; pending?: boolean; elapsedMs: number }
@@ -15,7 +16,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 	const owner = useMemo(() => ({ id: target.id, cwd: target.cwd, generation: ++generation }), [target.id, target.cwd, revision]);
 	const ownerRef = useRef<SessionOwner>(); ownerRef.current = owner;
 	const targetRef = useRef(target); targetRef.current = target;
-	const empty = useMemo<Snapshot>(() => ({ owner, phase: "loading", state: { ...initialSessionState, engine: "codex", codexSelection: targetRef.current.codexSelection }, elapsedMs: targetRef.current.elapsedMs ?? 0 }), [owner]);
+	const empty = useMemo<Snapshot>(() => ({ owner, phase: "loading", state: { ...initialSessionState, engine: "codex", codexSelection: targetRef.current.codexSelection, codexPermissions: { mode: targetRef.current.codexPermissionMode, fullAccessConfirmed: targetRef.current.codexFullAccessConfirmed, changing: true } }, elapsedMs: targetRef.current.elapsedMs ?? 0 }), [owner]);
 	const [saved, setSaved] = useState(empty);
 	const snapshot = saved.owner === owner ? saved : empty;
 	const snapshotRef = useRef(snapshot); snapshotRef.current = snapshot;
@@ -33,6 +34,30 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		snapshotRef.current = next; setSaved(next);
 	}, [current, owner, empty]);
 	const fail = useCallback((error: unknown) => update(s => ({ ...s, phase: "error", state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })), [update]);
+	const refreshPermissions = useCallback(async () => {
+		if (!current() || !rpcRef.current || snapshotRef.current.phase !== "ready" || snapshotRef.current.state.codexPermissions?.changing) return;
+		const support = await readPermissionSupport(rpcRef.current, /Win/i.test(navigator.platform));
+		update(s => ({ ...s, state: { ...s.state, codexPermissions: { ...s.state.codexPermissions, support } } }));
+	}, [current, update]);
+	const setPermissionMode = useCallback(async (mode: CodexPermissionMode) => {
+		const rpc = rpcRef.current, snapshot = snapshotRef.current;
+		if (!current() || !rpc || snapshot.phase !== "ready" || !snapshot.threadId || snapshot.pending || submitting.current || snapshot.state.isStreaming || snapshot.state.activeRun || snapshot.state.stopping || snapshot.state.dialogs?.length || snapshot.state.codexPermissions?.changing) return false;
+		const previous = snapshot.state.codexPermissions;
+		if (previous?.support?.disallowed[mode]) return false;
+		update(s => ({ ...s, pending: true, state: { ...s.state, codexPermissions: { ...s.state.codexPermissions, changing: true, error: undefined } } }));
+		try {
+			const effective = permissionMatches(previous?.effective, mode, targetRef.current.cwd) && !previous?.uncertain ? previous?.effective! : await applyCodexPermissionMode(rpc, snapshot.threadId, mode);
+			if (!current()) return false;
+			if (!permissionMatches(effective, mode, targetRef.current.cwd)) throw new Error("Codex 返回的权限与所选模式不一致，未确认切换，请重新连接核对。");
+			const support = await readPermissionSupport(rpc, /Win/i.test(navigator.platform));
+			if (!current()) return false;
+			update(s => ({ ...s, state: { ...s.state, codexPermissions: { mode, effective, support, fullAccessConfirmed: previous?.fullAccessConfirmed || mode === "full" } } }));
+			return true;
+		} catch (error) {
+			update(s => ({ ...s, state: { ...s.state, codexPermissions: { ...s.state.codexPermissions, changing: false, uncertain: !(error instanceof CodexRpcError) || previous?.uncertain || JSON.stringify(s.state.codexPermissions?.effective) !== JSON.stringify(previous?.effective), error: permissionError(error) } } }));
+			return false;
+		} finally { update(s => ({ ...s, pending: false, state: { ...s.state, codexPermissions: { ...s.state.codexPermissions, changing: false } } })); }
+	}, [current, update]);
 	const refreshModels = useCallback(async () => {
 		if (!current() || !rpcRef.current || snapshotRef.current.phase !== "ready") return;
 		if (catalogRequest.current) return catalogRequest.current;
@@ -59,6 +84,11 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			if (!live || !current()) return;
 			if (!ready && event.method !== "bridge/exit") { buffered.push(event); return; }
 			if (event.params.threadId && event.params.threadId !== threadId) return;
+			if (event.method === "thread/settings/updated") {
+				const effective = readEffectivePermissions(event.params.threadSettings);
+				update(s => ({ ...s, state: { ...s.state, codexPermissions: { ...s.state.codexPermissions, effective } } }));
+				return;
+			}
 			if (event.id !== undefined) {
 				const key = JSON.stringify(event.id);
 				if (requests.current.has(key) || replies.current.has(key)) return;
@@ -86,9 +116,11 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		const off = rpc.onEvent(onEvent);
 		const started = previousStop.current.then(async () => {
 			if (!live) return;
-			await rpc.start(selected.cwd, selected.id);
+			await rpc.start(selected.cwd, selected.id, undefined, true);
 			if (!live) return;
-			const result = await rpc.request<Record<string, unknown>>(threadId ? "thread/resume" : "thread/start", threadId ? { threadId } : { cwd: selected.cwd });
+			const support = await readPermissionSupport(rpc, /Win/i.test(navigator.platform));
+			if (!live) return;
+			const result = await rpc.request<Record<string, unknown>>(threadId ? "thread/resume" : "thread/start", { ...(threadId ? { threadId } : { cwd: selected.cwd }), ...codexPermissionParams(selected.codexPermissionMode) });
 			if (!live || !current()) return;
 			const thread = record(result.thread);
 			if (typeof thread.id !== "string") throw new Error("Codex 未返回有效的对话标识");
@@ -96,7 +128,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			const unique = await hydrateCodexTurns(rpc, threadId, result, () => live && current());
 			if (!live || !current()) return;
 			const runtimeModel = codexModel(result.model, result.modelProvider);
-			update(s => ({ ...s, phase: "ready", threadId, touched: !!selected.codexThreadId, state: codexSelectionState({ ...empty.state, messages: codexHistory(unique) }, [], runtimeModel, selected.codexSelection, typeof result.reasoningEffort === "string" ? result.reasoningEffort : undefined) }));
+			update(s => ({ ...s, phase: "ready", threadId, touched: !!selected.codexThreadId, state: codexSelectionState({ ...empty.state, codexPermissions: { mode: selected.codexPermissionMode, fullAccessConfirmed: selected.codexFullAccessConfirmed, effective: readEffectivePermissions(result), support }, messages: codexHistory(unique) }, [], runtimeModel, selected.codexSelection, typeof result.reasoningEffort === "string" ? result.reasoningEffort : undefined) }));
 			ready = true; buffered.splice(0).forEach(onEvent);
 			void refreshModels();
 		});
@@ -110,6 +142,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		async prompt(text, images, delivery) {
 			const rpc = rpcRef.current, s = snapshotRef.current;
 			if (!current() || !rpc || s.phase !== "ready" || !s.threadId || s.state.stopping || submitting.current || !text.trim()) return false;
+			if (s.pending || permissionBlockReason(s.state.codexPermissions, targetRef.current.cwd)) return false;
 			if (images?.length) { update(s => ({ ...s, state: { ...s.state, lastError: "Codex 对话暂不支持图片附件" } })); return false; }
 			let submission: ReturnType<typeof codexInput>;
 			try { submission = codexInput(s.threadId, text, s.state.isStreaming, s.state.activeRun?.turnId, delivery, s.state.codexSelection); }
@@ -154,16 +187,16 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		getCommands: async () => [], rewind: async () => false, captureEdit: async () => undefined, validateEdit: async () => undefined,
 		clearQueue: async () => {}, updateQueuedMessage: async () => false,
 		setModel: async model => {
-			if (!current() || snapshotRef.current.phase !== "ready") return false;
+			if (!current() || snapshotRef.current.phase !== "ready" || snapshotRef.current.pending) return false;
 			const state = selectCodexModel(snapshotRef.current.state, model);
 			if (!state) return false;
 			update(s => ({ ...s, state })); return true;
 		},
-		setThinkingLevel: async level => { if (current() && snapshotRef.current.phase === "ready") update(s => ({ ...s, state: selectCodexEffort(s.state, level) })); },
+		setThinkingLevel: async level => { if (current() && snapshotRef.current.phase === "ready" && !snapshotRef.current.pending) update(s => ({ ...s, state: selectCodexEffort(s.state, level) })); },
 		setWebSearch: async () => {},
 		clearError: () => update(s => ({ ...s, state: { ...s.state, lastError: undefined } })),
 	}), [current, update, fail]);
 	const reconnect = useCallback(() => { if (!snapshotRef.current.state.isStreaming || snapshotRef.current.phase === "error") setRevision(value => value + 1); }, []);
-	const canNavigate = useCallback(() => !snapshotRef.current.state.isStreaming && !snapshotRef.current.state.stopping && !submitting.current, []);
-	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", isCurrent: current, canNavigate, state: snapshot.state, connected: snapshot.phase === "ready", rawLines: [], actions, sessionFile: undefined, codexThreadId: snapshot.touched ? snapshot.threadId : undefined, loadedId: snapshot.threadId ? target.id : undefined, loadedConfig: undefined, pending: !!snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect, refreshModels }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect, refreshModels]);
+	const canNavigate = useCallback(() => !snapshotRef.current.pending && !snapshotRef.current.state.isStreaming && !snapshotRef.current.state.stopping && !submitting.current, []);
+	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", isCurrent: current, canNavigate, state: snapshot.state, connected: snapshot.phase === "ready", rawLines: [], actions, sessionFile: undefined, codexThreadId: snapshot.touched ? snapshot.threadId : undefined, loadedId: snapshot.threadId ? target.id : undefined, loadedConfig: undefined, pending: !!snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect, refreshModels, refreshPermissions, setPermissionMode }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect, refreshModels, refreshPermissions, setPermissionMode]);
 }

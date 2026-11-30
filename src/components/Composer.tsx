@@ -7,6 +7,8 @@ import { readImages } from "../chat/images";
 import { appendTextFiles, readTextFiles, type TextAttachment } from "../chat/textAttachments";
 import { isWordFile } from "../chat/wordAttachments";
 import { ModelMenu } from "./ModelMenu";
+import { HarnessPicker } from "./HarnessPicker";
+import { CodexPermissionPicker } from "./CodexPermissionPicker";
 import { Icon } from "./Icon";
 import { ImageLightbox } from "./ImagePreview";
 import type { PiCommand } from "../chat/usePiSession";
@@ -78,7 +80,7 @@ export function Composer({
 	getCommands: () => Promise<PiCommand[]>;
 	onAttachmentsChange?: (images: ImageAttachment[], files: TextAttachment[], replacementId?: string) => void;
 }) {
-	const { configurationHint } = useModelContext();
+	const { configurationHint, permissions } = useModelContext();
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const sendingRef = useRef(false);
 	const textRef = useRef(text);
@@ -174,6 +176,8 @@ export function Composer({
 
 	return (
 		<div className="composer-wrap"><div className="composer" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void addAttachments(Array.from(event.dataTransfer.files)); }}>
+			<HarnessPicker />
+			{configurationHint && permissions && !permissions.state.changing && <p className="composer-permission-notice" role="status">{configurationHint}</p>}
 			{editing && <div className="editing-banner">编辑提问 · 发送后替换本轮及后续消息<button disabled={disabled || reading || sendingRef.current} onClick={onCancelEdit} aria-label="取消编辑"><Icon name="close" size={14} /></button></div>}
 			{recoveryNotice && <span className="draft-restored" role="status" aria-live="polite">{recoveryNotice}</span>}
 			{missingAttachments.map((item) => <div className="draft-notice" key={item.id}><span>{item.name} · 需要重新添加</span><Button variant="ghost" disabled={disabled || reading || sendingRef.current} aria-label={`重新添加 ${item.name}`} onClick={() => pickAttachments(item.id)}>重新添加</Button><Button variant="ghost" disabled={disabled || reading || sendingRef.current} aria-label={`移除缺失附件 ${item.name}`} onClick={() => onRemoveMissing?.(item.id)}>移除</Button></div>)}
@@ -196,7 +200,7 @@ export function Composer({
 				onKeyDown={onKeyDown}
 				onPaste={(event) => { const selected = Array.from(event.clipboardData.files); if (selected.length) { event.preventDefault(); void addAttachments(selected); } }}
 			/>
-			<div className="composer-bottom"><span className="composer-context"><IconButton  onClick={() => pickAttachments()} disabled={disabled || reading || sendingRef.current} aria-label="添加图片、文本或 Word 文件" title="添加图片、UTF-8 文本或 Word（.docx）文件（支持拖放或粘贴）；Word 提取正文，单个最大 10 MiB"><Icon name="plus" size={20} /></IconButton>{allowModelSelection ? <ModelMenu models={models} model={model} onModel={onSelectModel} disabled={modelDisabled} thinkingLevel={thinkingLevel} thinkingLevels={thinkingLevels} thinkingDisabled={!connected} onThinkingLevel={onThinkingLevel} /> : <span title="模型由 Codex 配置控制">Codex · {model?.name ?? model?.id ?? "连接中"}</span>}{reading && <span>读取中…</span>}</span><input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.log,.json,.ts,.tsx,.js,.rs,.py,.yaml,.yml,.toml" onChange={(event) => { const replacementId = replacementRef.current; replacementRef.current = undefined; void addAttachments(Array.from(event.target.files ?? []), replacementId); event.target.value = ""; }} /><div className="composer-actions">
+			<div className="composer-bottom"><span className="composer-context"><IconButton  onClick={() => pickAttachments()} disabled={disabled || reading || sendingRef.current} aria-label="添加图片、文本或 Word 文件" title="添加图片、UTF-8 文本或 Word（.docx）文件（支持拖放或粘贴）；Word 提取正文，单个最大 10 MiB"><Icon name="plus" size={20} /></IconButton>{allowModelSelection ? <ModelMenu models={models} model={model} onModel={onSelectModel} disabled={modelDisabled} thinkingLevel={thinkingLevel} thinkingLevels={thinkingLevels} thinkingDisabled={!connected} onThinkingLevel={onThinkingLevel} /> : <span title="模型由 Codex 配置控制">Codex · {model?.name ?? model?.id ?? "连接中"}</span>}<CodexPermissionPicker />{reading && <span>读取中…</span>}</span><input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.log,.json,.ts,.tsx,.js,.rs,.py,.yaml,.yml,.toml" onChange={(event) => { const replacementId = replacementRef.current; replacementRef.current = undefined; void addAttachments(Array.from(event.target.files ?? []), replacementId); event.target.value = ""; }} /><div className="composer-actions">
 				{streaming && allowSteer && hasContent && <IconButton onClick={onAbort} disabled={stopping || !connected} aria-label="停止生成" title="停止生成（Ctrl+Shift+Backspace）"><Icon name="stop" size={17} /></IconButton>}
 				{streaming && (!hasContent || (!allowQueue && !allowSteer)) ? (
 					<IconButton className="send-btn" variant="primary" size="primary" onClick={onAbort} disabled={stopping || !connected} aria-label="停止生成" title="停止生成（Ctrl+Shift+Backspace）">

@@ -18,6 +18,9 @@
 		--color-border: #354154;
 		--color-border-light: #73859f;
 		--color-success: #79dda3;
+		--harness-claude: #e79b80;
+		--harness-pi: #eeeeee;
+		--harness-codex: #cccccc;
 		--git-modified: #91baff;
 		--color-warning: #f4cd76;
 		--color-error: #ff9ca5;
@@ -289,6 +292,8 @@
 		--color-border: #d5dce6;
 		--color-border-light: #758399;
 		--color-success: #176a3d;
+		--harness-pi: #666666;
+		--harness-codex: #444444;
 		--git-modified: #2458be;
 		--color-warning: #805600;
 		--color-error: #b52b37;

@@ -1,8 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FAVORITES_GROUP_KEY, modelFavoriteKey, pickerGroups, pickerModelName, formatPriceMultiplier, quickPickerGroups } from "../src/chat/modelPicker.ts";
+import { FAVORITES_GROUP_KEY, catalogGroups, modelFamily, modelChipName, modelFavoriteKey, pickerGroups, pickerModelName, formatPriceMultiplier, quickPickerGroups } from "../src/chat/modelPicker.ts";
 import { modelsFromOffers } from "../src/chat/modelOffers.ts";
 import type { ModelInfo } from "../src/chat/types.ts";
+
+test("catalog families group model identities across providers without merging their targets", () => {
+	const models = [{ provider: "relay-a", providerName: "Kimi relay", id: "deepseek-chat" }, { provider: "relay-b", id: "deepseek-chat" }, { provider: "relay-a", id: "kimi-k3" }, { provider: "relay-a", id: "private-model" }];
+	assert.deepEqual(catalogGroups(models, "").map(group => [group.name, group.models.length]), [["DeepSeek", 2], ["Kimi", 1], ["其他", 1]]);
+	assert.deepEqual(catalogGroups(models, "relay-b")[0].models, [models[1]]);
+	assert.equal(modelFamily({ provider: "pi", id: "vendor/Qwen3-27B" }), "Qwen");
+	assert.equal(modelFamily({ provider: "openai", id: "o3-mini" }), "GPT");
+	assert.equal(modelFamily({ provider: "Kimi", id: "private-model" }), "其他");
+});
+
+test("compact model labels retain custom aliases and do not change model identity", () => {
+	const model = { provider: "siliconflow", id: "siliconflow/deepseek-ai/DeepSeek-V4.1-Flash" };
+	assert.equal(modelChipName(model), "DeepSeek-V4.1-Flash");
+	assert.equal(pickerModelName(model), model.id);
+	assert.equal(modelChipName({ ...model, alias: "主力 / 快速" }), "主力 / 快速");
+	assert.equal(modelChipName({ ...model, name: "DeepSeek / Flash" }), "DeepSeek / Flash");
+});
+
+test("Codex picker labels omit GPT prefixes while pi labels and request identities stay intact", () => {
+	for (const [name, expected] of [["GPT-6-Astra", "6 Astra"], ["gpt-6.2-astra", "6.2 Astra"], ["GPT-5.6-Sol", "5.6 Sol"], ["GPT-6 Astra", "6 Astra"], ["gpt-5.4-mini", "5.4 Mini"], ["kimi-k3", "kimi-k3"]]) {
+		const model = { engine: "codex" as const, provider: "openai", id: name.toLowerCase(), name };
+		assert.equal(modelChipName(model), expected);
+		assert.equal(pickerModelName(model), name);
+		assert.equal(modelFavoriteKey(model), JSON.stringify(["codex", "openai", name.toLowerCase()]));
+		assert.equal(modelChipName({ ...model, engine: "pi" }), name);
+		assert.equal(modelChipName({ ...model, alias: "GPT-我的常用模型" }), "GPT-我的常用模型");
+	}
+});
 
 test("picker retains distinct custom IDs with the same alias", () => {
 	const models = [

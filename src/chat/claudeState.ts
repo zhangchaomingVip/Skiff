@@ -1,0 +1,114 @@
+import type { ClaudeEvent } from "../rpc/ClaudeRpc";
+import type { ChatMessage, ContentBlock, ModelInfo, SessionState, Usage } from "./types";
+import type { ExtensionDialog } from "./interactions";
+
+export interface ClaudeSelection { model?: string; effort?: string }
+const object = (value: unknown): Record<string, any> => value && typeof value === "object" ? value as Record<string, any> : {};
+const array = (value: unknown): any[] => Array.isArray(value) ? value : [];
+const text = (value: unknown): string => typeof value === "string" ? value : "";
+const describe = (value: unknown): string => typeof value === "string" ? value : JSON.stringify(value ?? {}, null, 2);
+const modelInput = (id: string) => /^(claude-|sonnet$|opus$|haiku$|fable$|default$)/i.test(id) ? ["text", "image"] : ["text"];
+
+export function claudeUsage(value: unknown): Usage | undefined {
+	const usage = object(value);
+	if (typeof usage.input_tokens !== "number") return;
+	const input = usage.input_tokens, output = Number(usage.output_tokens) || 0, cacheRead = Number(usage.cache_read_input_tokens) || 0, cacheWrite = Number(usage.cache_creation_input_tokens) || 0;
+	return { input, output, cacheRead, cacheWrite, totalTokens: input + output + cacheRead + cacheWrite };
+}
+
+function blocks(content: unknown): ContentBlock[] {
+	if (typeof content === "string") return [{ kind: "text", text: content }];
+	return array(content).flatMap((part): ContentBlock[] => {
+		if (part.type === "text") return [{ kind: "text", text: text(part.text) }];
+		if (part.type === "thinking") return [{ kind: "thinking", text: text(part.thinking) }];
+		if (part.type === "image" && part.source?.type === "base64") return [{ kind: "image", data: text(part.source.data), mimeType: text(part.source.media_type) }];
+		if (part.type === "tool_use") return [{ kind: "tool", id: text(part.id), name: text(part.name), argsText: describe(part.input), done: false }];
+		if (part.type === "tool_result") return [{ kind: "toolResult", id: text(part.tool_use_id), name: "Claude 工具", text: typeof part.content === "string" ? part.content : array(part.content).map(p => text(p.text) || describe(p)).join("\n"), isError: !!part.is_error }];
+		return [];
+	});
+}
+
+export function claudeMessage(value: unknown): ChatMessage | undefined {
+	const frame = object(value), message = object(frame.message);
+	const parsed = blocks(message.content);
+	if (!parsed.length) return;
+	const result = parsed.some(block => block.kind === "toolResult");
+	const nativeId = message.role === "assistant" ? message.id : frame.uuid;
+	if (!nativeId) return;
+	return { id: `claude:${nativeId}`, entryId: text(frame.uuid), role: result || message.role === "assistant" ? "assistant" : "user", blocks: parsed, model: text(message.model) || undefined, provider: "claude", usage: claudeUsage(message.usage), timestamp: Date.parse(frame.timestamp) || undefined };
+}
+
+function put(messages: ChatMessage[], message: ChatMessage): ChatMessage[] {
+	const index = messages.findIndex(item => item.id === message.id);
+	const next = [...messages]; if (index < 0) next.push(message); else next[index] = message;
+	const results = new Set(next.flatMap(item => item.blocks.filter(block => block.kind === "toolResult").map(block => block.id)));
+	return next.map(item => ({ ...item, blocks: item.blocks.map(block => block.kind === "tool" && results.has(block.id) ? { ...block, done: true } : block) }));
+}
+
+export function claudeHistory(history: unknown[]): ChatMessage[] {
+	return history.reduce<ChatMessage[]>((messages, frame) => { const message = claudeMessage(frame); return message ? put(messages, message) : messages; }, []);
+}
+
+export function claudeSnapshot(state: SessionState, value: Record<string, unknown>): SessionState {
+	const models: ModelInfo[] = array(value.models).map(model => ({ engine: "claude", provider: "claude", id: text(model.id), name: text(model.name), input: modelInput(text(model.id)), thinkingLevels: array(model.thinkingLevels).filter(level => typeof level === "string"), reasoning: !!model.thinkingLevels?.length }));
+	const selection = object(value.selection) as ClaudeSelection;
+	const modelId = text(value.model) || "default";
+	const current = models.find(model => model.id === modelId) ?? { engine: "claude" as const, provider: "claude", id: modelId, name: modelId, input: modelInput(modelId) };
+	const follow: ModelInfo = { ...current, id: "", name: "跟随 Claude 配置" };
+	return { ...state, claudeSelection: selection, runtimeModel: current, model: selection.model ? current : follow, availableModels: [follow, ...models.filter(model => model.id !== "default"), ...(!models.some(model => model.id === modelId) && modelId !== "default" ? [current] : [])], thinkingLevel: text(value.effort) || undefined, thinkingLevels: current.thinkingLevels ?? [], modelCatalogError: undefined };
+}
+
+export function claudeDialog(value: Record<string, unknown>): ExtensionDialog {
+	const input = object(value.input);
+	return { id: text(value.id), receivedAt: Date.now(), method: "confirm", title: value.toolName === "AskUserQuestion" ? "Claude 需要补充信息" : `允许 Claude 使用 ${text(value.toolName)}？`,
+		...(value.toolName === "AskUserQuestion" ? { questions: array(input.questions).map((q, index) => ({ id: String(index), question: text(q.question), options: array(q.options).map(option => text(option.label)) })) } : { message: describe(input) }),
+	};
+}
+
+export function claudeReduce(state: SessionState, event: ClaudeEvent, now = Date.now()): SessionState {
+	const p = event.params;
+	if (event.method === "snapshot") return claudeSnapshot(state, p);
+	if (event.method === "dialog") return { ...state, dialogs: [...(state.dialogs ?? []).filter(d => d.id !== p.id), claudeDialog(p)] };
+	if (event.method === "dialog/closed") return { ...state, dialogs: state.dialogs?.filter(d => d.id !== p.id) };
+	if (event.method === "turn/started") {
+		const message = claudeMessage(p.message);
+		return { ...state, messages: message ? put(state.messages, message) : state.messages, isStreaming: true, activeRun: { startedAt: now, promptId: message?.id, turnId: message ? `turn:${message.id}` : undefined }, lastError: undefined, lastOutcome: undefined };
+	}
+	if (event.method === "result" || event.method === "disconnected") {
+		const result = object(p.message);
+		const reason = event.method === "disconnected" || result.is_error ? "error" : "stop";
+		const outcome = p.interrupted ? "manual" : reason;
+		const error = outcome === "error" ? event.method === "disconnected" ? text(p.message) : "Claude 执行失败，请检查认证、模型或服务配置。" : undefined;
+		const messages = state.messages.map(message => ({ ...message, streaming: false, blocks: message.blocks.map(block => block.kind === "tool" ? { ...block, done: true } : block) }));
+		const start = messages.findIndex(message => message.id === state.activeRun?.promptId);
+		let last = messages.length - 1; while (last > start && messages[last].role !== "assistant") last--;
+		if (last > start) messages[last] = { ...messages[last], durationMs: state.activeRun ? now - state.activeRun.startedAt : undefined, stopReason: outcome === "manual" ? "aborted" : reason, errorMessage: error };
+		else if (start >= 0) messages[start] = { ...messages[start], turnResult: outcome };
+		return { ...state, messages, activeRun: undefined, isStreaming: false, stopping: false, dialogs: [], lastOutcome: { reason: outcome, turnId: state.activeRun?.turnId }, lastError: error };
+	}
+	if (event.method !== "sdk") return state;
+	const frame = object(p.message);
+	if (frame.type !== "stream_event") {
+		const message = claudeMessage(frame); if (!message) return state;
+		return { ...state, messages: put(state.messages, message), ...(message.usage ? { contextUsage: { tokens: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite, estimated: false, source: "last-request" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
+	}
+	const delta = object(frame.event);
+	if (delta.type === "message_start") {
+		const message = object(delta.message);
+		return { ...state, messages: put(state.messages, { id: `claude:${message.id}`, role: "assistant", blocks: [], streaming: true, model: text(message.model), provider: "claude" }) };
+	}
+	// SDK emits complete subagent messages; only the main stream has partial blocks.
+	let index = state.messages.length - 1; while (index >= 0 && !state.messages[index].streaming) index--;
+	if (index < 0) return state;
+	const message = state.messages[index], content = [...message.blocks];
+	const at = Number(delta.index);
+	if (delta.type === "content_block_start") content[at] = blocks([delta.content_block])[0] ?? { kind: "text", text: "" };
+	if (delta.type === "content_block_delta") {
+		const block = content[at], change = object(delta.delta);
+		if (block?.kind === "text") content[at] = { ...block, text: block.text + text(change.text) };
+		if (block?.kind === "thinking") content[at] = { ...block, text: block.text + text(change.thinking) };
+		if (block?.kind === "tool") content[at] = { ...block, argsText: (block.argsText === "{}" ? "" : block.argsText) + text(change.partial_json) };
+	}
+	const messages = [...state.messages]; messages[index] = { ...message, blocks: content };
+	return { ...state, messages };
+}

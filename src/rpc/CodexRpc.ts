@@ -19,12 +19,12 @@ export class CodexRpc {
 	private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 	private handlers = new Set<(event: CodexEvent) => void>();
 	onEvent(handler: (event: CodexEvent) => void) { this.handlers.add(handler); return () => { this.handlers.delete(handler); }; }
-	async start(cwd: string, chatId?: string, pathOverride?: string) {
+	async start(cwd: string, chatId?: string, pathOverride?: string, experimentalApi = false) {
 		this.live = true;
 		this.unlisten = await listen<string>(`rpc://${this.instanceId}`, ({ payload }) => this.handleLine(payload));
 		try {
 			await invoke("codex_start", { instanceId: this.instanceId, chatId: chatId ?? null, cwd, codexPath: (pathOverride === undefined ? codexPath() : pathOverride.trim()) || null });
-			await this.request("initialize", { clientInfo: { name: "skiff", title: "Skiff", version: "0.0.1" }, capabilities: { experimentalApi: false } });
+			await this.request("initialize", { clientInfo: { name: "skiff", title: "Skiff", version: "0.0.1" }, capabilities: { experimentalApi } });
 			await this.write({ method: "initialized", params: {} });
 		} catch (error) { await this.stop(); throw error; }
 	}

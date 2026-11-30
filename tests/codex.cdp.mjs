@@ -7,15 +7,23 @@ export async function verifyCodex(page, fixture, artifacts) {
 		const workspace = JSON.parse(localStorage.getItem("skiff.workspace.v1"));
 		return window.__TAURI_INTERNALS__.invoke("read_session_statistics", { targets: [], codexTargets: workspace.chats.filter(c => c.engine === "codex" && c.codexThreadId).map(c => ({ chatId: c.id, threadId: c.codexThreadId })) });
 	});
-	const ready = () => page.waitForFunction(() => document.querySelector(".model-trigger")?.textContent.includes("Codex ·") && !document.querySelector(".session-loading"), undefined, { timeout: 60000 });
+	const ready = () => page.waitForFunction(() => { const w = JSON.parse(localStorage.getItem("skiff.workspace.v1")); return w.chats.find(c => c.id === w.activeId)?.engine === "codex" && document.querySelector(".model-trigger")?.getAttribute("aria-busy") === "false" && !document.querySelector(".session-loading"); }, undefined, { timeout: 60000 });
 	const send = async text => { await page.fill(".composer-input", text); await page.getByRole("button", { name: "发送消息", exact: true }).click(); };
 	const chooseCodex = async () => {
+		await page.getByRole("button", { name: "选择 Harness", exact: true }).click();
+		await page.getByRole("option", { name: "选择 Codex Harness", exact: true }).click();
+		await ready();
 		await page.getByRole("button", { name: "选择模型", exact: true }).click();
-		await page.getByRole("button", { name: "浏览 Codex 模型", exact: true }).click();
 		await page.getByRole("option", { name: "选择 skiff_mock gpt-5.4", exact: true }).click();
 		await ready(); await page.keyboard.press("Escape");
+		// This isolated fixture has no Windows sandbox installation; choose its test mode explicitly.
+		await page.getByRole("button", { name: "Codex 权限", exact: true }).click();
+		await page.getByRole("button", { name: "选择完全访问", exact: true }).click();
+		await page.getByRole("dialog", { name: "启用完全访问？", exact: true }).getByRole("button", { name: "启用完全访问", exact: true }).click();
+		await page.waitForFunction(() => document.querySelector('[aria-label="Codex 权限"]')?.textContent === "完全访问");
 	};
 	await ready();
+	assert.equal(await page.getByRole("button", { name: "选择 Harness", exact: true }).count(), 1);
 	const status = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("harness_status", { engine: "codex", path: null }));
 	assert.match(status.version, /codex/); assert.ok(status.path);
 	const piStatus = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("harness_status", { engine: "pi", path: null }));
@@ -26,6 +34,8 @@ export async function verifyCodex(page, fixture, artifacts) {
 	await page.waitForFunction(() => { const w = JSON.parse(localStorage.getItem("skiff.workspace.v1")); return w.chats.find(c => c.id === w.activeId)?.codexThreadId; });
 	const saved = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem("skiff.workspace.v1")); return w.chats.find(c => c.id === w.activeId); });
 	assert.equal(saved.engine, "codex"); assert.equal(saved.sessionFile, undefined);
+	assert.equal(saved.harnessLocked, true);
+	assert.equal(await page.getByRole("button", { name: "选择 Harness", exact: true }).count(), 0);
 	await page.waitForFunction(() => !document.querySelector('[aria-label="停止生成"]'));
 	const firstUsage = (await statistics()).codexTurns;
 	assert.equal(firstUsage.length, 1); assert.equal(firstUsage[0].threadId, saved.codexThreadId);
@@ -37,12 +47,12 @@ export async function verifyCodex(page, fixture, artifacts) {
 	console.log("PASS Codex desktop send / stream / persistent resume");
 	assert.deepEqual((await statistics()).codexTurns, firstUsage, "Resume does not backfill or duplicate usage");
 	await page.getByRole("button", { name: "选择模型", exact: true }).click();
-	const picker = page.getByRole("dialog", { name: "选择引擎与模型", exact: true });
-	await page.waitForFunction(() => document.querySelectorAll('.harness-picker [role="option"]').length > 1);
-	const alternative = picker.getByRole("option").filter({ hasNotText: /^gpt-5\.4$/ }).first();
+	const picker = page.getByRole("dialog", { name: "选择模型与推理强度", exact: true });
+	await page.waitForFunction(() => document.querySelectorAll('.model-quick-popover [role="option"]').length > 1);
+	const alternative = picker.getByRole("option", { selected: false }).first();
 	const modelId = (await alternative.getAttribute("aria-label")).replace(/^选择 skiff_mock /, "");
 	await alternative.click();
-	await picker.getByRole("radio", { name: "高", exact: true }).click();
+	await picker.getByRole("radio", { name: "high", exact: true }).click();
 	await page.keyboard.press("Escape");
 	await send("SKIFF_MODEL_EFFORT");
 	await page.waitForFunction(() => !document.querySelector('[aria-label="停止生成"]'), undefined, { timeout: 60000 });

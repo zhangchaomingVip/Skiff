@@ -1,0 +1,23 @@
+@layer components {
+.codex-permission-wrap { position: relative; min-width: 0; }
+.codex-permission-trigger.ui-button { color: var(--muted); border-radius: var(--radius-full); }
+.codex-permission-trigger.is-full { color: var(--color-warning); }
+.ui-popover.codex-permission-popover { width: min(380px, calc(100vw - 24px)); padding: var(--space-2); overflow-y: auto; border-radius: var(--radius-xl); }
+.codex-permission-popover header { padding: var(--space-2); font-size: var(--font-size-sm); color: var(--muted); }
+.codex-permission-option.ui-button { width: 100%; height: auto; padding: var(--space-3) var(--space-2); white-space: normal; border-radius: var(--radius-lg); text-align: left; }
+.codex-permission-option > .ui-button-content { width: 100%; align-items: flex-start; justify-content: flex-start; }
+.codex-permission-option .ui-button-content > span { flex: 1; display: flex; flex-direction: column; gap: var(--space-1); }
+.codex-permission-option strong { display: flex; align-items: baseline; gap: var(--space-2); font-weight: var(--font-weight-semibold); }
+.codex-permission-option small { color: var(--muted); font-weight: var(--font-weight-regular); }
+.codex-permission-option strong + span, .codex-permission-option strong + span + span { color: var(--muted); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
+.codex-permission-option.is-full:not(:disabled) strong, .codex-permission-option.is-full:not(:disabled) .ui-button-content > svg { color: var(--color-warning); }
+.composer-permission-notice { margin: var(--space-1) 0; color: var(--muted); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
+.codex-permission-status { margin-top: var(--space-2); padding: var(--space-2); border-top: 1px solid var(--border); color: var(--muted); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
+.codex-permission-status p { margin: 0 0 var(--space-1); }
+.codex-permission-error { margin: 0; padding: var(--space-2); color: var(--danger); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.codex-permission-popover footer { display: flex; gap: var(--space-2); }
+}
+@layer accessibility {
+/* The composer gives ordinary toolbar buttons a fixed height; these options contain descriptions. */
+.composer .composer-context .codex-permission-option.ui-button { height: auto; min-height: var(--space-16); }
+}

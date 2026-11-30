@@ -1,0 +1,48 @@
+//! The SDK helper owns Claude's protocol. Credentials stay in the CLI's configuration.
+use std::{io::BufRead, path::PathBuf, process::{Command, Stdio}, sync::{Arc, Mutex}};
+use tauri::{Emitter, Manager, State};
+use crate::{AppState, Proc};
+static START_LOCK: Mutex<()> = Mutex::new(());
+
+pub(crate) fn executable(explicit: Option<&str>) -> Result<PathBuf, String> {
+	let path = crate::harness::resolve_path(crate::harness::HarnessKind::Claude, explicit)?;
+	#[cfg(windows)]
+	if matches!(path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase().as_str(), "cmd" | "ps1" | "bat") {
+		// Current npm Claude packages are wrappers around a native exe, not Node scripts.
+		let native = path.parent().ok_or("Claude 程序目录无效")?.join("node_modules/@anthropic-ai/claude-code/bin/claude.exe");
+		if native.is_file() { return Ok(native); }
+		return Err("无法解析 Claude 启动器，请选择 Claude 原生 exe".into());
+	}
+	Ok(path)
+}
+
+#[tauri::command]
+pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, instance_id: String, chat_id: String, cwd: String, claude_path: Option<String>) -> Result<String, String> {
+	let sessions = Arc::clone(&state.sessions);
+	tauri::async_runtime::spawn_blocking(move || {
+		let _start = START_LOCK.lock().map_err(|_| "Claude 启动锁不可用")?;
+		if !std::path::Path::new(&cwd).is_dir() { return Err("项目目录不存在".into()); }
+		let cli = executable(claude_path.as_deref())?;
+		let previous: Vec<String> = sessions.lock().map_err(|_| "进程锁不可用")?.iter().filter(|(_, proc)| proc.claude_chat_id.as_ref() == Some(&chat_id)).map(|(id, _)| id.clone()).collect();
+		for id in previous { crate::stop_session(&sessions, &id)?; }
+		crate::stop_session(&sessions, &instance_id)?;
+		let root = if cfg!(debug_assertions) { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("claude-runtime") } else { app.path().resource_dir().map_err(|_| "无法定位 Claude 运行时")?.join("claude-runtime") };
+		let node = root.join(if cfg!(windows) { "node.exe" } else { "node" });
+		if !node.is_file() || !root.join("helper.mjs").is_file() { return Err("缺少 Claude SDK 运行时，请运行 npm run prepare:claude 或重新安装 Skiff".into()); }
+		let mut command = Command::new(node);
+		command.arg(root.join("helper.mjs")).current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+		#[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
+		let mut child = command.spawn().map_err(|_| "无法启动 Claude SDK helper")?;
+		let stdin = Arc::new(Mutex::new(child.stdin.take().ok_or("Claude stdin 不可用")?));
+		let stdout = child.stdout.take().ok_or("Claude stdout 不可用")?;
+		let stderr = child.stderr.take().ok_or("Claude stderr 不可用")?;
+		let event = format!("rpc://{instance_id}");
+		std::thread::spawn(move || {
+			for line in std::io::BufReader::new(stdout).lines() { match line { Ok(line) => { let _ = app.emit(&event, line); }, Err(_) => break } }
+			let _ = app.emit(&event, "{\"method\":\"disconnected\",\"params\":{\"message\":\"Claude 连接已断开，请重新连接。\"}}");
+		});
+		std::thread::spawn(move || { let _ = std::io::copy(&mut std::io::BufReader::new(stderr), &mut std::io::sink()); });
+		sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: None, codex_usage: None, claude_chat_id: Some(chat_id) });
+		Ok(cli.to_string_lossy().to_string())
+	}).await.map_err(|_| "Claude 启动失败")?
+}

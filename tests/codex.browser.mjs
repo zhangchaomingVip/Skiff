@@ -10,7 +10,7 @@ try {
 		const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); const errors = [];
 		page.on("pageerror", error => errors.push(String(error)));
 		await page.goto(`http://localhost:1421/tests/preview.html?fixture=codex&theme=${theme}`);
-		await page.waitForFunction(() => document.querySelector(".model-trigger")?.textContent.toLowerCase().includes("codex · gpt-5.4"));
+		await page.waitForFunction(() => document.querySelector(".model-trigger-name")?.textContent === "5.4");
 		assert.equal(await page.getByRole("button", { name: "选择模型", exact: true }).count(), 1);
 		await page.fill(".composer-input", "APPROVAL"); await page.getByRole("button", { name: "发送消息", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Codex 请求执行命令" }); await dialog.waitFor();
@@ -43,7 +43,7 @@ try {
 		await page.getByText("mock internal steer error", { exact: true }).waitFor();
 		assert.equal(await page.locator(".composer-input").inputValue(), "INTERNAL_ERROR 保留草稿");
 		await page.getByRole("button", { name: "重新连接", exact: true }).click();
-		await page.waitForFunction(() => !document.querySelector(".session-loading") && document.querySelector(".model-trigger")?.textContent.toLowerCase().includes("codex · gpt-5.4"));
+		await page.waitForFunction(() => !document.querySelector(".session-loading") && document.querySelector(".model-trigger-name")?.textContent === "5.4");
 		await page.fill(".composer-input", "WAIT"); await page.getByRole("button", { name: "发送消息", exact: true }).click();
 		await page.getByRole("button", { name: "停止生成", exact: true }).click();
 		await page.waitForFunction(() => !document.querySelector('[aria-label="停止生成"]'));

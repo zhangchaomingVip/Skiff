@@ -1,7 +1,7 @@
 import type { ChatMessage } from "./types";
 import type { Conversation } from "./workspace";
 
-export const historyReference = (chat: Pick<Conversation, "sessionFile" | "engine" | "codexThreadId">) => chat.engine === "codex" ? chat.codexThreadId : chat.sessionFile;
+export const historyReference = (chat: Pick<Conversation, "sessionFile" | "engine" | "codexThreadId" | "claudeSessionId">) => chat.engine === "claude" ? chat.claudeSessionId : chat.engine === "codex" ? chat.codexThreadId : chat.sessionFile;
 
 export interface HistoryMessage { entryId?: string; role: "user" | "assistant"; text: string; timestamp?: string | number | null }
 export interface HistoryProjection { version: string; messages: HistoryMessage[]; unchanged?: boolean }
@@ -33,7 +33,7 @@ export function mergeHistory(history: readonly HistoryMessage[], runtime: readon
 	}
 	return result;
 }
-export function bodyMatches(chat: Pick<Conversation, "id" | "sessionFile" | "engine" | "codexThreadId">, projection: HistoryProjection, query: string): BodyMatch[] {
+export function bodyMatches(chat: Pick<Conversation, "id" | "sessionFile" | "engine" | "codexThreadId" | "claudeSessionId">, projection: HistoryProjection, query: string): BodyMatch[] {
 	const needle = query.trim().toLocaleLowerCase();
 	if (!needle) return [];
 	const found = projection.messages.flatMap((message) => {

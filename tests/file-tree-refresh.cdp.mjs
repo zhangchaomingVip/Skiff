@@ -20,6 +20,7 @@ export async function verifyFileTreeRefresh(page, temporaryRoot, artifacts, mode
 	await row("notes/initial.md").waitFor();
 	await tool("对话").click();
 	await page.getByRole("button", { name: "选择模型", exact: true }).click();
+	await page.getByRole("button", { name: "更多模型…", exact: true }).click();
 	await page.getByRole("option", { name: new RegExp(`${modelId}$`) }).click();
 	await page.keyboard.press("Escape");
 	for (const round of [1, 2]) {

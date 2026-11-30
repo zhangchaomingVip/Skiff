@@ -24,3 +24,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 /design
+
+# bundled Claude SDK helper and build-host Node runtime
+/src-tauri/claude-runtime
+/src-tauri/.node-license-*
