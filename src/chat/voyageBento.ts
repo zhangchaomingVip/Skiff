@@ -62,8 +62,13 @@ export function contextComposition(messages: ChatMessage[], context?: number) {
 export function decodeReading(messages: ChatMessage[], running: boolean, decodeMs?: number): { averageSpeed?: number; averageEstimated: boolean } {
 	const output = turnOutput(messages, running);
 	const reasoning = summarizeUsage(messages).reasoning;
-	const averageEstimated = output.estimated || messages.some((message) => message.blocks.some((block) => block.kind === "tool" || block.kind === "thinking" && reasoning === undefined));
-	const replyOutput = averageEstimated ? Math.ceil(visibleReplyUnits(messages)) : Math.max(0, (output.output ?? 0) - (reasoning ?? 0));
+	const visibleReply = visibleReplyUnits(messages);
+	// Some provider frames can settle with a zero output count even though the
+	// streamed assistant reply contains text. Keep the measured decode duration
+	// and fall back to the visible-text estimate instead of freezing at 0 tok/s.
+	const missingReportedOutput = !running && output.output === 0 && visibleReply > 0;
+	const averageEstimated = output.estimated || missingReportedOutput || messages.some((message) => message.blocks.some((block) => block.kind === "tool" || block.kind === "thinking" && reasoning === undefined));
+	const replyOutput = averageEstimated ? Math.ceil(visibleReply) : Math.max(0, (output.output ?? 0) - (reasoning ?? 0));
 	return { averageSpeed: averageOutputSpeed(output.output === undefined ? undefined : replyOutput, decodeMs), averageEstimated };
 }
 

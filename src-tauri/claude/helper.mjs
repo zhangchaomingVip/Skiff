@@ -15,6 +15,9 @@ let epoch = 0, shuttingDown = false;
 const approvals = new Map();
 const inheritedConfigKeys = new Set();
 const levels = ["low", "medium", "high", "xhigh", "max"];
+// total_cost_usd is cumulative for the lifetime of the query() object; reset
+// alongside it so each turn's delta reflects only that turn's own cost.
+let costBaselineUsd = 0;
 const safeSelection = value => ({
 	...(typeof value?.model === "string" && value.model.trim() ? { model: value.model.trim() } : {}),
 	...(levels.includes(value?.effort) ? { effort: value.effort } : {}),
@@ -71,6 +74,7 @@ async function closeQuery() {
 async function openQuery() {
 	await closeQuery();
 	const generation = epoch;
+	costBaselineUsd = 0;
 	input = queue();
 	const env = { ...process.env };
 	// A terminal can export the same key CC Switch wrote to settings. Once the
@@ -102,7 +106,12 @@ async function openQuery() {
 					// SDK iterators can terminate after an interrupted/error result. Resume a
 					// fresh query on the next send instead of writing to that ended iterator.
 					if (interrupted || message.is_error) await closeQuery();
-					emit("result", { interrupted, message: { type: "result", subtype: message.subtype, is_error: message.is_error, usage: message.usage, modelUsage: message.modelUsage, duration_ms: message.duration_ms, total_cost_usd: message.total_cost_usd } });
+					// total_cost_usd is cumulative for this query()'s lifetime; report
+					// only this turn's own share so a settling assistant message never
+					// double-counts earlier turns in the same session.
+					const turnCostUsd = typeof message.total_cost_usd === "number" ? Math.max(0, message.total_cost_usd - costBaselineUsd) : undefined;
+					if (typeof message.total_cost_usd === "number") costBaselineUsd = message.total_cost_usd;
+					emit("result", { interrupted, message: { type: "result", subtype: message.subtype, is_error: message.is_error, usage: message.usage, modelUsage: message.modelUsage, duration_ms: message.duration_ms, total_cost_usd: message.total_cost_usd, turnCostUsd } });
 					emit("snapshot", snapshot());
 				}
 			}

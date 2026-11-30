@@ -46,6 +46,9 @@ test("speed resumes independently while usage waits; a real pause can still disp
 	const paused = advanceVoyageDisplay(answering, { ...pending, speed: 0, ttftMs: 500, peakSpeed: 80 }, "chat", "next");
 	assert.equal(paused.speed?.value, 0);
 	assert.equal(paused.retained.speed, false);
+	const completed = advanceVoyageDisplay(answering, { ...known, averageSpeed: 35, peakSpeed: 80 }, "chat", "next");
+	assert.equal(completed.speed?.value, 35);
+	assert.equal(completed.speed?.peakSpeed, 80);
 	const reported = advanceVoyageDisplay(paused, { ...known, turn: { input: 10000, output: 1000, total: 11000, cacheRead: 9000, cacheWrite: 0 }, context: 11000, ratio: .055, telemetry: { ...known.telemetry, inputTrend: [2000, 1000] } }, "chat", "next");
 	assert.equal(reported.tokens?.total, 11000);
 	assert.deepEqual(reported.tokens?.trend, [2000, 1000]);

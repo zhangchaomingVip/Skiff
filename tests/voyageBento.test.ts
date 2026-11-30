@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cacheReading, contextComposition, decodeTiming, formatLatency, formatPeakSpeed, netTokenUsage, turnInputPath, turnInputTrend, voyageProcessStats } from "../src/chat/voyageBento.ts";
+import { cacheReading, contextComposition, decodeReading, decodeTiming, formatLatency, formatPeakSpeed, netTokenUsage, turnInputPath, turnInputTrend, voyageProcessStats } from "../src/chat/voyageBento.ts";
 import { processEvent } from "../src/chat/voyageTimeline.ts";
 import { cacheSavingsRatio } from "../src/chat/cost.ts";
 import type { ChatMessage } from "../src/chat/types.ts";
@@ -23,6 +23,13 @@ test("latency retains subsecond precision", () => {
 	assert.equal(formatLatency(380), "380ms");
 	assert.equal(formatLatency(2800), "2.8s");
 	assert.equal(formatLatency(), "—");
+});
+
+test("completed visible text falls back to an estimated average when reported output is zero", () => {
+	const reply: ChatMessage = { id: "claude-reply", role: "assistant", provider: "claude", blocks: [{ kind: "text", text: "你好" }], usage: { input: 1200, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 1200 } };
+	assert.deepEqual(decodeReading([reply], false, 1000), { averageSpeed: 2, averageEstimated: true });
+	const noVisibleReply: ChatMessage = { ...reply, blocks: [] };
+	assert.deepEqual(decodeReading([noVisibleReply], false, 1000), { averageSpeed: 0, averageEstimated: false });
 });
 
 test("cache preparation requires a reported zero read and positive writes, not missing usage", () => {

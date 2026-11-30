@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Dialog, Popover, Tooltip } from "./ui";
+import { Button, Dialog, Input, Popover, Tooltip } from "./ui";
 import type { ModelInfo } from "../chat/types";
 import { useModelContext } from "../chat/modelContext";
 import { Icon } from "./Icon";
@@ -22,22 +22,32 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 	onModel = context.select ?? onModel;
 	const engine = harness?.engine ?? model?.engine ?? "pi";
 	const [view, setView] = useState<"quick" | "catalog">();
+	const [claudeQuery, setClaudeQuery] = useState("");
 	const [choosing, setChoosing] = useState(false);
 	const [pickError, setPickError] = useState<string>();
 	const { favorites, toggleFavorite } = useModelFavorites();
 	const trigger = useRef<HTMLButtonElement>(null);
 	const panel = useRef<HTMLDivElement>(null);
 	const search = useRef<HTMLInputElement>(null);
+	const claudeSearch = useRef<HTMLInputElement>(null);
 	const selecting = useRef(false);
 	const live = useRef(true);
 	useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 	useEffect(() => { setView(undefined); setPickError(undefined); }, [engine]);
 	const allModels = useMemo(() => models.filter(item => !item.engine || item.engine === engine).map(item => ({ ...item, engine })), [models, engine]);
 	const current = useMemo(() => model ? { ...model, engine } : undefined, [model, engine]);
-	const groups = useMemo(() => engine === "pi" ? quickPickerGroups(allModels, current, favorites) : [{ key: "all", name: "模型", models: current && !allModels.some(item => modelFavoriteKey(item) === modelFavoriteKey(current)) ? [current, ...allModels] : allModels }], [allModels, current, favorites, engine]);
+	const groups = useMemo(() => {
+		if (engine === "pi") return quickPickerGroups(allModels, current, favorites);
+		const items = current && !allModels.some(item => modelFavoriteKey(item) === modelFavoriteKey(current)) ? [current, ...allModels] : allModels;
+		const query = engine === "claude" ? claudeQuery.trim().toLocaleLowerCase() : "";
+		return [{ key: "all", name: "模型", models: query ? items.filter(item => `${item.name ?? ""} ${item.id}`.toLocaleLowerCase().includes(query)) : items }];
+	}, [allModels, current, favorites, engine, claudeQuery]);
+	const exactClaudeModel = engine === "claude" ? [...allModels, ...(current ? [current] : [])].find(item => item.id.toLocaleLowerCase() === claudeQuery.trim().toLocaleLowerCase() || item.name?.toLocaleLowerCase() === claudeQuery.trim().toLocaleLowerCase()) : undefined;
+	const exactClaudeMatch = !!exactClaudeModel;
+	const customClaudeId = engine === "claude" && !groups.some(group => group.models.length) && /^claude-[a-z0-9][a-z0-9._-]{1,198}$/i.test(claudeQuery.trim()) ? claudeQuery.trim() : "";
 	const currentKey = current ? modelFavoriteKey(current) : undefined;
 	const focusSelection = () => (panel.current?.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)') ?? panel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
-	useEffect(() => { if (view === "quick") focusSelection(); }, [view]);
+	useEffect(() => { if (view === "quick") { if (engine === "claude") claudeSearch.current?.focus(); else focusSelection(); } }, [view, engine]);
 	const close = () => { setView(undefined); trigger.current?.focus(); };
 	const choose = async (item: ModelInfo, fromCatalog = false) => {
 		if (selecting.current || disabled || (item.engine ?? "pi") !== engine) return;
@@ -46,6 +56,7 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 			const ok = harness ? await harness.selectModel(item) : (await onModel(item), true);
 			if (!live.current) return;
 			if (!ok) { setPickError("模型尚未切换，请等待当前操作结束或检查连接后重试。"); return; }
+			if (engine === "claude") setClaudeQuery("");
 			if (fromCatalog) setView("quick");
 			requestAnimationFrame(() => (panel.current?.querySelector<HTMLButtonElement>('[role="radio"]:not(:disabled)') ?? panel.current?.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]:not(:disabled)'))?.focus());
 		} catch (error) { if (live.current) setPickError(error instanceof Error ? error.message : String(error)); }
@@ -82,6 +93,12 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 		</Button></Tooltip>
 		{view === "quick" && <Popover anchor={trigger} onClose={close} className="model-popover model-quick-popover" aria-label="选择模型与推理强度">
 			<div className="model-quick-body" ref={panel}>
+				{engine === "claude" && <div className="model-quick-search"><div className="model-quick-search-field"><Icon name="search" size={16} /><Input ref={claudeSearch} appearance="plain" role="combobox" aria-label="搜索 Claude 模型" aria-expanded="true" aria-autocomplete="list" placeholder="搜索 Claude 模型…" maxLength={200} value={claudeQuery} onChange={event => setClaudeQuery(event.target.value)} onKeyDown={event => {
+					if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== "Enter") return;
+					event.preventDefault();
+					if (exactClaudeModel) void choose(exactClaudeModel);
+					else if (customClaudeId) void choose({ engine: "claude", provider: "claude", id: customClaudeId, name: customClaudeId, input: ["text", "image"] });
+				}} /></div>{customClaudeId && <span className="model-quick-search-hint">没有匹配项；回车可尝试这个模型 ID</span>}</div>}
 				<div className="model-quick-list" role="listbox" aria-label="可用模型" onKeyDown={navigateModels}>
 					{groups.map(group => <div className="model-quick-group" key={group.key} role="group" aria-label={group.name}>
 						<h3>{group.name}</h3>{group.models.map(item => {
@@ -92,7 +109,8 @@ export function ModelMenu({ models, model, disabled, onModel, thinkingLevel, thi
 							</Button>;
 						})}
 					</div>)}
-					{!groups.some(group => group.models.length) && <p className="model-quick-notice" role="status">{engine === "pi" ? "尚未选择模型，可从更多模型中选择。" : "暂无可用模型，请检查引擎配置后重试。"}</p>}
+					{customClaudeId && !exactClaudeMatch && <div className="model-quick-custom"><Button variant="ghost" className="model-quick-option" role="option" aria-selected={false} aria-label={`使用自定义 Claude 模型 ${customClaudeId}`} title={`Claude 模型 ID：${customClaudeId}`} disabled={!canChange} onClick={() => void choose({ engine: "claude", provider: "claude", id: customClaudeId, name: customClaudeId, input: ["text", "image"] })}><span className="model-quick-label"><span>使用模型 ID：{customClaudeId}</span></span><Icon name="arrowRight" size={16} /></Button><p>模型 ID 将原样传给 Claude；是否可用由当前账号或代理决定。</p></div>}
+					{!groups.some(group => group.models.length) && !customClaudeId && <p className="model-quick-notice" role="status">{engine === "pi" ? "尚未选择模型，可从更多模型中选择。" : "暂无可用模型，请检查引擎配置后重试。"}</p>}
 				</div>
 				{thinkingLevels.length > 0 && <div className="model-quick-thinking"><span>思考</span><div className="model-effort-segments" role="radiogroup" aria-label="推理等级" onKeyDown={navigateEffort}>{thinkingLevels.map((value, index) => <button type="button" key={value} role="radio" tabIndex={thinkingLevel === value || (!thinkingLevels.includes(thinkingLevel ?? "") && index === 0) ? 0 : -1} aria-checked={thinkingLevel === value} disabled={!canChange || thinkingDisabled} onClick={() => onThinkingLevel?.(value)}>{value}</button>)}</div></div>}
 				<p className="model-cache-hint">切换模型或思考程度可能使提示词缓存失效，增加 token 消耗。建议在新对话中切换。</p>

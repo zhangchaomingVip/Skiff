@@ -8,6 +8,32 @@ const array = (value: unknown): any[] => Array.isArray(value) ? value : [];
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 const describe = (value: unknown): string => typeof value === "string" ? value : JSON.stringify(value ?? {}, null, 2);
 const modelInput = (id: string) => /^(claude-|sonnet$|opus$|haiku$|fable$|default$)/i.test(id) ? ["text", "image"] : ["text"];
+const CLAUDE_MODEL_CHOICES = [
+	["claude-opus-5-5", "Claude Opus 5.5", "opus"], ["claude-sonnet-5-5", "Claude Sonnet 5.5", "sonnet"],
+	["claude-fable-5-2", "Claude Fable 5.2", "fable"], ["claude-haiku-5-5", "Claude Haiku 5.5", "haiku"],
+	["claude-fable-5-1", "Claude Fable 5.1", "fable"], ["claude-fable-5", "Claude Fable 5", "fable"],
+	["claude-opus-5", "Claude Opus 5", "opus"], ["claude-opus-4-8", "Claude Opus 4.8", "opus"],
+	["claude-opus-4-7", "Claude Opus 4.7", "opus"], ["claude-opus-4-6", "Claude Opus 4.6", "opus"],
+	["claude-opus-4-5", "Claude Opus 4.5", "opus"], ["claude-sonnet-5", "Claude Sonnet 5", "sonnet"],
+	["claude-sonnet-4-6", "Claude Sonnet 4.6", "sonnet"], ["claude-haiku-4-5", "Claude Haiku 4.5", "haiku"],
+] as const;
+/** Standard (non-1M-beta) context window for every current Claude model family. */
+const CLAUDE_CONTEXT_WINDOW = 200_000;
+
+/**
+ * modelUsage carries the CLI's own per-model accounting, including the real
+ * context window for whatever this turn actually ran on (plan/model-specific
+ * auto-upgrades such as Opus's 1M window are not knowable from the model id
+ * alone). Prefer the entry for the active model; fall back to the only entry
+ * when there is exactly one.
+ */
+function claudeContextWindow(modelUsage: unknown, modelId?: string): number | undefined {
+	const entries = Object.entries(object(modelUsage)).map(([key, value]) => [key, object(value)] as const);
+	const matched = (modelId ? entries.find(([key, value]) => key === modelId || value.canonicalModel === modelId) : undefined)?.[1]
+		?? (entries.length === 1 ? entries[0][1] : undefined);
+	const window = matched?.contextWindow;
+	return typeof window === "number" && Number.isFinite(window) && window > 0 ? window : undefined;
+}
 
 export function claudeUsage(value: unknown): Usage | undefined {
 	const usage = object(value);
@@ -50,12 +76,18 @@ export function claudeHistory(history: unknown[]): ChatMessage[] {
 }
 
 export function claudeSnapshot(state: SessionState, value: Record<string, unknown>): SessionState {
-	const models: ModelInfo[] = array(value.models).map(model => ({ engine: "claude", provider: "claude", id: text(model.id), name: text(model.name), input: modelInput(text(model.id)), thinkingLevels: array(model.thinkingLevels).filter(level => typeof level === "string"), reasoning: !!model.thinkingLevels?.length }));
+	const sdkModels: ModelInfo[] = array(value.models).map(model => ({ engine: "claude", provider: "claude", id: text(model.id), name: text(model.name), input: modelInput(text(model.id)), thinkingLevels: array(model.thinkingLevels).filter(level => typeof level === "string"), reasoning: !!model.thinkingLevels?.length, contextWindow: CLAUDE_CONTEXT_WINDOW }));
+	const byId = new Map<string, ModelInfo>(CLAUDE_MODEL_CHOICES.map(([id, name, family]) => {
+		const thinkingLevels = sdkModels.find(model => model.id === family)?.thinkingLevels ?? [];
+		return [id, { engine: "claude", provider: "claude", id, name, input: modelInput(id), thinkingLevels, reasoning: !!thinkingLevels.length, contextWindow: CLAUDE_CONTEXT_WINDOW }];
+	}));
+	for (const model of sdkModels) if (model.id !== "default") byId.set(model.id, { ...byId.get(model.id), ...model, name: byId.get(model.id)?.name ?? model.name });
+	const models = [...byId.values()];
 	const selection = object(value.selection) as ClaudeSelection;
 	const modelId = text(value.model) || "default";
-	const current = models.find(model => model.id === modelId) ?? { engine: "claude" as const, provider: "claude", id: modelId, name: modelId, input: modelInput(modelId) };
+	const current = models.find(model => model.id === modelId) ?? { engine: "claude" as const, provider: "claude", id: modelId, name: modelId, input: modelInput(modelId), contextWindow: CLAUDE_CONTEXT_WINDOW };
 	const follow: ModelInfo = { ...current, id: "", name: "跟随 Claude 配置" };
-	return { ...state, claudeSelection: selection, runtimeModel: current, model: selection.model ? current : follow, availableModels: [follow, ...models.filter(model => model.id !== "default"), ...(!models.some(model => model.id === modelId) && modelId !== "default" ? [current] : [])], thinkingLevel: text(value.effort) || undefined, thinkingLevels: current.thinkingLevels ?? [], modelCatalogError: undefined };
+	return { ...state, claudeSelection: selection, runtimeModel: current, model: selection.model ? current : follow, availableModels: [follow, ...models, ...(!models.some(model => model.id === modelId) && modelId !== "default" ? [current] : [])], thinkingLevel: text(value.effort) || undefined, thinkingLevels: current.thinkingLevels ?? [], modelCatalogError: undefined };
 }
 
 export function claudeDialog(value: Record<string, unknown>): ExtensionDialog {
@@ -82,15 +114,24 @@ export function claudeReduce(state: SessionState, event: ClaudeEvent, now = Date
 		const messages = state.messages.map(message => ({ ...message, streaming: false, blocks: message.blocks.map(block => block.kind === "tool" ? { ...block, done: true } : block) }));
 		const start = messages.findIndex(message => message.id === state.activeRun?.promptId);
 		let last = messages.length - 1; while (last > start && messages[last].role !== "assistant") last--;
-		if (last > start) messages[last] = { ...messages[last], durationMs: state.activeRun ? now - state.activeRun.startedAt : undefined, stopReason: outcome === "manual" ? "aborted" : reason, errorMessage: error };
+		// turnCostUsd is this turn's own share of the query()'s cumulative cost
+		// (helper.mjs already subtracts the running baseline). It is the CLI's
+		// own accounting, in USD, independent of any local per-token price table.
+		const turnCostUsd = Number(result.turnCostUsd);
+		const hasCost = Number.isFinite(turnCostUsd) && turnCostUsd >= 0;
+		if (last > start) messages[last] = { ...messages[last], durationMs: state.activeRun ? now - state.activeRun.startedAt : undefined, stopReason: outcome === "manual" ? "aborted" : reason, errorMessage: error, ...(hasCost && messages[last].usage ? { usage: { ...messages[last].usage!, cost: { total: turnCostUsd } } } : {}) };
 		else if (start >= 0) messages[start] = { ...messages[start], turnResult: outcome };
-		return { ...state, messages, activeRun: undefined, isStreaming: false, stopping: false, dialogs: [], lastOutcome: { reason: outcome, turnId: state.activeRun?.turnId }, lastError: error };
+		// Opus on Max/Team/Enterprise can auto-upgrade to a 1M window; the active
+		// model id alone never reveals that, so trust the CLI's own accounting.
+		const contextWindow = claudeContextWindow(result.modelUsage, state.runtimeModel?.id || state.model?.id);
+		return { ...state, messages, activeRun: undefined, isStreaming: false, stopping: false, dialogs: [], lastOutcome: { reason: outcome, turnId: state.activeRun?.turnId }, lastError: error,
+			...(contextWindow ? { contextUsage: { tokens: null, estimated: true, ...state.contextUsage, contextWindow, source: "claude" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
 	}
 	if (event.method !== "sdk") return state;
 	const frame = object(p.message);
 	if (frame.type !== "stream_event") {
 		const message = claudeMessage(frame); if (!message) return state;
-		return { ...state, messages: put(state.messages, message), ...(message.usage ? { contextUsage: { tokens: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite, estimated: false, source: "last-request" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
+		return { ...state, messages: put(state.messages, message), ...(message.usage ? { contextUsage: { ...state.contextUsage, tokens: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite, estimated: false, source: "last-request" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
 	}
 	const delta = object(frame.event);
 	if (delta.type === "message_start") {

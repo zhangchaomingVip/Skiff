@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { claudeHistory, claudeReduce, claudeSnapshot } from "../src/chat/claudeState.ts";
+import { summarizeCosts } from "../src/chat/cost.ts";
 import { initialSessionState } from "../src/chat/types.ts";
 
 test("Claude complete assistant frames replace streamed blocks without duplicating text or usage", () => {
@@ -27,6 +28,21 @@ test("Claude follow-config choice and explicit custom models retain distinct ide
 	assert.equal(state.model?.id, ""); assert.equal(state.runtimeModel?.id, "custom-model");
 	assert.ok(state.availableModels.some(m => m.id === "custom-model"));
 	assert.equal(claudeSnapshot(state, { models: [], model: "custom-model", selection: { model: "custom-model" } }).model?.id, "custom-model");
+});
+
+test("Claude picker lists versioned models before a turn and reuses SDK effort levels", () => {
+	const state = claudeSnapshot(initialSessionState, { models: [{ id: "opus", name: "Opus", thinkingLevels: ["low", "high", "max"] }], model: "default", selection: {} });
+	assert.ok(state.availableModels.some(model => model.id === "claude-opus-4-8" && model.name === "Claude Opus 4.8"));
+	assert.ok(state.availableModels.some(model => model.id === "claude-opus-5-5" && model.name === "Claude Opus 5.5"));
+	assert.deepEqual(state.availableModels.find(model => model.id === "claude-opus-5-5")?.thinkingLevels, ["low", "high", "max"]);
+});
+
+test("Claude result cost attaches to the completed reply and is billed directly in USD", () => {
+	let state = claudeReduce(initialSessionState, { method: "turn/started", params: { message: { uuid: "prompt", message: { role: "user", content: "hello" } } } }, 10);
+	state = claudeReduce(state, { method: "sdk", params: { message: { type: "assistant", uuid: "assistant-frame", message: { id: "reply", role: "assistant", model: "claude-sonnet-4-6", content: [{ type: "text", text: "hi" }], usage: { input_tokens: 20, output_tokens: 8 } } } } }, 20);
+	state = claudeReduce(state, { method: "result", params: { message: { is_error: false, turnCostUsd: 0.00042, total_cost_usd: 0.00042 } } }, 30);
+	assert.equal(state.messages[1].usage?.cost?.total, 0.00042);
+	assert.equal(summarizeCosts(state.messages, []).totals.USD, 0.00042);
 });
 
 test("Claude disconnect settles streaming and pending approvals; manual stop is not an error", () => {

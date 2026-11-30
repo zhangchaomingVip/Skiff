@@ -134,7 +134,7 @@ export function VoyageBento({ metrics }: { metrics: VoyageMetrics }) {
 			</WeatherCard>
 			<WeatherCard name="context" icon="layers" label="上下文窗口" value={contextKnown ? `${(shownContext.ratio * 100).toFixed(1)}%` : "—"} summary={contextSummary} tone={contextKnown && shownContext.ratio > .8 ? "is-warning" : ""} retained={display.retained.context} detailTitle="上下文构成估算" details={<>
 				<Ledger rows={[["当前上下文 / 窗口", `${exact(metrics.context)} / ${exact(metrics.limit)}`], ["系统提示词", "未独立上报"], ["工具定义", "未独立上报"], ["系统、工具定义等开销", compositionValue(composition?.overhead)], ["对话文本（含思考）", compositionValue(composition?.conversation)], ["工具调用与结果", compositionValue(composition?.toolResults)]]} />
-				<p className="voyage-telemetry-note">来源：{metrics.contextSource === "pi" ? "引擎上下文快照" : metrics.contextSource === "last-request" ? "最近模型请求" : metrics.contextSource === "local-estimate" ? "本地文本估算" : "暂无数据"}。构成按可见文本估算，其余计入系统、工具定义等开销。{composition?.scaled ? "压缩后按当前总量等比缩放。" : "图片等非文本内容可能计入开销。"}{contextWarning ? "已超过 80%，建议开启新话题。" : ""}</p>
+			<p className="voyage-telemetry-note">来源：{metrics.contextSource === "pi" ? "引擎上下文快照" : metrics.contextSource === "last-request" ? "最近模型请求" : metrics.contextSource === "claude" ? "Claude CLI 上报" : metrics.contextSource === "local-estimate" ? "本地文本估算" : "暂无数据"}。构成按可见文本估算，其余计入系统、工具定义等开销。{composition?.scaled ? "压缩后按当前总量等比缩放。" : "图片等非文本内容可能计入开销。"}{contextWarning ? "已超过 80%，建议开启新话题。" : ""}</p>
 			</>}>
 				<ContextCapacity value={contextKnown ? shownContext.ratio : undefined} />
 			</WeatherCard>

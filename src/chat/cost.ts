@@ -4,6 +4,8 @@ import { summarizeUsage } from "./usage";
 export interface CostSummary {
 	totals: Partial<Record<Currency, number>>;
 	unconfigured: boolean;
+	/** True when any message's cost came straight from the provider (e.g. Claude CLI), not a local per-token price table. */
+	direct?: boolean;
 }
 
 /** Resolve historical messages by channel; never price them using another channel. */
@@ -12,6 +14,14 @@ export function summarizeCosts(messages: ChatMessage[], models: ModelInfo[], cur
 	for (const message of messages) {
 		if (message.role !== "assistant" || message.streaming) continue;
 		if (!message.usage) { result.unconfigured = true; continue; }
+		// A provider that already reports its own true cost (Claude CLI's
+		// modelUsage/total_cost_usd) is authoritative; never re-derive it from a
+		// local per-token price table, which could easily disagree or be absent.
+		if (message.provider === "claude" && typeof message.usage.cost?.total === "number" && Number.isFinite(message.usage.cost.total) && message.usage.cost.total >= 0) {
+			result.totals.USD = (result.totals.USD ?? 0) + message.usage.cost.total;
+			result.direct = true;
+			continue;
+		}
 		if (message.routeSnapshot) {
 			const snapshot = message.routeSnapshot;
 			const cacheReadPrice = snapshot.cacheReadCost ?? snapshot.inputCost;
@@ -61,7 +71,9 @@ export function cacheSavingsRatio(messages: ChatMessage[], models: ModelInfo[], 
 		...message.usage, input: message.usage.input + message.usage.cacheRead, cacheRead: 0,
 	} } : message), models, current);
 	const currencies = Object.keys(full.totals) as Currency[];
-	if (actual.unconfigured || full.unconfigured || currencies.length !== 1) return undefined;
+	// A directly reported total (Claude CLI) cannot be recomputed under a
+	// hypothetical token mix, so no savings percentage can be derived from it.
+	if (actual.unconfigured || full.unconfigured || actual.direct || full.direct || currencies.length !== 1) return undefined;
 	const currency = currencies[0];
 	const baseline = full.totals[currency];
 	if (!baseline || actual.totals[currency] === undefined) return undefined;
@@ -79,5 +91,5 @@ export function formatCosts(summary?: CostSummary, fractionDigits?: number): str
 
 export function costTooltip(summary?: CostSummary): string {
 	if (summary?.unconfigured) return "未配置单价";
-	return summary && Object.keys(summary.totals).length ? "按模型单价本地计算；不同币种分别累计，不做汇率换算" : "暂无费用数据";
+	return summary && Object.keys(summary.totals).length ? summary.direct ? "由 CLI 直接上报；不同币种分别累计，不做汇率换算" : "按模型单价本地计算；不同币种分别累计，不做汇率换算" : "暂无费用数据";
 }
