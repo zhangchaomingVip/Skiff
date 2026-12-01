@@ -6,7 +6,7 @@ import { BrandMark } from "./BrandMark";
 import { CopyButton } from "./CopyButton";
 import { Tooltip } from "./ui";
 
-type AboutInfo = { version?: string; tauriVersion?: string; dataDir?: string; piDir?: string };
+type AboutInfo = { version?: string; tauriVersion?: string; dataDir?: string; piDir?: string; logDir?: string };
 
 const settle = <T,>(promise: Promise<T>): Promise<T | undefined> => promise.catch(() => undefined);
 
@@ -23,7 +23,9 @@ export function AboutSettings() {
 			settle(appDataDir()),
 			// pi owns auth.json, models.json and the session files; it honours PI_CODING_AGENT_DIR.
 			settle(invoke<{ agent_dir?: string | null }>("get_pi_auth_status").then((status) => status.agent_dir ?? undefined)),
-		]).then(([version, tauriVersion, dataDir, piDir]) => { if (!disposed) setInfo({ version, tauriVersion, dataDir, piDir }); });
+			// Engine stderr is rotated daily under this directory, kept for 30 days.
+			settle(invoke<string | null>("get_log_dir").then((dir) => dir ?? undefined)),
+		]).then(([version, tauriVersion, dataDir, piDir, logDir]) => { if (!disposed) setInfo({ version, tauriVersion, dataDir, piDir, logDir }); });
 		return () => { disposed = true; };
 	}, []);
 	const report = [`Skiff ${info.version ?? "未知版本"}`, info.tauriVersion && `Tauri ${info.tauriVersion}`, navigator.userAgent].filter(Boolean).join("\n");
@@ -43,6 +45,7 @@ export function AboutSettings() {
 		<div className="settings-group">
 			{path("应用数据", info.dataDir, "复制路径")}
 			{path("引擎数据", info.piDir, "复制路径")}
+			{path("日志目录（保留 30 天）", info.logDir, "复制路径")}
 		</div>
 		<p className="about-license">MIT License · © 2026 zhangchaomingVip</p>
 	</section>;

@@ -26,7 +26,7 @@ pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, ins
 		let previous: Vec<String> = sessions.lock().map_err(|_| "进程锁不可用")?.iter().filter(|(_, proc)| proc.claude_chat_id.as_ref() == Some(&chat_id)).map(|(id, _)| id.clone()).collect();
 		for id in previous { crate::stop_session(&sessions, &id)?; }
 		crate::stop_session(&sessions, &instance_id)?;
-		let root = if cfg!(debug_assertions) { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("claude-runtime") } else { app.path().resource_dir().map_err(|_| "无法定位 Claude 运行时")?.join("claude-runtime") };
+		let root = crate::harness::plain_path(if cfg!(debug_assertions) { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("claude-runtime") } else { app.path().resource_dir().map_err(|_| "无法定位 Claude 运行时")?.join("claude-runtime") });
 		let node = root.join(if cfg!(windows) { "node.exe" } else { "node" });
 		if !node.is_file() || !root.join("helper.mjs").is_file() { return Err("缺少 Claude SDK 运行时，请运行 npm run prepare:claude 或重新安装 Skiff".into()); }
 		let mut command = Command::new(node);
@@ -37,11 +37,33 @@ pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, ins
 		let stdout = child.stdout.take().ok_or("Claude stdout 不可用")?;
 		let stderr = child.stderr.take().ok_or("Claude stderr 不可用")?;
 		let event = format!("rpc://{instance_id}");
+		// The helper's stderr holds the only record of why it died (a Node crash
+		// report ends with a bare version footer), so keep the tail and surface the
+		// error line — not the last line — in the disconnect message.
+		let stderr_log: Arc<Mutex<Vec<String>>> = Arc::default();
+		let app_out = app.clone();
+		let tail = Arc::clone(&stderr_log);
 		std::thread::spawn(move || {
-			for line in std::io::BufReader::new(stdout).lines() { match line { Ok(line) => { let _ = app.emit(&event, line); }, Err(_) => break } }
-			let _ = app.emit(&event, "{\"method\":\"disconnected\",\"params\":{\"message\":\"Claude 连接已断开，请重新连接。\"}}");
+			for line in std::io::BufReader::new(stdout).lines() { match line { Ok(line) => { let _ = app_out.emit(&event, line); }, Err(_) => break } }
+			let reason = tail.lock().ok().and_then(|log| {
+				log.iter().find(|line| line.to_ascii_lowercase().contains("error"))
+					.or_else(|| log.iter().rev().find(|line| !line.trim().is_empty() && !line.contains("Node.js v")))
+					.map(|line| line.trim().chars().take(200).collect::<String>())
+			}).unwrap_or_default();
+			let message = if reason.is_empty() { "Claude 连接已断开，请重新连接。".to_string() } else { format!("Claude 连接已断开（{reason}），请重新连接。") };
+			let _ = app_out.emit(&event, serde_json::json!({ "method": "disconnected", "params": { "message": message } }).to_string());
 		});
-		std::thread::spawn(move || { let _ = std::io::copy(&mut std::io::BufReader::new(stderr), &mut std::io::sink()); });
+		// The SDK/CLI writes its real failure reason (auth, endpoint, config) to stderr.
+		// Mirror pi's rpc-stderr surface so a disconnect followed by a failed reconnect is diagnosable.
+		let app_err = app.clone();
+		let id_err = instance_id.clone();
+		std::thread::spawn(move || {
+			for line in std::io::BufReader::new(stderr).lines().flatten() {
+				if let Ok(mut log) = stderr_log.lock() { log.push(line.clone()); let excess = log.len().saturating_sub(40); log.drain(0..excess); }
+				crate::engine_log::log("claude", &id_err, &line);
+				let _ = app_err.emit(&format!("rpc-stderr://{id_err}"), line);
+			}
+		});
 		sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: None, codex_usage: None, claude_chat_id: Some(chat_id) });
 		Ok(cli.to_string_lossy().to_string())
 	}).await.map_err(|_| "Claude 启动失败")?

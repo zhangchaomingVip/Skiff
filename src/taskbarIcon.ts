@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { Image } from "@tauri-apps/api/image";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -12,6 +13,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
  * - The PNG is decoded in the webview into raw RGBA and handed over with
  *   `Image.new`, which avoids requiring the `image-png` Cargo feature.
  * - Decoded images are cached; swapping icons must not leak image resources.
+ * - Tauri's `setIcon` only changes ICON_SMALL (title bar). The native command
+ *   also swaps ICON_BIG, which is what Windows uses for the taskbar button.
  */
 const SOURCES = { sailing: "/app-icon-sailing.png", docked: "/app-icon.png" };
 const SIZE = 128;
@@ -39,7 +42,9 @@ const load = (sailing: boolean) => {
 	return pending;
 };
 
-/** Swaps the window (and therefore taskbar) icon for the given voyage state. */
+/** Swaps both the title bar and the taskbar icon for the given voyage state. */
 export function showVoyageIcon(sailing: boolean) {
-	return load(sailing).then((icon) => getCurrentWindow().setIcon(icon));
+	return load(sailing).then(async (icon) => {
+		await Promise.all([getCurrentWindow().setIcon(icon), invoke("set_taskbar_icon", { sailing })]);
+	});
 }

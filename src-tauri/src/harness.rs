@@ -2,6 +2,19 @@
 use std::{io::Read, path::PathBuf, process::{Child, Command, Stdio}, time::{Duration, Instant}};
 use serde::{Deserialize, Serialize};
 
+/// Node's CJS resolver collapses Windows verbatim paths (`\\?\C:\...`) to a bare
+/// drive, then `realpathSync('C:')` fails with EISDIR. Strip the device prefix
+/// before handing a script path to a Node child (Node 24.19.0, nodejs/node#60438).
+pub(crate) fn plain_path(path: PathBuf) -> PathBuf {
+	#[cfg(windows)]
+	{
+		let text = path.to_string_lossy();
+		if let Some(rest) = text.strip_prefix(r"\\?\UNC\") { return PathBuf::from(format!(r"\\{rest}")); }
+		if let Some(rest) = text.strip_prefix(r"\\?\") { return PathBuf::from(rest); }
+	}
+	path
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HarnessKind { Pi, Codex, Claude }
@@ -117,6 +130,14 @@ pub async fn harness_status(engine: HarnessKind, path: Option<String>) -> Result
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[cfg(windows)]
+	#[test]
+	fn verbatim_paths_are_flattened_before_they_reach_node() {
+		assert_eq!(plain_path(PathBuf::from(r"\\?\C:\Program Files\Skiff\claude-runtime")), PathBuf::from(r"C:\Program Files\Skiff\claude-runtime"));
+		assert_eq!(plain_path(PathBuf::from(r"\\?\UNC\server\share\helper.mjs")), PathBuf::from(r"\\server\share\helper.mjs"));
+		assert_eq!(plain_path(PathBuf::from(r"C:\plain\path")), PathBuf::from(r"C:\plain\path"));
+	}
 
 	#[test]
 	fn invalid_explicit_path_never_falls_back_to_an_installed_cli() {

@@ -339,8 +339,8 @@
 		--color-sidebar-border: #e7e1ef;
 		--activity-bg: #e9e0fb;
 		--activity-hover: #e5daf5;
-		--activity-selected: #ded0f1;
-		--sidebar-selected: #eee3fc;
+		--activity-selected: #d7c5ed;
+		--sidebar-selected: #e8dcf6;
 		--sidebar-backdrop: var(--sidebar);
 		--app-backdrop: linear-gradient(135deg, #e9e0fb 0%, #f3efff 100%);
 		--settings-accent: #745198;
@@ -355,8 +355,8 @@
 		--color-sidebar-border: #eee5db;
 		--activity-bg: #ffefdf;
 		--activity-hover: #f5e7da;
-		--activity-selected: #efdfd0;
-		--sidebar-selected: #fbf1e5;
+		--activity-selected: #f2dfc9;
+		--sidebar-selected: #f8ead8;
 		--sidebar-backdrop: var(--sidebar);
 		--app-backdrop: linear-gradient(135deg, #ffefdf 0%, #fbf4ec 100%);
 		--settings-accent: #8a5b32;
@@ -371,8 +371,8 @@
 		--color-sidebar-border: #dfe9e1;
 		--activity-bg: #c3dac6;
 		--activity-hover: #c8dece;
-		--activity-selected: #bad2c1;
-		--sidebar-selected: #e1f1e4;
+		--activity-selected: #b7d4bd;
+		--sidebar-selected: #d8eadb;
 		--sidebar-backdrop: var(--sidebar);
 		--app-backdrop: linear-gradient(135deg, #c3dac6 0%, #e5f3e4 100%);
 		--settings-accent: #2f6d4f;
@@ -384,13 +384,13 @@
 
 	[data-theme="light"][data-theme-color="blue"] {
 		--color-sidebar-bg: #f9fcfe;
-		--color-sidebar-border: #dfe9f2;
-		--activity-bg: #c0e3ff;
-		--activity-hover: #b9dcf7;
-		--activity-selected: #aed3f0;
-		--sidebar-selected: #d5ecfe;
+		--color-sidebar-border: #cde1f4;
+		--activity-bg: #c6e4fa;
+		--activity-hover: #bcdef8;
+		--activity-selected: #b2dbfa;
+		--sidebar-selected: #b2dbfa;
 		--sidebar-backdrop: var(--sidebar);
-		--app-backdrop: linear-gradient(135deg, #c0e3ff 0%, #e5f3ff 100%);
+		--app-backdrop: linear-gradient(135deg, #c6e4fa 0%, #e6f2fb 100%);
 		--settings-accent: #326a98;
 		--settings-action: #326a98;
 		--settings-action-hover: #285980;
@@ -403,8 +403,8 @@
 		--color-sidebar-border: #41354c;
 		--activity-bg: #110e16;
 		--activity-hover: #241c2c;
-		--activity-selected: #30263a;
-		--sidebar-selected: #2d2336;
+		--activity-selected: #382b45;
+		--sidebar-selected: #35283f;
 		--sidebar-backdrop: linear-gradient(180deg, #1d1624 0%, #18131e 100%);
 		--app-backdrop: linear-gradient(135deg, #120e18 0%, #1c1523 100%);
 		--settings-accent: #c5a3e5;
@@ -419,8 +419,8 @@
 		--color-sidebar-border: #4a402d;
 		--activity-bg: #12100c;
 		--activity-hover: #2a2419;
-		--activity-selected: #373020;
-		--sidebar-selected: #30291c;
+		--activity-selected: #403522;
+		--sidebar-selected: #382e1f;
 		--sidebar-backdrop: linear-gradient(180deg, #211c14 0%, #1a1711 100%);
 		--app-backdrop: linear-gradient(135deg, #14110c 0%, #211c13 100%);
 		--settings-accent: #e2bd98;
@@ -435,8 +435,8 @@
 		--color-sidebar-border: #344b3b;
 		--activity-bg: #0d130f;
 		--activity-hover: #1e2c23;
-		--activity-selected: #29382e;
-		--sidebar-selected: #233128;
+		--activity-selected: #304437;
+		--sidebar-selected: #2a3b30;
 		--sidebar-backdrop: linear-gradient(180deg, #18221b 0%, #131b16 100%);
 		--app-backdrop: linear-gradient(135deg, #0e150f 0%, #18231b 100%);
 		--settings-accent: #93ceb0;
@@ -451,8 +451,8 @@
 		--color-sidebar-border: #344b5d;
 		--activity-bg: #0d1318;
 		--activity-hover: #1e2c37;
-		--activity-selected: #293946;
-		--sidebar-selected: #23313d;
+		--activity-selected: #304554;
+		--sidebar-selected: #293d4b;
 		--sidebar-backdrop: linear-gradient(180deg, #18232c 0%, #131c23 100%);
 		--app-backdrop: linear-gradient(135deg, #0e151b 0%, #18232d 100%);
 		--settings-accent: #9cc8ec;

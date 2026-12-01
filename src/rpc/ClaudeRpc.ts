@@ -30,13 +30,15 @@ export class ClaudeRpc {
 		if (!this.live) return;
 		let value; try { value = JSON.parse(line); } catch { return; }
 		if (typeof value.method === "string") {
-			if (value.method === "disconnected") this.fail();
+			// Pending requests must reject with the event's own reason; a generic
+			// message here would overwrite it in the session error banner.
+			if (value.method === "disconnected") this.fail(new Error(String(value.params?.message ?? "Claude 连接已断开。")));
 			this.handlers.forEach(handler => handler(value)); return;
 		}
 		const pending = this.pending.get(value.id); if (!pending) return;
 		clearTimeout(pending.timer); this.pending.delete(value.id);
 		if (value.error) pending.reject(new Error(String(value.error.message))); else pending.resolve(value.result);
 	}
-	private fail() { for (const request of this.pending.values()) { clearTimeout(request.timer); request.reject(new Error("Claude 连接已断开。")); } this.pending.clear(); }
+	private fail(error?: Error) { const reason = error ?? new Error("Claude 连接已断开。"); for (const request of this.pending.values()) { clearTimeout(request.timer); request.reject(reason); } this.pending.clear(); }
 	async stop() { this.live = false; this.unlisten?.(); this.fail(); await invoke("rpc_stop", { instanceId: this.instanceId }); }
 }

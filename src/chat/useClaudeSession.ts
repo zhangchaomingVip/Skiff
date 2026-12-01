@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { ClaudeRpc } from "../rpc/ClaudeRpc";
 import { claudeHistory, claudeReduce, claudeSnapshot } from "./claudeState";
 import type { EngineSession } from "./engine";
@@ -8,6 +9,7 @@ import { initialSessionState, type SessionState } from "./types";
 let generation = 0;
 export function useClaudeSession(target: SessionTarget): EngineSession {
 	const [revision, setRevision] = useState(0);
+	const [rawLines, setRawLines] = useState<string[]>([]);
 	const owner = useMemo(() => ({ id: target.id, cwd: target.cwd, generation: ++generation }), [target.id, target.cwd, revision]);
 	const ownerRef = useRef(owner); ownerRef.current = owner;
 	const targetRef = useRef(target); targetRef.current = target;
@@ -27,6 +29,12 @@ export function useClaudeSession(target: SessionTarget): EngineSession {
 			if (!live) return;
 			update(value => ({ ...value, ...(event.method === "disconnected" ? { phase: "error" as const } : {}), ...(event.method === "snapshot" && typeof event.params.sessionId === "string" ? { sessionId: event.params.sessionId } : {}), elapsedMs: event.method === "result" && value.state.activeRun ? value.elapsedMs + Date.now() - value.state.activeRun.startedAt : value.elapsedMs, state: claudeReduce(value.state, event) }));
 		});
+		// Claude's SDK/CLI errors go to stderr; surface them the same way pi does so a
+		// dropped connection (and a reconnect that keeps failing) is diagnosable.
+		const offStderr = listen<string>(`rpc-stderr://${rpc.instanceId}`, (e) => {
+			if (live && e.payload) setRawLines((prev) => [...prev.slice(-499), `[stderr] ${e.payload}`]);
+		});
+		setRawLines([]);
 		const started = stopping.current.then(async () => {
 			if (!live) return;
 			const selected = targetRef.current;
@@ -36,7 +44,7 @@ export function useClaudeSession(target: SessionTarget): EngineSession {
 			if (live) update(previous => ({ ...previous, phase: "ready", state: { ...claudeSnapshot(previous.state, value), messages: claudeHistory(Array.isArray(value.history) ? value.history : []) } }));
 		});
 		void started.catch(error => { if (live) fail(error); });
-		return () => { live = false; off(); void rpc.stop().catch(() => {}); stopping.current = started.catch(() => {}).then(() => rpc.stop()).catch(() => {}); };
+		return () => { live = false; off(); void offStderr.then((unlisten) => unlisten()); void rpc.stop().catch(() => {}); stopping.current = started.catch(() => {}).then(() => rpc.stop()).catch(() => {}); };
 	}, [owner, update, fail]);
 	const invoke = useCallback(async (method: string, params: Record<string, unknown> = {}) => {
 		const rpc = rpcRef.current;
@@ -72,5 +80,5 @@ export function useClaudeSession(target: SessionTarget): EngineSession {
 	const refreshModels = useCallback(async () => { if (currentValue.current.pending || currentValue.current.state.isStreaming) return; const result = await invoke("refresh"); if (result) update(value => ({ ...value, state: claudeSnapshot(value.state, result) })); }, [invoke, update]);
 	const canNavigate = useCallback(() => !currentValue.current.pending && !currentValue.current.state.isStreaming && !currentValue.current.state.stopping, []);
 	const reconnect = useCallback(() => { if (canNavigate() || currentValue.current.phase === "error") setRevision(value => value + 1); }, [canNavigate]);
-	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", state: snapshot.state, connected: snapshot.phase === "ready", isCurrent: current, canNavigate, actions, rawLines: [], loadedId: snapshot.phase !== "loading" && (snapshot.phase === "ready" || snapshot.sessionId) ? target.id : undefined, loadedConfig: undefined, sessionFile: undefined, claudeSessionId: snapshot.sessionId, pending: snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect, refreshModels }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect, refreshModels]);
+	return useMemo(() => ({ owner, phase: snapshot.phase, loading: snapshot.phase === "loading", state: snapshot.state, connected: snapshot.phase === "ready", isCurrent: current, canNavigate, actions, rawLines, loadedId: snapshot.phase !== "loading" && (snapshot.phase === "ready" || snapshot.sessionId) ? target.id : undefined, loadedConfig: undefined, sessionFile: undefined, claudeSessionId: snapshot.sessionId, pending: snapshot.pending, elapsedMs: snapshot.elapsedMs, reconnect, refreshModels }), [owner, snapshot, current, canNavigate, actions, target.id, reconnect, refreshModels, rawLines]);
 }

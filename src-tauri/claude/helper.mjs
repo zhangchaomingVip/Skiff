@@ -7,8 +7,30 @@ import { dirname, join, resolve } from "node:path";
 
 const emit = (method, params = {}) => process.stdout.write(JSON.stringify({ method, params }) + "\n");
 const answer = (id, result) => process.stdout.write(JSON.stringify({ id, result }) + "\n");
-// CLI diagnostics can contain credentials. Only curated errors cross this boundary.
+// CLI diagnostics can contain credentials. Only curated errors cross this boundary;
+// SDK errors pass through with their first line and likely secrets redacted.
 const failure = (id, message) => process.stdout.write(JSON.stringify({ id, error: { message } }) + "\n");
+const safeReason = error => String(error?.message ?? error).split("\n")[0].slice(0, 300)
+	.replace(/sk-ant-[\w-]+|Bearer\s+\S+|[A-Za-z0-9+/=_-]{40,}/g, "[已脱敏]");
+// An uncaught error kills the process before the SDK reports anything; report the
+// reason on the disconnected event so the UI shows why the connection died.
+const crashSummary = error => {
+	const frames = String(error?.stack ?? "").split("\n").filter(line => line.includes(" at "))
+		.slice(0, 2).map(line => { const match = line.match(/([^\\/\s]+\.mjs):(\d+):\d+/); return match ? `${match[1]}:${match[2]}` : line.trim().replace(/^at\s+/, "").slice(0, 60); })
+		.join(" <- ");
+	const reason = safeReason(error);
+	return frames ? `${reason} @ ${frames}` : reason;
+};
+let crashed = false;
+const crashOut = error => {
+	if (crashed || shuttingDown) return; crashed = true;
+	const summary = crashSummary(error);
+	process.stderr.write(`[helper error] ${error?.stack ?? error}\n`);
+	emit("disconnected", { message: `Claude 连接中断（${summary}），请重新连接。` });
+	setTimeout(() => process.exit(1), 300);
+};
+process.on("uncaughtException", crashOut);
+process.on("unhandledRejection", crashOut);
 let runtime, input, initialized, sessionId, hasHistory = false, busy = false, interrupted = false;
 let options, selection = {}, fingerprint, catalog = [], currentModel, currentEffort, serial = Promise.resolve();
 let epoch = 0, shuttingDown = false;
@@ -116,8 +138,9 @@ async function openQuery() {
 				}
 			}
 			if (generation === epoch && !shuttingDown) emit("disconnected", { message: "Claude 连接已结束，请重新连接。" });
-		} catch {
-			if (generation === epoch && !shuttingDown) { busy = false; cancelApprovals(); emit("disconnected", { message: "Claude 连接中断，请检查 CLI 配置后重新连接。" }); }
+		} catch (error) {
+			process.stderr.write(`[query error] ${error?.stack ?? error}\n`);
+			if (generation === epoch && !shuttingDown) { busy = false; cancelApprovals(); emit("disconnected", { message: `Claude 连接中断（${safeReason(error)}），请检查后重新连接。` }); }
 		}
 	})();
 	const init = await q.initializationResult();
@@ -201,7 +224,7 @@ reader.on("line", line => {
 	let request; try { request = JSON.parse(line); } catch { return; }
 	const run = async () => {
 		try { answer(request.id, await handle(request.method, request.params ?? {})); }
-		catch (error) { failure(request.id, /^[\u3400-\u9fff]/.test(error.message) ? error.message : "Claude 操作失败，请检查 CLI、认证、模型配置或重新连接。"); }
+		catch (error) { process.stderr.write(`[helper error] ${error?.stack ?? error}\n`); failure(request.id, /^[\u3400-\u9fff]/.test(error.message) ? error.message : `Claude 操作失败（${safeReason(error)}），请检查后重新连接。`); }
 	};
 	if (["interrupt", "reply"].includes(request.method)) void run();
 	else serial = serial.then(run, run);

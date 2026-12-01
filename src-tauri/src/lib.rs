@@ -8,6 +8,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod crypto;
+mod engine_log;
 mod codex;
 mod claude;
 mod codex_usage;
@@ -305,6 +306,7 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 	std::thread::spawn(move || {
 		let reader = std::io::BufReader::new(stderr);
 		for line in reader.lines().flatten() {
+			engine_log::log("pi", &id_err, &line);
 			let _ = app_err.emit(&format!("rpc-stderr://{id_err}"), line);
 		}
 	});
@@ -625,6 +627,59 @@ fn open_url(url: String) -> Result<(), String> {
 	open::that(trimmed).map_err(|e| format!("打开链接失败：{e}"))
 }
 
+#[tauri::command]
+fn get_log_dir() -> Option<String> {
+	engine_log::log_dir().map(|dir| dir.to_string_lossy().into_owned())
+}
+
+/// Windows taskbar buttons use the window's big icon, while Tauri's `setIcon`
+/// only sends `WM_SETICON(ICON_SMALL)` (title bar). Swap `ICON_BIG` ourselves so
+/// the voyage mark also updates on installed builds, which keep a fixed icon
+/// resource for the taskbar.
+#[tauri::command]
+fn set_taskbar_icon(window: tauri::WebviewWindow, sailing: bool) -> Result<(), String> {
+	#[cfg(not(windows))]
+	{
+		let _ = (window, sailing);
+		Ok(())
+	}
+	#[cfg(windows)]
+	{
+		use std::sync::OnceLock;
+		use windows_sys::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, GetWindowTextW, SendMessageW, SetWindowTextW, HICON, ICON_BIG, ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON};
+
+		fn create_icon(sailing: bool) -> Option<HICON> {
+			// Let Windows decode the PNG resource itself; building the DIB by
+			// hand flips the artwork vertically on some DPI/scaling settings.
+			let bytes: &[u8] = if sailing {
+				include_bytes!("../../public/app-icon-sailing.png")
+			} else {
+				include_bytes!("../../public/app-icon.png")
+			};
+			let handle = unsafe { CreateIconFromResourceEx(bytes.as_ptr(), bytes.len() as u32, 1, 0x0003_0000, 128, 128, LR_DEFAULTCOLOR) };
+			(!handle.is_null()).then_some(handle)
+		}
+
+		// Keep both HICONs alive for the process lifetime; Windows keeps using
+		// the handle after WM_SETICON until it is replaced.
+		static ICONS: OnceLock<(usize, usize)> = OnceLock::new();
+		let (docked, afloat) = ICONS.get_or_init(|| (create_icon(false).map(|icon| icon as usize).unwrap_or(0), create_icon(true).map(|icon| icon as usize).unwrap_or(0)));
+		let handle = if sailing { *afloat } else { *docked };
+		if handle == 0 { return Err("无法创建任务栏图标".to_string()); }
+		let hwnd = window.hwnd().map_err(|error| error.to_string())?.0;
+		unsafe {
+			SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, handle as isize);
+			SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, handle as isize);
+			// Explorer caches the taskbar button image; a title change forces it
+			// to re-read both icons instead of keeping the one from process start.
+			let mut title = [0u16; 512];
+			let length = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32) as usize;
+			if length > 0 { SetWindowTextW(hwnd, title.as_ptr()); }
+		}
+		Ok(())
+	}
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 	tauri::Builder::default()
@@ -634,7 +689,11 @@ pub fn run() {
 		.manage(browser::BrowserState::default())
 		.manage(generation::GenerationState::default())
 		.manage(video_generation::VideoState::default())
-		.setup(|app| { generation::setup(app.handle()).map_err(std::io::Error::other)?; Ok(()) })
+		.setup(|app| {
+			if let Ok(root) = app.path().app_data_dir() { engine_log::init(&root); }
+			generation::setup(app.handle()).map_err(std::io::Error::other)?;
+			Ok(())
+		})
 		// Native folder picker for the add-project dialog.
 		.plugin(tauri_plugin_dialog::init())
 		.invoke_handler(tauri::generate_handler![
@@ -645,6 +704,8 @@ pub fn run() {
 			rpc_send,
 			rpc_stop,
 			open_url,
+			get_log_dir,
+			set_taskbar_icon,
 			generation::get_image_generation_config, generation::save_image_generation_service, generation::delete_image_generation_service,
 			generation::set_image_generation_concurrency,
 			generation::list_image_generation_jobs, generation::start_image_generation, generation::cancel_image_generation,

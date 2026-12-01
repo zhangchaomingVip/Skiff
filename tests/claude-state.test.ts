@@ -14,6 +14,44 @@ test("Claude complete assistant frames replace streamed blocks without duplicati
 	assert.deepEqual(state.messages[0].blocks, [{ kind: "text", text: "hello" }]);
 });
 
+test("Claude thinking blocks survive completion and history restoration", () => {
+	let state = claudeReduce(initialSessionState, { method: "turn/started", params: { message: { uuid: "prompt", message: { role: "user", content: "question" } } } }, 10);
+	for (const event of [
+		{ type: "message_start", message: { id: "reply", role: "assistant", content: [] } },
+		{ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
+		{ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "先检查现有交互。" } },
+	]) state = claudeReduce(state, { method: "sdk", params: { message: { type: "stream_event", event } } }, 20);
+	state = claudeReduce(state, { method: "result", params: { message: { is_error: false } } }, 30);
+	assert.deepEqual(state.messages[1].blocks, [{ kind: "thinking", text: "先检查现有交互。" }]);
+	const restored = claudeHistory([{ uuid: "reply-frame", message: { id: "reply", role: "assistant", content: [{ type: "thinking", thinking: "先检查现有交互。" }] } }]);
+	assert.deepEqual(restored[0].blocks, [{ kind: "thinking", text: "先检查现有交互。" }]);
+});
+
+test("Claude merges per-block assistant frames that share one message id", () => {
+	let state = claudeReduce(initialSessionState, { method: "turn/started", params: { message: { uuid: "prompt", message: { role: "user", content: "question" } } } }, 10);
+	for (const event of [
+		{ type: "message_start", message: { id: "reply" } },
+		{ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
+		{ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "先想好答案。" } },
+		{ type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
+		{ type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "答案。" } },
+	]) state = claudeReduce(state, { method: "sdk", params: { message: { type: "stream_event", event } } }, 20);
+	const frame = (apiBlockIndex: number, content: unknown[]) => ({ apiBlockIndex, uuid: `frame-${apiBlockIndex}`, message: { id: "reply", role: "assistant", content, usage: { input_tokens: 10, output_tokens: 5 } } });
+	state = claudeReduce(state, { method: "sdk", params: { message: frame(0, [{ type: "thinking", thinking: "先想好答案。" }]) } }, 30);
+	state = claudeReduce(state, { method: "sdk", params: { message: frame(1, [{ type: "text", text: "答案。" }]) } }, 40);
+	assert.deepEqual(state.messages[1].blocks, [{ kind: "thinking", text: "先想好答案。" }, { kind: "text", text: "答案。" }]);
+	assert.equal(state.messages[1].usage?.totalTokens, 15);
+});
+
+test("Claude history merges thinking and text frames with or without apiBlockIndex", () => {
+	const frame = (content: unknown[], index?: number) => ({ ...(index === undefined ? {} : { apiBlockIndex: index }), uuid: "frame", message: { id: "reply", role: "assistant", content } });
+	const thinking = [{ type: "thinking", thinking: "思考。" }], text = [{ type: "text", text: "回答。" }];
+	const expected = [{ kind: "thinking", text: "思考。" }, { kind: "text", text: "回答。" }];
+	assert.deepEqual(claudeHistory([frame(thinking), frame(text)])[0].blocks, expected);
+	assert.deepEqual(claudeHistory([frame(thinking, 0), frame(text, 1)])[0].blocks, expected);
+	assert.deepEqual(claudeHistory([frame(thinking, 0), frame(text, 1), frame(thinking, 0), frame(text, 1)])[0].blocks, expected);
+});
+
 test("Claude history keeps tool results on the assistant side and completes matching tools", () => {
 	const history = claudeHistory([
 		{ uuid: "u", message: { role: "user", content: "hi" } },

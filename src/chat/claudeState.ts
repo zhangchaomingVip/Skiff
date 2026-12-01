@@ -54,25 +54,59 @@ function blocks(content: unknown): ContentBlock[] {
 	});
 }
 
-export function claudeMessage(value: unknown): ChatMessage | undefined {
+type ParsedClaudeFrame = { message: ChatMessage; blockIndex?: number };
+
+export function claudeMessage(value: unknown): ParsedClaudeFrame | undefined {
 	const frame = object(value), message = object(frame.message);
 	const parsed = blocks(message.content);
 	if (!parsed.length) return;
 	const result = parsed.some(block => block.kind === "toolResult");
 	const nativeId = message.role === "assistant" ? message.id : frame.uuid;
 	if (!nativeId) return;
-	return { id: `claude:${nativeId}`, entryId: text(frame.uuid), role: result || message.role === "assistant" ? "assistant" : "user", blocks: parsed, model: text(message.model) || undefined, provider: "claude", usage: claudeUsage(message.usage), timestamp: Date.parse(frame.timestamp) || undefined };
+	const rawIndex = frame.apiBlockIndex;
+	const blockIndex = Number.isInteger(rawIndex) && rawIndex >= 0 ? rawIndex as number : undefined;
+	return { blockIndex, message: { id: `claude:${nativeId}`, entryId: text(frame.uuid), role: result || message.role === "assistant" ? "assistant" : "user", blocks: parsed, model: text(message.model) || undefined, provider: "claude", usage: claudeUsage(message.usage), timestamp: Date.parse(frame.timestamp) || undefined } };
 }
 
-function put(messages: ChatMessage[], message: ChatMessage): ChatMessage[] {
-	const index = messages.findIndex(item => item.id === message.id);
-	const next = [...messages]; if (index < 0) next.push(message); else next[index] = message;
+/** The CLI emits one complete assistant frame per content block, all sharing one message id. */
+function mergeBlocks(existing: ContentBlock[], incoming: ContentBlock[], blockIndex?: number): ContentBlock[] {
+	if (blockIndex !== undefined) {
+		const merged = [...existing];
+		incoming.forEach((block, offset) => { const at = Math.min(blockIndex + offset, merged.length); merged[at] = block; });
+		return merged;
+	}
+	// SDK history strips apiBlockIndex; frames still arrive in content order.
+	const merged = [...existing];
+	let cursor = 0;
+	for (const block of incoming) {
+		const found = merged.findIndex((item, index) => index >= cursor && item.kind === block.kind);
+		if (found < 0) merged.push(block);
+		else { merged[found] = block; cursor = found + 1; }
+	}
+	return merged;
+}
+
+function put(messages: ChatMessage[], frame: ParsedClaudeFrame): ChatMessage[] {
+	const next = [...messages];
+	const index = next.findIndex(item => item.id === frame.message.id);
+	if (index < 0) next.push(frame.message);
+	else {
+		const current = next[index];
+		next[index] = { ...current, ...frame.message,
+			blocks: mergeBlocks(current.blocks, frame.message.blocks, frame.blockIndex),
+			streaming: frame.message.streaming ?? undefined,
+			usage: frame.message.usage ?? current.usage,
+			model: frame.message.model ?? current.model,
+			timestamp: frame.message.timestamp ?? current.timestamp,
+			entryId: frame.message.entryId ?? current.entryId,
+		};
+	}
 	const results = new Set(next.flatMap(item => item.blocks.filter(block => block.kind === "toolResult").map(block => block.id)));
 	return next.map(item => ({ ...item, blocks: item.blocks.map(block => block.kind === "tool" && results.has(block.id) ? { ...block, done: true } : block) }));
 }
 
 export function claudeHistory(history: unknown[]): ChatMessage[] {
-	return history.reduce<ChatMessage[]>((messages, frame) => { const message = claudeMessage(frame); return message ? put(messages, message) : messages; }, []);
+	return history.reduce<ChatMessage[]>((messages, frame) => { const parsed = claudeMessage(frame); return parsed ? put(messages, parsed) : messages; }, []);
 }
 
 export function claudeSnapshot(state: SessionState, value: Record<string, unknown>): SessionState {
@@ -103,8 +137,9 @@ export function claudeReduce(state: SessionState, event: ClaudeEvent, now = Date
 	if (event.method === "dialog") return { ...state, dialogs: [...(state.dialogs ?? []).filter(d => d.id !== p.id), claudeDialog(p)] };
 	if (event.method === "dialog/closed") return { ...state, dialogs: state.dialogs?.filter(d => d.id !== p.id) };
 	if (event.method === "turn/started") {
-		const message = claudeMessage(p.message);
-		return { ...state, messages: message ? put(state.messages, message) : state.messages, isStreaming: true, activeRun: { startedAt: now, promptId: message?.id, turnId: message ? `turn:${message.id}` : undefined }, lastError: undefined, lastOutcome: undefined };
+		const parsed = claudeMessage(p.message);
+		const message = parsed?.message;
+		return { ...state, messages: parsed ? put(state.messages, parsed) : state.messages, isStreaming: true, activeRun: { startedAt: now, promptId: message?.id, turnId: message ? `turn:${message.id}` : undefined }, lastError: undefined, lastOutcome: undefined };
 	}
 	if (event.method === "result" || event.method === "disconnected") {
 		const result = object(p.message);
@@ -130,13 +165,13 @@ export function claudeReduce(state: SessionState, event: ClaudeEvent, now = Date
 	if (event.method !== "sdk") return state;
 	const frame = object(p.message);
 	if (frame.type !== "stream_event") {
-		const message = claudeMessage(frame); if (!message) return state;
-		return { ...state, messages: put(state.messages, message), ...(message.usage ? { contextUsage: { ...state.contextUsage, tokens: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite, estimated: false, source: "last-request" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
+		const parsed = claudeMessage(frame); if (!parsed) return state;
+		return { ...state, messages: put(state.messages, parsed), ...(parsed.message.usage ? { contextUsage: { ...state.contextUsage, tokens: parsed.message.usage.input + parsed.message.usage.cacheRead + parsed.message.usage.cacheWrite, estimated: false, source: "last-request" as const, version: (state.contextUsage?.version ?? 0) + 1 } } : {}) };
 	}
 	const delta = object(frame.event);
 	if (delta.type === "message_start") {
 		const message = object(delta.message);
-		return { ...state, messages: put(state.messages, { id: `claude:${message.id}`, role: "assistant", blocks: [], streaming: true, model: text(message.model), provider: "claude" }) };
+		return { ...state, messages: put(state.messages, { message: { id: `claude:${message.id}`, role: "assistant", blocks: [], streaming: true, model: text(message.model), provider: "claude" } }) };
 	}
 	// SDK emits complete subagent messages; only the main stream has partial blocks.
 	let index = state.messages.length - 1; while (index >= 0 && !state.messages[index].streaming) index--;

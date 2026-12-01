@@ -10,7 +10,7 @@ export function isNotableThinking(text: string): boolean {
 	return trimmed.length >= NOTABLE_THINKING_CHARS || trimmed.includes("\n");
 }
 
-/** Live reasoning always shows; settled reasoning only when it is notable. */
-export function shouldShowThinking(text: string, streaming: boolean): boolean {
-	return streaming || isNotableThinking(text);
+/** Live reasoning always shows; settled reasoning shows when notable or explicitly retained by its source. */
+export function shouldShowThinking(text: string, streaming: boolean, retainWhenSettled = false): boolean {
+	return streaming || retainWhenSettled || isNotableThinking(text);
 }

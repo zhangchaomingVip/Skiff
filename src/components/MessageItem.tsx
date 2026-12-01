@@ -69,8 +69,8 @@ export const MessageItem = memo(function MessageItem({ runStartedAt, onEdit, onC
 		// Sent images read as attachments: small thumbnails above the text, click to zoom.
 		else if (block.kind === "image") (isUser ? attachments : nodes).push(<ImagePreview key={entry.key} src={`data:${block.mimeType};base64,${block.data}`} />);
 		else if (block.kind === "thinking") {
-			// Short filler reasoning disappears once the turn settles.
-			if (!shouldShowThinking(block.text, !!message.streaming)) continue;
+			// Keep Claude SDK thinking blocks after the turn; other harnesses hide short filler.
+			if (!shouldShowThinking(block.text, !!message.streaming, message.provider === "claude")) continue;
 			nodes.push(<ProcessDisclosure key={entry.key} className="thinking" icon="spark" label={<span>思考过程 · <span className="thinking-size">{block.text.trim().length.toLocaleString("en-US")} 字</span></span>}><ThinkingContent text={block.text} /></ProcessDisclosure>);
 		}
 		else nodes.push(<ProcessDisclosure key={entry.key} className={`tool-result ${block.isError ? "err" : ""}`} icon={TOOL_ICONS[toolKind(block.name)]} label="执行结果">{block.isError && <div className="tool-output-heading">error</div>}<pre>{block.text}</pre></ProcessDisclosure>);

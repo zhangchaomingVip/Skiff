@@ -240,6 +240,7 @@ test("short reasoning is hidden once a turn settles but stays visible while stre
 	assert.equal(isNotableThinking("先读文件\n再验证边界"), true);
 	assert.equal(shouldShowThinking("先检查现有交互。", true), true);
 	assert.equal(shouldShowThinking("先检查现有交互。", false), false);
+	assert.equal(shouldShowThinking("先检查现有交互。", false, true), true);
 	assert.equal(shouldShowThinking("推理".repeat(80), false), true);
 });
 
