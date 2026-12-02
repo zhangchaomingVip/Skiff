@@ -3,9 +3,9 @@ import { Image } from "@tauri-apps/api/image";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /**
- * Taskbar/dock icon follows the voyage state: the sailing speedboat while pi is
- * answering, the docked one when the turn ends. Windows has no animated taskbar
- * icons, so the two marks are swapped as whole images.
+ * The taskbar uses the green-leaf PITREE ribbon while idle and switches to the
+ * amber-gold leaf mark when a background agent run completes, returning to idle
+ * once the user views that conversation.
  *
  * Notes on the plumbing:
  * - The marks ship as frontend assets (`public/`) because `resolveResource` has
@@ -16,9 +16,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
  * - Tauri's `setIcon` only changes ICON_SMALL (title bar). The native command
  *   also swaps ICON_BIG, which is what Windows uses for the taskbar button.
  */
-const SOURCES = { sailing: "/app-icon-sailing.png", docked: "/app-icon.png" };
+const IDLE_SOURCE = "/app-icon.png";
+const DONE_SOURCE = "/app-icon-done.png";
 const SIZE = 128;
-const cache = new Map<boolean, Promise<Image>>();
+const cache = new Map<string, Promise<Image>>();
+let updateVersion = 0;
+let updateQueue = Promise.resolve();
 
 const decode = async (url: string) => {
 	const bitmap = await createImageBitmap(await (await fetch(url)).blob());
@@ -33,18 +36,27 @@ const decode = async (url: string) => {
 	return Image.new(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), SIZE, SIZE);
 };
 
-const load = (sailing: boolean) => {
-	const cached = cache.get(sailing);
+const load = (source: string) => {
+	const cached = cache.get(source);
 	if (cached) return cached;
-	const pending = decode(sailing ? SOURCES.sailing : SOURCES.docked)
-		.catch((error: unknown) => { cache.delete(sailing); throw error; });
-	cache.set(sailing, pending);
+	const pending = decode(source)
+		.catch((error: unknown) => { cache.delete(source); throw error; });
+	cache.set(source, pending);
 	return pending;
 };
 
-/** Swaps both the title bar and the taskbar icon for the given voyage state. */
-export function showVoyageIcon(sailing: boolean) {
-	return load(sailing).then(async (icon) => {
-		await Promise.all([getCurrentWindow().setIcon(icon), invoke("set_taskbar_icon", { sailing })]);
+/** Switches the taskbar and window icon between the idle green leaf and done amber leaf. */
+export function setTaskbarIcon(done: boolean) {
+	const version = ++updateVersion;
+	const source = done ? DONE_SOURCE : IDLE_SOURCE;
+	return load(source).then((icon) => {
+		updateQueue = updateQueue.catch(() => undefined).then(async () => {
+			if (version !== updateVersion) return;
+			await Promise.all([
+				getCurrentWindow().setIcon(icon),
+				invoke("set_taskbar_icon", { done }),
+			]);
+		});
+		return updateQueue;
 	});
 }

@@ -14,7 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { invoke } from "@tauri-apps/api/core";
 import { usePiSessions } from "./chat/usePiSessions";
 import { useSessionRef } from "./chat/useSessionValue";
-import { showVoyageIcon } from "./taskbarIcon";
+import { setTaskbarIcon } from "./taskbarIcon";
+import { nextCompletedUnread } from "./taskbarState";
 import { MAX_PROJECTS, isArchived, isHarnessLocked, isHiddenProject, useWorkspace, visibleConversations, visibleProjects } from "./chat/workspace";
 import { readHarnessConfig, type HarnessKind } from "./chat/harnessConfig";
 import { useProviders } from "./chat/useProviders";
@@ -170,9 +171,41 @@ export default function App() {
 		}
 		if (pendingRecentOffer.current && state.lastError && !busy) pendingRecentOffer.current = undefined;
 	}, [state.isStreaming, state.lastError, state.messages.length, busy, validOfferIds]);
-	// Mirror the voyage state on the taskbar: the sailing mark while pi answers,
-	// the docked speedboat once the turn ends.
-	useEffect(() => { void showVoyageIcon(pool.runningIds.size > 0).catch(() => undefined); }, [pool.runningIds.size > 0]);
+	const [windowFocused, setWindowFocused] = useState(() => typeof document === "undefined" ? true : document.hasFocus() && document.visibilityState === "visible");
+	useEffect(() => {
+		const syncFocus = () => setWindowFocused(document.hasFocus() && document.visibilityState === "visible");
+		const markFocused = () => setWindowFocused(document.visibilityState === "visible");
+		const markBlurred = () => setWindowFocused(false);
+		window.addEventListener("focus", markFocused);
+		window.addEventListener("blur", markBlurred);
+		window.addEventListener("pointerdown", markFocused);
+		document.addEventListener("visibilitychange", syncFocus);
+		return () => {
+			window.removeEventListener("focus", markFocused);
+			window.removeEventListener("blur", markBlurred);
+			window.removeEventListener("pointerdown", markFocused);
+			document.removeEventListener("visibilitychange", syncFocus);
+		};
+	}, []);
+	const viewingChatId = workspaceMode === "code" && !settingsCategory && codeTool === "chats" ? activeChat?.id : undefined;
+	const visibleChatIds = useMemo(() => new Set(visibleChats.map((chat) => chat.id)), [visibleChats]);
+	const agentRunningKey = Array.from(pool.agentRunningIds).sort().join("\0");
+	const previousAgentRunning = useRef<Set<string>>(new Set());
+	const [completedUnreadIds, setCompletedUnreadIds] = useState<Set<string>>(() => new Set());
+	useEffect(() => {
+		const currentRunning = new Set(pool.agentRunningIds);
+		const previousRunning = previousAgentRunning.current;
+		previousAgentRunning.current = currentRunning;
+		setCompletedUnreadIds((currentUnread) => {
+			const next = nextCompletedUnread({ previousRunning, currentRunning, currentUnread, existingChatIds: visibleChatIds, viewingChatId, windowFocused });
+			if (next.size === currentUnread.size && [...next].every((id) => currentUnread.has(id))) return currentUnread;
+			return next;
+		});
+	}, [agentRunningKey, visibleChatIds, viewingChatId, windowFocused]);
+	const hasCompletedUnread = completedUnreadIds.size > 0;
+	// Show the amber-leaf completion mark when an agent finishes in the background,
+	// returning to the idle green leaf once the user enters that conversation.
+	useEffect(() => { void setTaskbarIcon(hasCompletedUnread).catch(() => undefined); }, [hasCompletedUnread]);
 	const navigationDisabled = lifecyclePending || search.busy || !library.workspace;
 	const locked = navigationDisabled || session.loading;
 	// A running conversation must not change its model or browser tooling.
@@ -466,7 +499,7 @@ export default function App() {
 		<ModelContext.Provider value={modelContext}>
 		{pool.runtimes}
 		<div className={`app ${sidebarOpen || settingsCategory ? "with-sidebar" : ""} ${settingsCategory ? "settings-open" : ""}`} data-workspace-mode={workspaceMode}>
-			<TitleBar nav={<TitleBarNav>{!settingsCategory && <WorkspaceModeSwitcher mode={workspaceMode} onChange={switchWorkspaceMode} />}</TitleBarNav>} />
+			<TitleBar nav={<TitleBarNav sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((value) => !value)}>{!settingsCategory && <WorkspaceModeSwitcher mode={workspaceMode} onChange={switchWorkspaceMode} />}</TitleBarNav>} />
 			<div className="app-body" style={{ "--sidebar-width": `${shownSidebarWidth}px` } as CSSProperties}>
 			{(!narrowViewport || !sidebarOpen) && <ActivityBar mode={workspaceMode} active={activeTool} panelOpen={sidebarOpen} settingsOpen={!!settingsCategory} onSelect={selectTool} onOpenSettings={() => openSettings()} />}
 			<WorkspaceRoute className="workbench-shell code-workspace" active={workspaceMode === "code"} label="Code 工作区">

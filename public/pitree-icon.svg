@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+	<defs>
+		<linearGradient id="legLeft" x1="30%" y1="0%" x2="55%" y2="100%">
+			<stop offset="0%" stop-color="#058c6c"/>
+			<stop offset="55%" stop-color="#0cae84"/>
+			<stop offset="100%" stop-color="#18c998"/>
+		</linearGradient>
+		<linearGradient id="legRight" x1="20%" y1="0%" x2="80%" y2="100%">
+			<stop offset="0%" stop-color="#048567"/>
+			<stop offset="50%" stop-color="#0ca880"/>
+			<stop offset="100%" stop-color="#1fd09a"/>
+		</linearGradient>
+		<linearGradient id="ribbon" x1="0%" y1="60%" x2="100%" y2="20%">
+			<stop offset="0%" stop-color="#14c488"/>
+			<stop offset="48%" stop-color="#2ee8a6"/>
+			<stop offset="100%" stop-color="#72fcc6"/>
+		</linearGradient>
+		<linearGradient id="leafLight" x1="0%" y1="100%" x2="100%" y2="0%">
+			<stop offset="0%" stop-color="#62f29c"/>
+			<stop offset="55%" stop-color="#9cf986"/>
+			<stop offset="100%" stop-color="#d4ff6b"/>
+		</linearGradient>
+		<linearGradient id="leafMid" x1="0%" y1="0%" x2="100%" y2="100%">
+			<stop offset="0%" stop-color="#10c784"/>
+			<stop offset="100%" stop-color="#3deb9d"/>
+		</linearGradient>
+	</defs>
+	<g transform="translate(128 128) scale(1.03) translate(-128 -124)">
+		<path d="M80 94 L106 96 C102 140, 92 184, 76 214 C69 227, 52 227, 46 215 C42 207, 46 197, 52 188 C66 166, 76 134, 80 94 Z" fill="url(#legLeft)"/>
+		<path d="M138 100 L164 102 C160 138, 159 167, 167 183 C173 195, 187 197, 200 187 C198 207, 184 223, 162 223 C140 223, 129 207, 129 181 C129 156, 134 128, 138 100 Z" fill="url(#legRight)"/>
+		<path d="M144 85 C154 76, 168 69, 184 63 C208 54, 224 43, 235 24 C237 56, 222 86, 194 96 C174 103, 156 96, 144 85 Z" fill="url(#leafMid)"/>
+		<path d="M144 85 C150 48, 182 32, 212 32 C222 32, 229 29, 235 24 C224 44, 206 56, 182 65 C166 71, 153 77, 144 85 Z" fill="url(#leafLight)"/>
+		<path d="M22 122 C30 88, 66 68, 108 74 C138 78, 162 90, 188 84 C200 81, 209 75, 216 68 C206 94, 184 109, 154 108 C128 107, 102 96, 74 98 C50 100, 34 108, 22 122 Z" fill="url(#ribbon)"/>
+	</g>
+</svg>

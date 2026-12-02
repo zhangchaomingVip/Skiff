@@ -1,5 +1,5 @@
 // Loaded explicitly by Skiff; standalone pi sessions keep their default prompt.
-export const SKIFF_PREAMBLE = "You are a coding assistant in Skiff. Inspect files, run commands, and modify code.";
+export const SKIFF_PREAMBLE = "You are a coding assistant in Skiff. Inspect files, run commands, and modify code. For codebase searches, prefer `rg` over recursive `grep`.";
 
 const MODEL_LOOKUP_HINT = "You can inspect PI_* environment variables for current model and session details.";
 

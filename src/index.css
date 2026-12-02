@@ -52,7 +52,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
    the logo and the 💬/📁/Git column share one vertical axis by construction. */
 .titlebar-nav { display: flex; align-items: center; flex: none; }
 .titlebar-mark { display: flex; flex: 0 0 var(--activity-width); align-items: center; justify-content: center; }
-.titlebar-mark .brand-mark { width: 22px; height: 22px; flex: 0 0 22px; }
+.titlebar-mark .brand-mark { width: 28px; height: 28px; flex: 0 0 28px; }
 .titlebar-spacer { flex: 1; min-width: 0; }
 .titlebar-controls { display: flex; }
 .titlebar-btn { width: 46px; border: 0; background: transparent; color: var(--secondary); display: grid; place-items: center; cursor: pointer; }
@@ -181,7 +181,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .diff-preview .add { background: var(--diff-add-bg); color: var(--diff-add); }
 .diff-preview .remove { background: var(--diff-remove-bg); color: var(--diff-remove); }
 .diff-preview .hunk { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.brand-mark { width: 26px; height: 26px; flex: 0 0 26px; display: block; border-radius: var(--radius-md); }
+.brand-mark { width: 28px; height: 28px; flex: 0 0 28px; display: block; border-radius: var(--radius-md); }
 .sidebar-header { display: flex; align-items: center; gap: var(--space-1); min-height: 36px; margin-bottom: var(--space-1); }
 /* The brand is a panel heading, not a control: 文件 → 主页 owns the way home, so the
    label never gains a hover frame or a second icon beside 🔔 and 🔍. */
@@ -1130,7 +1130,7 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
 /* About: a mark-led identity row, then copyable paths for bug reports. */
 .about-hero { justify-content: flex-start; padding-block: var(--space-4); }
 .about-hero > .settings-row-text { flex: 1; }
-.about-hero > .brand-mark { width: 40px; height: 40px; flex: 0 0 40px; }
+.about-hero > .brand-mark { width: 48px; height: 48px; flex: 0 0 48px; }
 .about-hero .settings-row-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
 .about-path { font-family: var(--font-family-mono); overflow-wrap: anywhere; }
 .about-license { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--font-size-sm); }

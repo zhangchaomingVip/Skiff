@@ -37,7 +37,7 @@ export function AboutSettings() {
 		<h2 id="about-title">关于</h2>
 		<div className="settings-group">
 			<div className="settings-row about-hero">
-				<BrandMark size={40} />
+				<BrandMark size={48} />
 				<div className="settings-row-text"><span className="settings-row-title">Skiff</span><span className="settings-row-hint">{info.version ? `版本 ${info.version}` : "版本未知"}{info.tauriVersion ? ` · Tauri ${info.tauriVersion}` : ""}</span></div>
 				<Tooltip text="复制版本信息"><CopyButton text={report} label="复制版本信息" iconOnly /></Tooltip>
 			</div>

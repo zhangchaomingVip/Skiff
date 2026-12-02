@@ -634,13 +634,13 @@ fn get_log_dir() -> Option<String> {
 
 /// Windows taskbar buttons use the window's big icon, while Tauri's `setIcon`
 /// only sends `WM_SETICON(ICON_SMALL)` (title bar). Swap `ICON_BIG` ourselves so
-/// the voyage mark also updates on installed builds, which keep a fixed icon
+/// the PITREE mark also updates on installed builds, which keep a fixed icon
 /// resource for the taskbar.
 #[tauri::command]
-fn set_taskbar_icon(window: tauri::WebviewWindow, sailing: bool) -> Result<(), String> {
+fn set_taskbar_icon(window: tauri::WebviewWindow, done: bool) -> Result<(), String> {
 	#[cfg(not(windows))]
 	{
-		let _ = (window, sailing);
+		let _ = (window, done);
 		Ok(())
 	}
 	#[cfg(windows)]
@@ -648,14 +648,9 @@ fn set_taskbar_icon(window: tauri::WebviewWindow, sailing: bool) -> Result<(), S
 		use std::sync::OnceLock;
 		use windows_sys::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, GetWindowTextW, SendMessageW, SetWindowTextW, HICON, ICON_BIG, ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON};
 
-		fn create_icon(sailing: bool) -> Option<HICON> {
+		fn create_icon(bytes: &[u8]) -> Option<HICON> {
 			// Let Windows decode the PNG resource itself; building the DIB by
 			// hand flips the artwork vertically on some DPI/scaling settings.
-			let bytes: &[u8] = if sailing {
-				include_bytes!("../../public/app-icon-sailing.png")
-			} else {
-				include_bytes!("../../public/app-icon.png")
-			};
 			let handle = unsafe { CreateIconFromResourceEx(bytes.as_ptr(), bytes.len() as u32, 1, 0x0003_0000, 128, 128, LR_DEFAULTCOLOR) };
 			(!handle.is_null()).then_some(handle)
 		}
@@ -663,8 +658,11 @@ fn set_taskbar_icon(window: tauri::WebviewWindow, sailing: bool) -> Result<(), S
 		// Keep both HICONs alive for the process lifetime; Windows keeps using
 		// the handle after WM_SETICON until it is replaced.
 		static ICONS: OnceLock<(usize, usize)> = OnceLock::new();
-		let (docked, afloat) = ICONS.get_or_init(|| (create_icon(false).map(|icon| icon as usize).unwrap_or(0), create_icon(true).map(|icon| icon as usize).unwrap_or(0)));
-		let handle = if sailing { *afloat } else { *docked };
+		let (idle, completed) = ICONS.get_or_init(|| (
+			create_icon(include_bytes!("../../public/app-icon.png")).map(|icon| icon as usize).unwrap_or(0),
+			create_icon(include_bytes!("../../public/app-icon-done.png")).map(|icon| icon as usize).unwrap_or(0),
+		));
+		let handle = if done { *completed } else { *idle };
 		if handle == 0 { return Err("无法创建任务栏图标".to_string()); }
 		let hwnd = window.hwnd().map_err(|error| error.to_string())?.0;
 		unsafe {
