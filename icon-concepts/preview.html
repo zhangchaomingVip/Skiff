@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Skiff 轻盈大厂风图标方案对比</title>
+	<style>
+		:root {
+			font: 14px/1.5 "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+			color: #16221c;
+			background: #f4f6f5;
+		}
+		* { box-sizing: border-box; }
+		body { margin: 0; padding: 28px 28px 56px; max-width: 1240px; margin-inline: auto; }
+		h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+		.subtitle { margin: 0 0 22px; color: #56665e; }
+
+		/* Taskbar simulator section */
+		.taskbar-panel {
+			background: #ffffff;
+			border: 1px solid #dce4df;
+			border-radius: 16px;
+			padding: 18px 20px 20px;
+			margin-bottom: 24px;
+		}
+		.panel-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			margin-bottom: 14px;
+		}
+		.panel-head h2 { margin: 0; font-size: 16px; }
+		.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+		.btn {
+			appearance: none;
+			border: 1px solid #cdd8d2;
+			background: #f8fbf9;
+			color: #1f2e26;
+			border-radius: 999px;
+			padding: 6px 14px;
+			font: 600 13px/1.2 inherit;
+			cursor: pointer;
+			transition: background .15s, border-color .15s, color .15s;
+		}
+		.btn:hover { background: #edf6f1; border-color: #9dc5b0; }
+		.btn.active { background: #10b981; border-color: #10b981; color: #ffffff; }
+
+		.taskbar-rows { display: grid; gap: 12px; }
+		.taskbar-wrap { display: grid; gap: 6px; }
+		.taskbar-label { font-size: 12px; font-weight: 600; color: #5c6b63; }
+
+		.win-taskbar {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			padding: 6px 14px;
+			border-radius: 12px;
+			border: 1px solid rgba(0,0,0,.08);
+			overflow-x: auto;
+		}
+		.win-taskbar.warm-light {
+			background: linear-gradient(180deg, #f3e4d9 0%, #eedccf 100%);
+		}
+		.win-taskbar.win-dark {
+			background: linear-gradient(180deg, #212327 0%, #191b1e 100%);
+			border-color: rgba(255,255,255,.08);
+		}
+		.tb-divider {
+			width: 1px;
+			height: 24px;
+			margin: 0 6px;
+			background: rgba(0,0,0,.14);
+			flex-shrink: 0;
+		}
+		.win-dark .tb-divider { background: rgba(255,255,255,.16); }
+
+		.tb-slot {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 4px;
+			min-width: 54px;
+		}
+		.tb-btn {
+			position: relative;
+			width: 44px;
+			height: 44px;
+			border-radius: 6px;
+			display: grid;
+			place-items: center;
+			transition: background .15s;
+		}
+		.win-taskbar.warm-light .tb-btn.focused {
+			background: rgba(255,255,255,.65);
+			box-shadow: inset 0 0 0 1px rgba(255,255,255,.75), 0 1px 2px rgba(0,0,0,.05);
+		}
+		.win-taskbar.win-dark .tb-btn.focused {
+			background: rgba(255,255,255,.11);
+			box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+		}
+		.tb-btn img, .tb-btn svg {
+			width: 28px;
+			height: 28px;
+			display: block;
+		}
+		.tb-pill {
+			position: absolute;
+			bottom: 2px;
+			width: 6px;
+			height: 3px;
+			border-radius: 99px;
+			background: rgba(65, 58, 53, .55);
+		}
+		.win-dark .tb-pill { background: rgba(255,255,255,.45); }
+		.tb-btn.focused .tb-pill {
+			width: 16px;
+			background: #0078d4;
+		}
+		.win-dark .tb-btn.focused .tb-pill { background: #4cc2ff; }
+
+		.tb-name {
+			font-size: 11px;
+			color: #5b4f47;
+			white-space: nowrap;
+		}
+		.win-dark .tb-name { color: #b8c2be; }
+		.tb-name.highlight { font-weight: 700; color: #0a7f53; }
+		.win-dark .tb-name.highlight { color: #5ef2be; }
+
+		/* 3-column concept cards */
+		.grid {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(280px, 1fr));
+			gap: 18px;
+		}
+		@media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+		.card {
+			background: #ffffff;
+			border: 1px solid #dce4df;
+			border-radius: 16px;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+		.card-head { padding: 16px 18px 12px; }
+		.tag-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+		.tag {
+			display: inline-block;
+			font-size: 11px;
+			font-weight: 700;
+			padding: 2px 9px;
+			border-radius: 999px;
+			background: #e6f9f0;
+			color: #0b7d52;
+		}
+		.card-head h3 { margin: 0; font-size: 17px; }
+		.card-head p { margin: 5px 0 0; font-size: 13px; color: #5d6c64; }
+
+		.states {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			border-top: 1px solid #edf2ef;
+			border-bottom: 1px solid #edf2ef;
+		}
+		.cell {
+			display: grid;
+			justify-items: center;
+			gap: 8px;
+			padding: 16px 10px 14px;
+		}
+		.cell img { width: 104px; height: 104px; display: block; }
+		.cell span { font-size: 11.5px; font-weight: 600; }
+		.cell.light-bg { background: #f3e6dc; color: #4c413a; }
+		.cell.dark-bg { background: #181b1d; color: #c7d2cd; }
+
+		.sizes {
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-around;
+			gap: 10px;
+			padding: 14px 16px;
+			background: #fafcfb;
+		}
+		.size-item {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 6px;
+		}
+		.size-item span { font-size: 11px; color: #67766e; font-variant-numeric: tabular-nums; }
+
+		/* Old comparison details */
+		details {
+			margin-top: 22px;
+			background: #ffffff;
+			border: 1px solid #dce4df;
+			border-radius: 14px;
+			padding: 14px 18px;
+		}
+		summary { cursor: pointer; font-weight: 600; color: #394840; }
+		.old-row {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 24px;
+			align-items: center;
+			padding-top: 16px;
+		}
+		.old-item { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #5c6b63; }
+		.old-item img { width: 72px; height: 72px; }
+	</style>
+</head>
+<body>
+	<h1>Skiff 轻盈大厂风图标方案对比</h1>
+	<p class="subtitle">去掉厚重深墨绿与投影，采用高明度清透色盘与纤长几何化 π + 折纸叶片；顶部直接按 Windows 11 真实任务栏尺寸（28px）与大厂图标并排对比。</p>
+
+	<!-- Real-size Windows 11 Taskbar Simulator -->
+	<section class="taskbar-panel">
+		<div class="panel-head">
+			<h2>真实 Windows 11 任务栏并排对比（28px 实寸）</h2>
+			<div class="controls">
+				<button id="toggleState" class="btn" type="button">当前：静止态（点击切换运行态）</button>
+				<button id="toggleFocus" class="btn active" type="button">选中高亮卡片：开</button>
+			</div>
+		</div>
+
+		<div class="taskbar-rows">
+			<div class="taskbar-wrap">
+				<div class="taskbar-label">浅暖色任务栏（还原你截图里的背景色调）</div>
+				<div class="win-taskbar warm-light" id="tbLight"></div>
+			</div>
+			<div class="taskbar-wrap">
+				<div class="taskbar-label">深色任务栏</div>
+				<div class="win-taskbar win-dark" id="tbDark"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- 3 Concept Cards -->
+	<main class="grid">
+		<!-- Direction 1 -->
+		<article class="card">
+			<header class="card-head">
+				<div class="tag-row"><span class="tag">方向 1 · 参考 Clash / Chrome</span></div>
+				<h3>清透渐变正圆 + 极简纯白 π</h3>
+				<p>用薄荷青到鲜翠绿的高明度正圆替代方框，四角留空更轻巧；运行态改为极细外圈光环旋转。</p>
+			</header>
+			<div class="states">
+				<div class="cell light-bg"><img src="skiff-light-1-circle.svg" alt="方向1 静止 浅色" /><span>静止 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-1-circle.svg" alt="方向1 静止 深色" /><span>静止 · 深色任务栏</span></div>
+				<div class="cell light-bg"><img src="skiff-light-1-circle-running.svg" alt="方向1 运行 浅色" /><span>运行 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-1-circle-running.svg" alt="方向1 运行 深色" /><span>运行 · 深色任务栏</span></div>
+			</div>
+			<div class="sizes">
+				<div class="size-item"><img src="skiff-light-1-circle.svg" width="16" height="16" alt="" /><span>16px</span></div>
+				<div class="size-item"><img src="skiff-light-1-circle.svg" width="24" height="24" alt="" /><span>24px</span></div>
+				<div class="size-item"><img src="skiff-light-1-circle.svg" width="32" height="32" alt="" /><span>32px</span></div>
+				<div class="size-item"><img src="skiff-light-1-circle.svg" width="48" height="48" alt="" /><span>48px</span></div>
+			</div>
+		</article>
+
+		<!-- Direction 2 -->
+		<article class="card">
+			<header class="card-head">
+				<div class="tag-row"><span class="tag">方向 2 · 参考 飞书 / Edge</span></div>
+				<h3>无底框亮色几何丝带 π</h3>
+				<p>完全无底无框，用高亮度翡翠绿/薄荷青/嫩绿折面交叠出层次，彻底去除发黑墨绿与阴影，浮空轻盈。</p>
+			</header>
+			<div class="states">
+				<div class="cell light-bg"><img src="skiff-light-2-ribbon.svg" alt="方向2 静止 浅色" /><span>静止 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-2-ribbon.svg" alt="方向2 静止 深色" /><span>静止 · 深色任务栏</span></div>
+				<div class="cell light-bg"><img src="skiff-light-2-ribbon-running.svg" alt="方向2 运行 浅色" /><span>运行 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-2-ribbon-running.svg" alt="方向2 运行 深色" /><span>运行 · 深色任务栏</span></div>
+			</div>
+			<div class="sizes">
+				<div class="size-item"><img src="skiff-light-2-ribbon.svg" width="16" height="16" alt="" /><span>16px</span></div>
+				<div class="size-item"><img src="skiff-light-2-ribbon.svg" width="24" height="24" alt="" /><span>24px</span></div>
+				<div class="size-item"><img src="skiff-light-2-ribbon.svg" width="32" height="32" alt="" /><span>32px</span></div>
+				<div class="size-item"><img src="skiff-light-2-ribbon.svg" width="48" height="48" alt="" /><span>48px</span></div>
+			</div>
+		</article>
+
+		<!-- Direction 3 -->
+		<article class="card">
+			<header class="card-head">
+				<div class="tag-row"><span class="tag">方向 3 · 参考 微信</span></div>
+				<h3>鲜绿满版圆角方标 + 纯白 π</h3>
+				<p>抛弃暗黑底框，换成微信式明快鲜绿渐变满版方标，运行态改为内嵌细白光丝巡航，克制利落。</p>
+			</header>
+			<div class="states">
+				<div class="cell light-bg"><img src="skiff-light-3-squircle.svg" alt="方向3 静止 浅色" /><span>静止 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-3-squircle.svg" alt="方向3 静止 深色" /><span>静止 · 深色任务栏</span></div>
+				<div class="cell light-bg"><img src="skiff-light-3-squircle-running.svg" alt="方向3 运行 浅色" /><span>运行 · 浅色任务栏</span></div>
+				<div class="cell dark-bg"><img src="skiff-light-3-squircle-running.svg" alt="方向3 运行 深色" /><span>运行 · 深色任务栏</span></div>
+			</div>
+			<div class="sizes">
+				<div class="size-item"><img src="skiff-light-3-squircle.svg" width="16" height="16" alt="" /><span>16px</span></div>
+				<div class="size-item"><img src="skiff-light-3-squircle.svg" width="24" height="24" alt="" /><span>24px</span></div>
+				<div class="size-item"><img src="skiff-light-3-squircle.svg" width="32" height="32" alt="" /><span>32px</span></div>
+				<div class="size-item"><img src="skiff-light-3-squircle.svg" width="48" height="48" alt="" /><span>48px</span></div>
+			</div>
+		</article>
+	</main>
+
+	<details>
+		<summary>展开对照：原版白框图标 &amp; 上一轮方案 A / B</summary>
+		<div class="old-row">
+			<div class="old-item"><img src="../public/pitree-icon.svg" alt="当前深底版" /><span>当前深底版</span></div>
+			<div class="old-item"><img src="skiff-icon-a.svg" alt="旧A" /><span>上一轮 A（墨绿偏重）</span></div>
+			<div class="old-item"><img src="skiff-icon-b.svg" alt="旧B" /><span>上一轮 B（暗黑底偏沉）</span></div>
+			<div class="old-item"><img src="skiff-icon-b-running.svg" alt="旧B运行" /><span>上一轮 B 运行态</span></div>
+		</div>
+	</details>
+
+	<script>
+		// Lightweight vector stand-ins matching the size/weight of Chrome, Clash, Feishu, WeChat
+		const NEIGHBORS = [
+			{
+				name: "Chrome",
+				svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fbbc05"/><path d="M32 3 A29 29 0 0 1 57.1 17.5 L32 17.5 A14.5 14.5 0 0 0 19.4 24.8 L6.9 17.5 A29 29 0 0 1 32 3 Z" fill="#ea4335"/><path d="M6.9 17.5 A29 29 0 0 0 32 61 L44.5 39.2 A14.5 14.5 0 0 1 19.4 24.8 Z" fill="#34a853"/><circle cx="32" cy="32" r="14.5" fill="#fff"/><circle cx="32" cy="32" r="11.2" fill="#1a73e8"/></svg>`,
+			},
+			{
+				name: "Clash",
+				svg: `<svg viewBox="0 0 64 64"><defs><linearGradient id="clg" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#ff85c0"/><stop offset="52%" stop-color="#c471f5"/><stop offset="100%" stop-color="#7c83ff"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="url(#clg)"/><path d="M18 22 L25 27 C29 25.5 35 25.5 39 27 L46 22 C47.5 29 47.5 36 45 41 C41.5 47 22.5 47 19 41 C16.5 36 16.5 29 18 22 Z" fill="#fff"/><ellipse cx="26.5" cy="35.5" rx="2.6" ry="1.8" fill="#b475f5"/><ellipse cx="37.5" cy="35.5" rx="2.6" ry="1.8" fill="#b475f5"/></svg>`,
+			},
+			{
+				name: "飞书",
+				svg: `<svg viewBox="0 0 64 64"><path d="M18 11 L40 11 L48 30 L32 36 Z" fill="#00d6b9"/><path d="M10 24 L31 39 C41 44 48 41 55 27 C45 24 37 28 31 37 C22 33 15 28 10 24 Z" fill="#1456f0"/><path d="M10 24 L10 47 C21 56 38 55 49 41 C38 45 27 42 10 24 Z" fill="#3370ff"/></svg>`,
+			},
+			{
+				name: "微信",
+				svg: `<svg viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="14" fill="#07c160"/><ellipse cx="26" cy="29" rx="13" ry="11" fill="#fff"/><ellipse cx="39" cy="37" rx="11" ry="9" fill="#fff" stroke="#07c160" stroke-width="1.6"/><circle cx="22" cy="27" r="1.6" fill="#07c160"/><circle cx="30" cy="27" r="1.6" fill="#07c160"/><circle cx="36" cy="36" r="1.3" fill="#07c160"/><circle cx="42" cy="36" r="1.3" fill="#07c160"/></svg>`,
+			},
+		];
+
+		const CANDIDATES = [
+			{ name: "已启用·丝带", idle: "../public/pitree-icon.svg", running: "../public/pitree-done.svg", isNew: true },
+			{ name: "方向1·圆标", idle: "skiff-light-1-circle.svg", running: "skiff-light-1-circle-running.svg", isNew: false },
+			{ name: "方向2·丝带", idle: "skiff-light-2-ribbon.svg", running: "skiff-light-2-ribbon-running.svg", isNew: false },
+			{ name: "方向3·方标", idle: "skiff-light-3-squircle.svg", running: "skiff-light-3-squircle-running.svg", isNew: false },
+		];
+
+		let running = false;
+		let focused = true;
+
+		function renderTaskbars() {
+			for (const container of [document.getElementById("tbLight"), document.getElementById("tbDark")]) {
+				container.innerHTML = "";
+				for (const item of NEIGHBORS) {
+					const slot = document.createElement("div");
+					slot.className = "tb-slot";
+					slot.innerHTML = `<div class="tb-btn">${item.svg}<span class="tb-pill"></span></div><span class="tb-name">${item.name}</span>`;
+					container.appendChild(slot);
+				}
+				const div = document.createElement("div");
+				div.className = "tb-divider";
+				container.appendChild(div);
+				for (const c of CANDIDATES) {
+					const slot = document.createElement("div");
+					slot.className = "tb-slot";
+					const src = running ? c.running : c.idle;
+					slot.innerHTML = `<div class="tb-btn ${focused ? "focused" : ""}"><img src="${src}" alt="${c.name}" /><span class="tb-pill"></span></div><span class="tb-name ${c.isNew ? "highlight" : ""}">${c.name}</span>`;
+					container.appendChild(slot);
+				}
+			}
+		}
+
+		document.getElementById("toggleState").addEventListener("click", (e) => {
+			running = !running;
+			e.currentTarget.classList.toggle("active", running);
+			e.currentTarget.textContent = running ? "当前：运行态（点击切回静止态）" : "当前：静止态（点击切换运行态）";
+			renderTaskbars();
+		});
+
+		document.getElementById("toggleFocus").addEventListener("click", (e) => {
+			focused = !focused;
+			e.currentTarget.classList.toggle("active", focused);
+			e.currentTarget.textContent = focused ? "选中高亮卡片：开" : "选中高亮卡片：关";
+			renderTaskbars();
+		});
+
+		renderTaskbars();
+	</script>
+</body>
+</html>

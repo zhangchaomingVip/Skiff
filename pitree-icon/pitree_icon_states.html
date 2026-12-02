@@ -1,0 +1,116 @@
+<!-- PITREE animated icon component — drop this markup + <style> + <script> into your app.
+     Toggle state by swapping the wrapper's class: "idle" | "running" | "done" -->
+<div class="pitree-icon-box">
+  <div id="pitreeIcon" class="pitree-icon idle">
+    <svg viewBox="0 0 100 100">
+      <g class="pitree-tree-group">
+        <path class="pitree-trunk" d="M 38 78 L 38 52 Q 38 42 50 42 Q 62 42 62 52 L 62 78" />
+        <path class="pitree-trunk" d="M 30 42 L 70 42" stroke-width="3.6" />
+        <path class="pitree-branch" d="M 50 42 Q 46 30 34 26" />
+        <path class="pitree-branch" d="M 50 42 Q 54 30 66 26" />
+        <path class="pitree-branch" d="M 38 52 Q 28 50 20 40" />
+        <path class="pitree-branch" d="M 62 52 Q 72 50 80 40" />
+        <path class="pitree-branch" d="M 50 42 Q 50 26 50 16" />
+        <path class="pitree-branch" d="M 38 60 Q 24 62 16 56" />
+        <circle class="pitree-leaf" cx="34" cy="26" r="4.2" />
+        <circle class="pitree-leaf" cx="66" cy="26" r="4.2" />
+        <circle class="pitree-leaf" cx="20" cy="40" r="3.6" />
+        <circle class="pitree-leaf" cx="80" cy="40" r="3.6" />
+        <circle class="pitree-leaf" cx="50" cy="16" r="4.6" />
+        <circle class="pitree-leaf" cx="16" cy="56" r="3.2" />
+        <circle class="pitree-leaf" cx="27" cy="22" r="2.6" />
+        <circle class="pitree-leaf" cx="73" cy="22" r="2.6" />
+        <circle class="pitree-glow-dot" cx="42" cy="70" r="2.2" />
+        <circle class="pitree-glow-dot" cx="58" cy="66" r="2.2" />
+        <circle class="pitree-glow-dot" cx="50" cy="74" r="2" />
+      </g>
+    </svg>
+  </div>
+</div>
+
+<style>
+  .pitree-icon-box {
+    width: 64px; height: 64px; border-radius: 14px;
+    background: linear-gradient(160deg, #15161a 0%, #0b0c0e 100%);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .pitree-icon svg { width: 40px; height: 40px; }
+  .pitree-trunk  { stroke: #ECE8DC; stroke-width: 3.2; fill: none; stroke-linecap: round; }
+  .pitree-branch { stroke: #ECE8DC; stroke-width: 2.4; fill: none; stroke-linecap: round; }
+  .pitree-leaf   { fill: #39E0B0; transform-origin: center; }
+  .pitree-glow-dot { fill: #39E0B0; opacity: 0; }
+
+  /* idle: no task, barely-there motion */
+  .pitree-icon.idle .pitree-leaf { opacity: 0.5; }
+  .pitree-icon.idle .pitree-tree-group { animation: pitreeIdleSway 6s ease-in-out infinite; transform-origin: 50% 95%; }
+  .pitree-icon.idle .pitree-leaf { animation: pitreeIdleBreathe 4.5s ease-in-out infinite; }
+  @keyframes pitreeIdleSway { 0%, 100% { transform: rotate(-0.6deg); } 50% { transform: rotate(0.6deg); } }
+  @keyframes pitreeIdleBreathe { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.6; } }
+
+  /* running: STABLE INFINITE LOOP — must never "finish", task can run for hours */
+  .pitree-icon.running .pitree-leaf { opacity: 0.9; }
+  .pitree-icon.running .pitree-tree-group { animation: pitreeRunSway 2.4s ease-in-out infinite; transform-origin: 50% 95%; }
+  @keyframes pitreeRunSway { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg); } }
+  .pitree-icon.running .pitree-leaf { animation: pitreeRunPulse 1.8s ease-in-out infinite; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(1) { animation-delay: 0s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(2) { animation-delay: 0.2s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(3) { animation-delay: 0.4s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(4) { animation-delay: 0.6s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(5) { animation-delay: 0.1s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(6) { animation-delay: 0.3s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(7) { animation-delay: 0.5s; }
+  .pitree-icon.running .pitree-leaf:nth-of-type(8) { animation-delay: 0.7s; }
+  @keyframes pitreeRunPulse {
+    0%, 100% { opacity: 0.6; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.12); }
+  }
+  .pitree-icon.running .pitree-glow-dot { animation: pitreeRisePulse 2.2s linear infinite; }
+  .pitree-icon.running .pitree-glow-dot:nth-of-type(1) { animation-delay: 0s; }
+  .pitree-icon.running .pitree-glow-dot:nth-of-type(2) { animation-delay: 0.7s; }
+  .pitree-icon.running .pitree-glow-dot:nth-of-type(3) { animation-delay: 1.4s; }
+  @keyframes pitreeRisePulse {
+    0% { opacity: 0; transform: translateY(0); }
+    15% { opacity: 1; }
+    85% { opacity: 0.9; }
+    100% { opacity: 0; transform: translateY(-48px); }
+  }
+
+  /* done: ONE-SHOT burst, then settle into a visually distinct "completed" look (color shifts to warm amber) */
+  .pitree-icon.done .pitree-leaf { opacity: 1; animation: pitreeDoneBloom 0.7s ease-out forwards; fill: #FFD166; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(1) { animation-delay: 0s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(2) { animation-delay: 0.05s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(3) { animation-delay: 0.1s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(4) { animation-delay: 0.15s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(5) { animation-delay: 0.05s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(6) { animation-delay: 0.1s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(7) { animation-delay: 0.15s; }
+  .pitree-icon.done .pitree-leaf:nth-of-type(8) { animation-delay: 0.2s; }
+  @keyframes pitreeDoneBloom {
+    0% { opacity: 0.6; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.5); }
+    100% { opacity: 1; transform: scale(1.15); }
+  }
+  .pitree-icon.done .pitree-glow-dot { animation: pitreeDoneFlash 0.9s ease-out forwards; }
+  @keyframes pitreeDoneFlash {
+    0% { opacity: 0; transform: translateY(0) scale(1); }
+    40% { opacity: 1; transform: translateY(-20px) scale(1.4); }
+    100% { opacity: 0; transform: translateY(-60px) scale(0.6); }
+  }
+  .pitree-icon.done .pitree-tree-group { animation: pitreeDoneSettle 0.5s ease-out forwards; }
+  @keyframes pitreeDoneSettle { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+</style>
+
+<script>
+  // Integration contract:
+  //   setPitreeState('idle')     -> no active task
+  //   setPitreeState('running')  -> task in progress; safe to stay in this state for hours, loop never "finishes"
+  //   setPitreeState('done')     -> task just completed; plays once, then holds the amber "completed" look
+  //                                  until the app explicitly calls setPitreeState('idle') again
+  //                                  (e.g. once the user has opened/seen the result)
+  function setPitreeState(state) {
+    var el = document.getElementById('pitreeIcon');
+    if (!el) return;
+    el.className = 'pitree-icon ' + state;
+  }
+</script>
