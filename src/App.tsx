@@ -212,12 +212,12 @@ export default function App() {
 	// Those pages stay editable, but their edits only apply on the next
 	// session, so a busy run is a deferred note rather than a hard lock.
 	const settingsRestrictions = useMemo<SettingsRestrictions>(() => ({
-		browser: locked ? "正在加载对话，请稍后再试" : undefined,
+		websearch: locked ? "正在加载对话，请稍后再试" : undefined,
 		providers: locked || providerConfig.loading ? "正在加载对话或更新配置，请稍后再试" : undefined,
 		archives: locked ? "正在加载对话或切换工作区，请稍后再试" : undefined,
 	}), [locked, providerConfig.loading]);
 	const settingsDeferred = useMemo<SettingsDeferred>(() => ({
-		browser: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
+		websearch: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
 		providers: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
 	}), [busy]);
 	// Opening from the footer resumes the tab last used, like a desktop preferences window.
@@ -508,7 +508,7 @@ export default function App() {
 			<ProjectChangesNavigationContext.Provider value={resultNavigation}>
 			<main className={`workspace ${settingsCategory ? "settings-active" : ""}`}>
 				{settingsCategory ? settingsWorkspace : <>
-				<div className={`primary-view ${codeTool !== "chats" ? "preview-hidden" : ""}`}>{<BrowserWorkspace chatId={activeChat?.id} controls={browserPanel} browserActions={browserActions} availableWidth={workspaceWidth} width={browserWidth} onWidth={setBrowserWidth} onWidthCommit={commitBrowserWidth} focusRequest={browserFocus.chatId === activeChat?.id ? browserFocus.version : 0} busy={busy || session.loading} onSettings={() => openSettings("browser")} onReconnect={session.reconnect}><VoyageWorkspace topBar={<>{chatHeader}{workspaceAlerts}</>} draftTarget={activeChat && activeProject ? { chatId: activeChat.id, cwd: activeProject.path, sessionFile: activeChat.hasMessages ? activeChat.sessionFile : undefined } : undefined} revealMessage={retrieval.reveal} modelNotice={modelNotice} key={`${session.owner.id ?? "loading"}:${session.owner.cwd ?? ""}`} state={displayState} loading={session.loading} connected={connected && !lifecyclePending} pending={session.pending || lifecyclePending} actions={actions} onSend={send} onReconnect={session.reconnect} projectName={activeProject?.name} railWidth={shownVoyageWidth} availableWidth={workspaceWidth} onRailWidth={setVoyageWidthFromDrag} onRailWidthCommit={commitVoyageWidth} expanded={voyageOpen} onToggle={toggleVoyage} /></BrowserWorkspace>}</div>
+				<div className={`primary-view ${codeTool !== "chats" ? "preview-hidden" : ""}`}>{<BrowserWorkspace chatId={activeChat?.id} controls={browserPanel} browserActions={browserActions} availableWidth={workspaceWidth} width={browserWidth} onWidth={setBrowserWidth} onWidthCommit={commitBrowserWidth} focusRequest={browserFocus.chatId === activeChat?.id ? browserFocus.version : 0} busy={busy || session.loading} onSettings={() => openSettings("websearch")} onReconnect={session.reconnect}><VoyageWorkspace topBar={<>{chatHeader}{workspaceAlerts}</>} draftTarget={activeChat && activeProject ? { chatId: activeChat.id, cwd: activeProject.path, sessionFile: activeChat.hasMessages ? activeChat.sessionFile : undefined } : undefined} revealMessage={retrieval.reveal} modelNotice={modelNotice} key={`${session.owner.id ?? "loading"}:${session.owner.cwd ?? ""}`} state={displayState} loading={session.loading} connected={connected && !lifecyclePending} pending={session.pending || lifecyclePending} actions={actions} onSend={send} onReconnect={session.reconnect} projectName={activeProject?.name} railWidth={shownVoyageWidth} availableWidth={workspaceWidth} onRailWidth={setVoyageWidthFromDrag} onRailWidthCommit={commitVoyageWidth} expanded={voyageOpen} onToggle={toggleVoyage} /></BrowserWorkspace>}</div>
 				<GitTreeWorkspace key={browse.project?.path} project={browse.project} history={gitHistory} branchesOpen={sidebarOpen} hidden={codeTool !== "git-tree"} onBack={() => setActiveTool("chats")} onBranches={() => setSidebarOpen((value) => !value)} />
 				{/* Keep previews mounted while another tool owns the workspace so returning restores their scroll position. */}
 				{(previewTabs.length > 0 || isFileWorkbenchTab(codeTool)) && <div className={`file-workspace-view ${codeTool !== "files" && codeTool !== "git" ? "preview-hidden" : ""}`}>{activePreviewId ? <ProjectPreview tabs={previewTabs} activeId={activePreviewId} revision={workbenchRevision} onActivate={setActivePreviewId} onClose={closeProjectPreview} onMode={(id, mode) => setPreviewTabs((current) => current.map((tab) => tab.id === id ? { ...tab, mode } : tab))} onBack={() => setActiveTool("chats")} /> : <FileWorkspaceEmpty project={browse.project} tool={codeTool === "git" ? "git" : "files"} />}</div>}

@@ -44,13 +44,30 @@ try {
 	assert.equal(await button("编辑 官方直连 的路线").count(), 0, "Providers entry must not list routes");
 	await shot("providers-light");
 	const providerRow = dialog().locator(".provider-relay-row").filter({ hasText: "官方直连" }).first();
-	assert.equal(await providerRow.locator(".settings-badge").count(), 0, "The accent bar and switch already identify enabled providers");
+	// Metadata is tags beside the subtitle, and the trailing cluster holds actions
+	// only: nothing of variable width sits between the row's text and its switch.
+	const layout = await providerRow.evaluate((row) => {
+		const meta = row.querySelector(".provider-row-meta");
+		const side = row.querySelector(".provider-row-side");
+		return {
+			tags: [...meta.querySelectorAll(".settings-badge")].map((tag) => tag.textContent.trim()),
+			tagsInsideMeta: !!meta.querySelector(".provider-row-tags"),
+			testInMeta: !!meta.querySelector(".provider-row-test-status"),
+			sideBadges: side.querySelectorAll(".settings-badge").length,
+			hasBar: getComputedStyle(row, "::before").backgroundColor,
+		};
+	});
+	assert.equal(layout.tagsInsideMeta, true, "model count and key fingerprint are tags on the subtitle line");
+	assert.equal(layout.testInMeta, true, "the speed test result is a tag too, not a loose value in the action column");
+	assert.equal(layout.sideBadges, 0, "the trailing cluster carries actions only");
+	assert.match(layout.tags.join(" "), /个模型/, "the model count survives as a tag");
+	assert.equal(layout.hasBar, "rgba(0, 0, 0, 0)", "an enabled relay no longer draws the accent left bar");
 	const spacing = await page.evaluate(() => {
 		const list = document.querySelector(".provider-list"); const row = list.querySelector(".provider-relay-row");
-		const side = row.querySelector(".provider-row-side"); const key = side.querySelector(".settings-key-fingerprint"); const actions = side.querySelector(".provider-row-actions");
-		return { groupGap: getComputedStyle(list).gap, sideGap: getComputedStyle(side).gap, keyGap: getComputedStyle(key).marginRight, actionGap: getComputedStyle(actions).gap };
+		const meta = row.querySelector(".provider-row-meta"); const tags = row.querySelector(".provider-row-tags"); const actions = row.querySelector(".provider-row-actions");
+		return { groupGap: getComputedStyle(list).gap, metaGap: getComputedStyle(meta).gap, tagGap: getComputedStyle(tags).gap, actionGap: getComputedStyle(actions).gap };
 	});
-	assert.deepEqual(spacing, { groupGap: "12px", sideGap: "8px", keyGap: "8px", actionGap: "6px" });
+	assert.deepEqual(spacing, { groupGap: "12px", metaGap: "6px", tagGap: "4px", actionGap: "6px" });
 	const iconColor = await providerRow.locator(".provider-edit-button").evaluate((button) => getComputedStyle(button).color);
 	const inactiveIconColor = await providerRow.evaluate((row) => { row.classList.add("disabled"); const color = getComputedStyle(row.querySelector(".provider-edit-button")).color; row.classList.remove("disabled"); return color; });
 	assert.equal(inactiveIconColor, iconColor, "Disabling a provider must not dim its action icons");

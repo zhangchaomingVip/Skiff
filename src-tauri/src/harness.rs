@@ -22,6 +22,7 @@ pub enum HarnessKind { Pi, Codex, Claude }
 impl HarnessKind {
 	fn name(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "Codex CLI", Self::Claude => "Claude Code" } }
 	fn executable(self) -> &'static str { match self { Self::Pi => "pi", Self::Codex => "codex", Self::Claude => "claude" } }
+	fn package(self) -> &'static str { match self { Self::Pi => "@earendil-works/pi-coding-agent", Self::Codex => "@openai/codex", Self::Claude => "@anthropic-ai/claude-code" } }
 }
 
 #[derive(Serialize)]
@@ -127,9 +128,70 @@ pub async fn harness_status(engine: HarnessKind, path: Option<String>) -> Result
 	tauri::async_runtime::spawn_blocking(move || check_status(engine, path.as_deref())).await.map_err(|error| error.to_string())?
 }
 
+#[tauri::command]
+pub async fn harness_latest_version(engine: HarnessKind) -> Result<String, String> {
+	let client = reqwest::Client::builder().timeout(Duration::from_secs(10))
+		.redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "无法初始化更新检查")?;
+	fetch_latest_version(&client, &format!("https://registry.npmjs.org/{}/latest", engine.package())).await
+}
+
+async fn fetch_latest_version(client: &reqwest::Client, url: &str) -> Result<String, String> {
+	#[derive(Deserialize)]
+	struct Release { version: String }
+	let response = client.get(url).send().await.map_err(|_| "无法检查新版本，请检查网络")?
+		.error_for_status().map_err(|_| "版本服务暂时不可用")?;
+	let release: Release = response.json().await.map_err(|_| "版本服务返回了无效数据")?;
+	let parts: Vec<_> = release.version.split('.').collect();
+	if parts.len() != 3 || parts.iter().any(|part| part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit())) {
+		return Err("版本服务未返回稳定版本号".into());
+	}
+	Ok(release.version)
+}
+
+#[tauri::command]
+pub async fn harness_upgrade(engine: HarnessKind) -> Result<(), String> {
+	tauri::async_runtime::spawn_blocking(move || {
+		let package = engine.package();
+		#[cfg(windows)] let mut command = { let mut c = Command::new("cmd.exe"); c.args(["/D", "/S", "/C", &format!("npm install --global {package}@latest")]); c };
+		#[cfg(not(windows))] let mut command = { let mut c = Command::new("npm"); c.args(["install", "--global", &format!("{package}@latest")]); c };
+		#[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
+		let result = command.stdin(Stdio::null()).output().map_err(|error| format!("无法启动 npm：{error}"))?;
+		if result.status.success() { Ok(()) } else { let details = String::from_utf8_lossy(&result.stderr); Err(if details.trim().is_empty() { "npm 升级失败，请检查 npm 与网络配置".into() } else { format!("npm 升级失败：{}", details.trim()) }) }
+	}).await.map_err(|error| error.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[tokio::test]
+	async fn latest_version_checks_handle_registry_responses_and_timeout() {
+		use std::{io::Write, net::TcpListener};
+		let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_millis(200)).build().unwrap();
+		for (status, body, delay, expected) in [
+			("200 OK", r#"{"version":"2.1.334"}"#, 0, Some("2.1.334")),
+			("503 Service Unavailable", r#"{"version":"2.1.334"}"#, 0, None),
+			("200 OK", "not json", 0, None),
+			("200 OK", r#"{"version":"2.1.334-beta.1"}"#, 0, None),
+			("200 OK", r#"{"version":"2..334"}"#, 0, None),
+			("200 OK", r#"{"version":"2.1.334"}"#, 350, None),
+		] {
+			let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+			let address = listener.local_addr().unwrap();
+			let server = std::thread::spawn(move || {
+				let (mut stream, _) = listener.accept().unwrap();
+				stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+				let mut request = [0; 4096];
+				let count = stream.read(&mut request).unwrap();
+				assert!(String::from_utf8_lossy(&request[..count]).starts_with("GET /latest "));
+				std::thread::sleep(Duration::from_millis(delay));
+				let _ = write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+			});
+			let result = fetch_latest_version(&client, &format!("http://{address}/latest")).await;
+			assert_eq!(result.ok().as_deref(), expected);
+			server.join().unwrap();
+		}
+	}
 
 	#[cfg(windows)]
 	#[test]

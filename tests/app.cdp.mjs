@@ -2,9 +2,10 @@
 // 用法：node tests/app.cdp.mjs
 // 会话统计专项：node tests/app.cdp.mjs --statistics（真实 pi 用量及本地生成记录）
 // 模型切换专项：node tests/app.cdp.mjs --model-picker（跳过附件、航行台性能持久化和 Git 用例）
+// 应用更新专项：node tests/app.cdp.mjs --harness-updates（只读查询 npm 最新版，不执行升级）
 //
 // 与 `pi.integration.mjs` 同样的思路：临时 agent 目录 + 本地 mock OpenAI 服务，
-// 不发外部请求、不消耗 token、不触碰 ~/.pi 下的真实会话与配置。区别在于这里
+// 模型请求不出本机、不消耗 token、不触碰 ~/.pi 下的真实会话与配置；应用更新专项会查询 npm。区别在于这里
 // 连 UI 与 Rust 桥接一起验证：脚本自动拉起 `npm run tauri -- dev`，注入
 // CDP 远程调试端口，通过 localStorage 预置工程列表（绕开原生目录选择框），
 // 在真实窗口里发送一条消息并断言流式回复渲染到 DOM。
@@ -42,6 +43,7 @@ import { verifyClaude } from "./claude.cdp.mjs";
 import { codexFixture } from "./codex.fixture.mjs";
 import { verifyCodex } from "./codex.cdp.mjs";
 import { verifyCodexPermissions } from "./codex-permissions.cdp.mjs";
+import { verifyHarnessUpdates } from "./harness-updates.cdp.mjs";
 const occupied = await fetch("http://127.0.0.1:9222/json/version").then(response => response.ok).catch(() => false);
 if (occupied) throw new Error("CDP 9222 已被占用；未启动或连接任何桌面进程。请先结束占用该端口的测试。 ");
 const claudeOnly = process.argv.includes("--claude");
@@ -51,6 +53,7 @@ const codexOnly = process.argv.includes("--codex") || permissionsOnly;
 const codexScenario = codexOnly ? await codexFixture() : undefined;
 const CDP_PORT = 9222;
 const modelPickerOnly = process.argv.includes("--model-picker");
+const harnessUpdatesOnly = process.argv.includes("--harness-updates");
 const statisticsOnly = process.argv.includes("--statistics");
 const imagesOnly = process.argv.includes("--images");
 const videosOnly = process.argv.includes("--videos");
@@ -228,7 +231,7 @@ try {
 	console.log("CDP 端点已就绪，正在附身窗口…");
 
 	browser = await chromium.connectOverCDP(cdpUrl);
-	if (claudeOnly || codexOnly || browserOnly || imagesOnly || videosOnly || statisticsOnly || sharedConnectionsOnly || readOnlyPrompt) {
+	if (claudeOnly || codexOnly || browserOnly || imagesOnly || videosOnly || statisticsOnly || sharedConnectionsOnly || readOnlyPrompt || harnessUpdatesOnly) {
 		const diagnostic = await browser.newBrowserCDPSession();
 		const { arguments: browserArguments } = await diagnostic.send("Browser.getBrowserCommandLine");
 		const profileArgument = browserArguments.find((argument) => argument.startsWith("--user-data-dir="));
@@ -297,6 +300,13 @@ try {
 	} else if (codexOnly) {
 		if (permissionsOnly) await verifyCodexPermissions(page, codexScenario, artifacts);
 		else await verifyCodex(page, codexScenario, artifacts);
+		assert.deepEqual(pageErrors, []);
+	} else if (harnessUpdatesOnly) {
+		await page.fill(".composer-input", "验证应用版本设置前的普通聊天。");
+		await page.click(".send-btn");
+		await page.waitForFunction((reply) => document.body.innerText.includes(reply), REPLY, { timeout: 90000 });
+		assert.ok(requests.length > 0, "Real pi still reaches the local provider");
+		await verifyHarnessUpdates(page, artifacts);
 		assert.deepEqual(pageErrors, []);
 	} else if (sharedConnectionsOnly) {
 		await page.fill(".composer-input", "验证共用连接前的普通聊天。");

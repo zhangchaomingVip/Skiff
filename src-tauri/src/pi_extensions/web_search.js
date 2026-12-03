@@ -2,15 +2,20 @@
  * Skiff 联网搜索扩展。
  *
  * 给 pi 注册一个联网搜索工具 `web_search`，引擎由 Skiff 写入的
- * skiff-web-search.json 里的 provider 决定（tavily 或 exa，各存各的 key），
- * 并注册 `/web on|off` 命令，让用户可以在输入框实时开关它（无需重启 pi 子进程）。
+ * skiff-web-search.json 里的 provider 决定（tavily / exa / deepseek / custom，
+ * 各存各的凭证），并注册 `/web on|off` 命令，让用户可以在输入框实时开关它
+ * （无需重启 pi 子进程）。`custom` 是自建引擎：地址是必填项，key 只在反代要求
+ * 时才用得上，按 SearXNG 的 `GET /search?format=json` 接口说话。
  *
  * 工具参数除 query / max_results 外，还支持限定域名（include_domains /
- * exclude_domains）与发布时间（time_range），两者按引擎翻译成各自的原生字段。
+ * exclude_domains）与发布时间（time_range），两者按引擎翻译成各自的原生字段：
+ * Tavily 用字段，Exa 折算成 startPublishedDate，DeepSeek 与自建接口拼成
+ * `site:` / `-site:` / `after:` 查询语法（自建接口另有原生 time_range）。
  *
  * 联网搜索开启时同时启用 `read_url` 工具（没有单独开关）：Exa 走 Contents
- * 端点（可读缓存、可强制重抓），Tavily 走 Extract 端点（实时抓取）；引擎读不了
- * （没配 key、key 失效、额度用完、页面抓不到）时自动退回本地直连抓取。
+ * 端点（可读缓存、可强制重抓），Tavily 走 Extract、DeepSeek 走 Fetch（都是实时
+ * 抓取），自建引擎没有抓取接口；引擎读不了或本就不支持（没配凭证、key 失效、
+ * 额度用完、页面抓不到）时自动退回本地直连抓取。
  *
  * 由 Skiff 写入 ~/.pi/agent/extensions/，升级时会被覆盖，请勿手改。
  *
@@ -126,6 +131,7 @@ const PROVIDERS = {
 			if (!blocks.length) blocks.push("没有找到相关结果。");
 			return blocks.join("\n\n");
 		},
+		read(apiKey, url, options, signal) { return tavilyExtract(apiKey, url, signal); },
 	},
 	exa: {
 		label: "Exa",
@@ -171,6 +177,87 @@ const PROVIDERS = {
 			if (!blocks.length) blocks.push("没有找到相关结果。");
 			return blocks.join("\n\n");
 		},
+		read(apiKey, url, options, signal) { return exaContents(apiKey, url, options, signal); },
+	},
+	deepseek: {
+		label: "DeepSeek",
+		envKey: "DEEPSEEK_API_KEY",
+		configKeys: ["deepseekApiKey"],
+		async search(apiKey, query, options, signal) {
+			const response = await fetch("https://api.deepseek.com/v1/tools/search", {
+				method: "POST",
+				headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+				body: JSON.stringify({
+					// DeepSeek 没有域名/时间字段，同样的约束改用查询语法（site: / after:）。
+					query: operatorQuery(query, options, "deepseek"),
+					count: options.maxResults,
+					// summary 本身就是 600-800 字的长摘要，不必再要整页正文（need_content）。
+					need_content: false,
+				}),
+				signal,
+			});
+			if (!response.ok) {
+				// The one failure worth naming: at runtime this is far more common than a bad key.
+				if (response.status === 402) throw new Error("联网搜索失败：DeepSeek 账户余额不足，请充值或改用其他引擎");
+				const detail = await response.text().catch(() => "");
+				throw new Error(`联网搜索失败：DeepSeek 返回 HTTP ${response.status} ${detail}`.trim());
+			}
+			const data = await response.json();
+			if (!data || typeof data !== "object") throw new Error("联网搜索失败：DeepSeek 返回了无法解析的内容");
+			return data;
+		},
+		format(data) {
+			const blocks = [];
+			for (const item of Array.isArray(data.results) ? data.results : []) {
+				const title = String(item?.title ?? "").trim() || "(无标题)";
+				// summary 给模型读，snippet 是短摘要兜底；content 默认不请求。
+				const content = demoteHeadings(String(item?.summary || item?.snippet || "").trim());
+				const date = item?.date ? ` · ${String(item.date).slice(0, 10)}` : "";
+				blocks.push(`### ${title}${date}\n${String(item?.url ?? "")}\n${content}`.trim());
+			}
+			if (!blocks.length) blocks.push("没有找到相关结果。");
+			return blocks.join("\n\n");
+		},
+		read(apiKey, url, options, signal) { return deepseekFetch(apiKey, url, signal); },
+	},
+	custom: {
+		label: "自建",
+		// 自建接口通常不开鉴权：地址才是必填项，key 只在反代要求时填写。
+		envKey: "SKIFF_SEARCH_API_KEY",
+		configKeys: ["customApiKey"],
+		baseUrlField: "customBaseUrl",
+		needsBaseUrl: true,
+		async search(apiKey, query, options, signal, engine) {
+			// SearXNG 的 JSON 接口：GET /search?q=&format=json，时间用原生 time_range。
+			const params = new URLSearchParams({ q: operatorQuery(query, options, "custom"), format: "json" });
+			if (options.timeRange) params.set("time_range", options.timeRange);
+			const headers = { accept: "application/json" };
+			if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+			const response = await fetch(`${engine.baseUrl}/search?${params}`, { headers, signal });
+			if (response.status === 401) throw new Error("联网搜索失败：自建接口鉴权失败，请检查 API Key");
+			if (response.status === 403) {
+				throw new Error("联网搜索失败：自建接口拒绝 JSON 请求（SearXNG 需在 settings.yml 的 search.formats 里加上 json）");
+			}
+			if (!response.ok) {
+				const detail = await response.text().catch(() => "");
+				throw new Error(`联网搜索失败：自建接口返回 HTTP ${response.status} ${detail}`.trim());
+			}
+			const data = await response.json();
+			if (!data || typeof data !== "object") throw new Error("联网搜索失败：自建接口返回了无法解析的内容");
+			return data;
+		},
+		format(data) {
+			const blocks = [];
+			for (const item of Array.isArray(data.results) ? data.results : []) {
+				const title = String(item?.title ?? "").trim() || "(无标题)";
+				const content = demoteHeadings(String(item?.content ?? "").trim());
+				const date = item?.publishedDate ? ` · ${String(item.publishedDate).slice(0, 10)}` : "";
+				blocks.push(`### ${title}${date}\n${String(item?.url ?? "")}\n${content}`.trim());
+			}
+			if (!blocks.length) blocks.push("没有找到相关结果。");
+			return blocks.join("\n\n");
+		},
+		// SearXNG 没有正文抓取接口，read_url 直接走本地直连。
 	},
 };
 
@@ -212,17 +299,38 @@ function readProvider() {
 	return PROVIDERS[name] ? name : "tavily";
 }
 
-/** Key 优先取引擎对应的环境变量，其次是 Skiff 写入的配置文件。两者都没有就是未配置。 */
-function readApiKey(provider = readProvider()) {
+/** 自建引擎存的是 base URL；用户直接粘上来的 /search 端点也接受。 */
+function normalizeBaseUrl(input) {
+	const value = String(input ?? "").trim().replace(/\/+$/, "");
+	if (!/^https?:\/\//i.test(value)) return "";
+	return value.replace(/\/search(?:\.json)?$/i, "");
+}
+
+/**
+ * 引擎的当前凭证：key 优先取环境变量，其次取 Skiff 写入的配置。
+ * 可用性按引擎判断：自建引擎看地址（key 可选），其余看 key。
+ */
+function readEngineConfig(provider = readProvider()) {
 	const spec = PROVIDERS[provider];
-	const fromEnv = process.env[spec.envKey];
-	if (fromEnv && String(fromEnv).trim()) return String(fromEnv).trim();
 	const config = readJson(KEY_FILE);
-	for (const field of spec.configKeys) {
-		const key = config[field];
-		if (key && String(key).trim()) return String(key).trim();
+	const fromEnv = spec.envKey ? process.env[spec.envKey] : "";
+	let apiKey = fromEnv && String(fromEnv).trim() ? String(fromEnv).trim() : "";
+	if (!apiKey) {
+		for (const field of spec.configKeys) {
+			const key = config[field];
+			if (key && String(key).trim()) {
+				apiKey = String(key).trim();
+				break;
+			}
+		}
 	}
-	return "";
+	const baseUrl = spec.baseUrlField ? normalizeBaseUrl(config[spec.baseUrlField]) : "";
+	return { provider, spec, apiKey, baseUrl, ready: spec.needsBaseUrl ? Boolean(baseUrl) : Boolean(apiKey) };
+}
+
+/** 告诉用户缺的是什么；自建引擎缺的是地址而不是 key。 */
+function missingCredential(engine) {
+	return engine.spec.needsBaseUrl ? "尚未配置自建接口地址" : `尚未配置 ${engine.spec.label} API key`;
 }
 
 function readMaxResults() {
@@ -314,9 +422,30 @@ async function tavilyExtract(apiKey, url, signal) {
 	return { page: { url: page.url, title: page.title, text: page.raw_content }, source: "live" };
 }
 
-/** 读取网页按引擎分发：Exa 走 Contents（可读缓存），Tavily 走 Extract（实时抓取）。 */
-async function readPage(provider, apiKey, url, options, signal) {
-	return provider === "exa" ? exaContents(apiKey, url, options, signal) : tavilyExtract(apiKey, url, signal);
+/**
+ * DeepSeek 的 Fetch 端点：传一个 URL，回来就是 Markdown 正文。
+ * 它和 Tavily Extract 一样是实时抓取，没有缓存概念。
+ */
+async function deepseekFetch(apiKey, url, signal) {
+	const response = await fetch("https://api.deepseek.com/v1/tools/fetch", {
+		method: "POST",
+		headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+		body: JSON.stringify({ url }),
+		signal,
+	});
+	// 404 是 DeepSeek 侧的「拿不到可提取正文」，不是地址写错。
+	if (response.status === 404) {
+		throw new Error("读取网页失败：DeepSeek 未能获取可提取的正文（页面不可用、被站点拦截或类型不支持）。");
+	}
+	if (!response.ok) {
+		const detail = await response.text().catch(() => "");
+		throw new Error(`读取网页失败：DeepSeek 返回 HTTP ${response.status} ${detail}`.trim());
+	}
+	const data = await response.json();
+	if (!data || typeof data !== "object") throw new Error("读取网页失败：DeepSeek 返回了无法解析的内容");
+	const text = String(data.content ?? "").trim();
+	if (!text) throw new Error("读取网页失败：DeepSeek 没有返回正文。");
+	return { page: { url, title: data.title, text }, source: "live" };
 }
 
 function decodeEntities(text) {
@@ -379,14 +508,15 @@ async function localFetch(url, signal) {
 }
 
 /**
- * 先走当前引擎；没配 key 或引擎失败（key 失效、额度用完、抓取失败）时退回本地直连。
- * 用户主动取消（signal 中止）不兜底。两边都失败时把两个原因一起报给模型。
+ * 先走当前引擎；没配凭证、引擎不支持读页或引擎失败（key 失效、额度用完、
+ * 抓取失败）时退回本地直连。用户主动取消（signal 中止）不兜底。
+ * 两边都失败时把两个原因一起报给模型。
  */
-async function readWithFallback(provider, apiKey, url, options, signal) {
+async function readWithFallback(engine, url, options, signal) {
 	let engineError;
-	if (apiKey) {
+	if (engine.ready && engine.spec.read) {
 		try {
-			return { ...(await readPage(provider, apiKey, url, options, signal)), fallback: "" };
+			return { ...(await engine.spec.read(engine.apiKey, url, options, signal)), fallback: "" };
 		} catch (error) {
 			if (signal?.aborted) throw error;
 			engineError = String(error?.message ?? error);
@@ -456,6 +586,26 @@ function searchNotice(provider, options) {
 	return "提示：本次未限定时间范围，X 的搜索结果可能包含较早的旧推文（可传 time_range 收窄）。";
 }
 
+/**
+ * DeepSeek 与 SearXNG 都没有 include/exclude 域名字段，同样的约束改用查询语法表达。
+ * SearXNG 的时间过滤走原生 time_range，所以这里只给 DeepSeek 拼 after:。
+ */
+function operatorQuery(query, options, provider) {
+	const parts = [query];
+	for (const domain of options.includeDomains) parts.push(`site:${domain}`);
+	for (const domain of options.excludeDomains) parts.push(`-site:${domain}`);
+	if (provider === "deepseek" && options.timeRange) {
+		const since = new Date(Date.now() - TIME_RANGES[options.timeRange] * DAY_MS).toISOString().slice(0, 10);
+		parts.push(`after:${since}`);
+	}
+	const value = parts.join(" ");
+	// DeepSeek 的 query 是 1-128 字符，拼上限定后超长只会在服务端报错，不如提前说清楚。
+	if (provider === "deepseek" && value.length > 128) {
+		throw new Error(`联网搜索失败：DeepSeek 的 query 上限 128 字符，加上站点/时间限定后已超出，请缩短关键词或减少域名。`);
+	}
+	return value;
+}
+
 function desiredEnabled() {
 	return readJson(STATE_FILE).enabled === true;
 }
@@ -523,22 +673,20 @@ export default function setup(pi) {
 			additionalProperties: false,
 		},
 		async execute(toolCallId, params, signal) {
-			const provider = readProvider();
-			const spec = PROVIDERS[provider];
-			const apiKey = readApiKey(provider);
-			if (!apiKey) throw new Error(`未配置 ${spec.label} API key，请先在 Skiff 的联网搜索设置中填写。`);
+			const engine = readEngineConfig();
+			if (!engine.ready) throw new Error(`${missingCredential(engine)}，请先在 Skiff 的联网搜索设置中填写。`);
 			const query = String(params?.query ?? "").trim();
 			if (!query) throw new Error("缺少搜索关键词。");
 			const options = resolveOptions(params);
-			assertEngineCanSearch(spec, provider, options);
-			const data = await spec.search(apiKey, query, options, signal);
-			const notice = searchNotice(provider, options);
-			const formatted = [notice, spec.format(data)].filter(Boolean).join("\n\n");
+			assertEngineCanSearch(engine.spec, engine.provider, options);
+			const data = await engine.spec.search(engine.apiKey, query, options, signal, engine);
+			const notice = searchNotice(engine.provider, options);
+			const formatted = [notice, engine.spec.format(data)].filter(Boolean).join("\n\n");
 			return {
 				content: [{ type: "text", text: formatted }],
 				details: {
 					query,
-					provider,
+					provider: engine.provider,
 					count: Array.isArray(data.results) ? data.results.length : 0,
 					includeDomains: options.includeDomains,
 					excludeDomains: options.excludeDomains,
@@ -548,7 +696,8 @@ export default function setup(pi) {
 		},
 	});
 
-	// 「读取网页」：Exa 走 Contents（可读缓存），Tavily 走 Extract（实时抓取），失败退回本地直连。
+	// 「读取网页」：Exa 走 Contents（可读缓存），Tavily 走 Extract、DeepSeek 走 Fetch，
+	// 自建引擎没有抓取接口；引擎失败或没有读取能力时退回本地直连。
 	pi.registerTool({
 		name: READ_TOOL,
 		label: "读取网页",
@@ -565,23 +714,21 @@ export default function setup(pi) {
 			additionalProperties: false,
 		},
 		async execute(toolCallId, params, signal) {
-			const provider = readProvider();
-			const spec = PROVIDERS[provider];
-			const apiKey = readApiKey(provider);
+			const engine = readEngineConfig();
 			const url = normalizeUrl(params?.url);
 			const requested = Number(params?.max_chars);
 			const maxChars = Math.min(READ_MAX_CHARS_LIMIT, Math.max(500, Number.isFinite(requested) && requested > 0 ? requested : READ_MAX_CHARS));
-			const fresh = params?.fresh === true && provider === "exa" && !!apiKey;
-			const { page, source, fallback } = await readWithFallback(provider, apiKey, url, { maxChars, fresh }, signal);
+			const fresh = params?.fresh === true && engine.provider === "exa" && engine.ready;
+			const { page, source, fallback } = await readWithFallback(engine, url, { maxChars, fresh }, signal);
 
 			const title = String(page?.title ?? "").trim() || "(无标题)";
 			const date = page?.publishedDate ? ` · ${String(page.publishedDate).slice(0, 10)}` : "";
-			// Exa 已按 maxCharacters 截断；Tavily 给的是整页，这里本地截断后再降级标题。
+			// Exa / DeepSeek 已按上限截断；Tavily 给的是整页，这里本地截断后再降级标题。
 			const raw = String(page?.text ?? "").trim();
 			const truncated = raw.length >= maxChars;
 			const body = demoteHeadings(raw.slice(0, maxChars).trim());
 			const meta = [
-				fallback ? `提示：${spec.label} 读取失败（${fallback}），已改用本地直连抓取，正文可能夹杂导航等内容。` : "",
+				fallback ? `提示：${engine.spec.label} 读取失败（${fallback}），已改用本地直连抓取，正文可能夹杂导航等内容。` : "",
 				typeof page?.author === "string" && page.author.trim() ? `作者：${page.author.trim()}` : "",
 				truncated ? `（正文已截断到 ${maxChars} 字符，可调大 max_chars）` : "",
 			].filter(Boolean).join("\n");
@@ -589,7 +736,7 @@ export default function setup(pi) {
 
 			return {
 				content: [{ type: "text", text: text || "页面没有正文内容。" }],
-				details: { url, provider, title: title === "(无标题)" ? "" : title, chars: body.length, truncated, fresh, source, fallback },
+				details: { url, provider: engine.provider, title: title === "(无标题)" ? "" : title, chars: body.length, truncated, fresh, source, fallback },
 			};
 		},
 	});
@@ -605,8 +752,8 @@ export default function setup(pi) {
 			const notify = (message, level = "info") => {
 				if (typeof ctx?.ui?.notify === "function") ctx.ui.notify(message, level);
 			};
-			const provider = readProvider();
-			const label = PROVIDERS[provider].label;
+			const engine = readEngineConfig();
+			const label = engine.spec.label;
 
 			if (["off", "false", "0", "disable", "关", "关闭", "禁用"].includes(arg)) {
 				writeJson(STATE_FILE, { enabled: false });
@@ -615,8 +762,8 @@ export default function setup(pi) {
 				return;
 			}
 			if (["on", "true", "1", "enable", "开", "开启", "启用"].includes(arg)) {
-				if (!readApiKey(provider)) {
-					notify(`联网搜索无法开启：尚未配置 ${label} API key`, "warning");
+				if (!engine.ready) {
+					notify(`联网搜索无法开启：${missingCredential(engine)}`, "warning");
 					return;
 				}
 				writeJson(STATE_FILE, { enabled: true });

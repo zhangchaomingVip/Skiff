@@ -1,13 +1,12 @@
-export type SettingsCategory = "appearance" | "chat" | "harness" | "providers" | "websearch" | "browser" | "images" | "videos" | "statistics" | "archives" | "about";
+export type SettingsCategory = "appearance" | "chat" | "harness" | "providers" | "websearch" | "images" | "videos" | "statistics" | "archives" | "about";
 
 // Order here is the order inside each navigation group.
 export const settingsCategories = [
 	{ id: "appearance", label: "外观", icon: "palette" },
 	{ id: "chat", label: "对话", icon: "spark" },
-	{ id: "harness", label: "对话引擎（Harness）", icon: "terminal" },
+	{ id: "harness", label: "应用", icon: "grid" },
 	{ id: "providers", label: "供应商", icon: "anchor" },
-	{ id: "websearch", label: "联网搜索", icon: "search" },
-	{ id: "browser", label: "AI 浏览器", icon: "monitor" },
+	{ id: "websearch", label: "联网与浏览器", icon: "search" },
 	{ id: "images", label: "图片生成", icon: "imageSpark" },
 	{ id: "videos", label: "视频生成", icon: "video" },
 	{ id: "statistics", label: "对话统计", icon: "chart" },
@@ -17,7 +16,6 @@ export const settingsCategories = [
 
 // Keep leaf destinations stable for workspace shortcuts and remembered pages.
 export const settingsSections = [
-	{ label: "联网与浏览器", categories: ["websearch", "browser"] },
 	{ label: "图片与视频", categories: ["images", "videos"] },
 ] as const;
 

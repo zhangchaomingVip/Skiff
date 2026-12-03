@@ -114,6 +114,8 @@ const results = {
 // 环境变量优先级高于配置文件，先清掉避免本机环境影响断言。
 delete process.env.TAVILY_API_KEY;
 delete process.env.EXA_API_KEY;
+delete process.env.DEEPSEEK_API_KEY;
+delete process.env.SKIFF_SEARCH_API_KEY;
 
 test("web_search declares domain and time filters instead of rejecting them", () => {
 	const tool = loadTool();
@@ -452,4 +454,127 @@ test("read_url reports both reasons when engine and local fetch fail", async () 
 		() => loadExtension().tools.read_url.execute("read-8", { url: "https://bad.example" }),
 		/页面无法访问.*本地直连也失败：本地直连返回 HTTP 403/,
 	);
+});
+
+interface CapturedRequest {
+	url: string;
+	body: Record<string, unknown>;
+	headers: Record<string, string>;
+}
+
+/** 与 stubFetch 相同，但连请求头一起捕获，用来断言 Bearer 鉴权。 */
+function stubRequest(payload: unknown): CapturedRequest[] {
+	const calls: CapturedRequest[] = [];
+	globalThis.fetch = (async (url: string, init: { body?: string; headers?: Record<string, string> }) => {
+		calls.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : {}, headers: init?.headers ?? {} });
+		return { ok: true, status: 200, url: String(url), headers: { get: () => "application/json" }, json: async () => payload, text: async () => "" };
+	}) as unknown as typeof fetch;
+	return calls;
+}
+
+test("deepseek turns domain and time filters into query operators", async () => {
+	configure({ provider: "deepseek", deepseekApiKey: "sk-test", maxResults: 3 });
+	const calls = stubRequest({ results: [] });
+
+	await loadTool().execute("deep-1", { query: "发布", include_domains: ["x.com"], exclude_domains: ["pinterest.com"], time_range: "week", max_results: 99 });
+
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].url, "https://api.deepseek.com/v1/tools/search");
+	assert.equal(calls[0].headers.authorization, "Bearer sk-test");
+	assert.equal(calls[0].body.count, 10, "max_results is clamped like every other engine");
+	assert.equal(calls[0].body.need_content, false, "summary already carries the long excerpt");
+	assert.match(String(calls[0].body.query), /^发布 site:x\.com -site:pinterest\.com after:\d{4}-\d{2}-\d{2}$/);
+});
+
+test("deepseek refuses a composed query longer than its 128-character limit", async () => {
+	configure({ provider: "deepseek", deepseekApiKey: "sk-test" });
+	const calls = stubRequest({ results: [] });
+	await assert.rejects(
+		() => loadTool().execute("deep-2", { query: "字".repeat(120), include_domains: ["example.com"] }),
+		/query 上限 128 字符/,
+	);
+	assert.equal(calls.length, 0, "an over-long query fails before it spends a request");
+});
+
+test("deepseek renders summary under its publish date", async () => {
+	configure({ provider: "deepseek", deepseekApiKey: "sk-test" });
+	stubRequest({ results: [{ title: "发布说明", url: "https://example.com/v4", summary: "### 小节\n长摘要", snippet: "短摘要", date: "2026-10-22T00:00:00+00:00" }] });
+
+	const text = (await loadTool().execute("deep-3", { query: "deepseek" })).content[0].text;
+	assert.match(text, /^### 发布说明 · 2026-10-22\nhttps:\/\/example\.com\/v4\n#### 小节\n长摘要/);
+});
+
+test("deepseek without a stored key says what is missing", async () => {
+	configure({ provider: "deepseek" });
+	await assert.rejects(() => loadTool().execute("deep-4", { query: "docs" }), /尚未配置 DeepSeek API key/);
+});
+
+test("read_url reads through the DeepSeek fetch endpoint", async () => {
+	configure({ provider: "deepseek", deepseekApiKey: "sk-test" });
+	const calls = stubRequest({ title: "Docs", content: "### 小节\n正文" });
+
+	const output = await loadExtension().tools.read_url.execute("read-9", { url: "https://docs.example.com/a" });
+	assert.equal(calls[0].url, "https://api.deepseek.com/v1/tools/fetch");
+	assert.deepEqual(calls[0].body, { url: "https://docs.example.com/a" });
+	assert.equal(calls[0].headers.authorization, "Bearer sk-test");
+	assert.equal(output.details.provider, "deepseek");
+	assert.match(output.content[0].text, /^### Docs\nhttps:\/\/docs\.example\.com\/a\n#### 小节\n正文/);
+});
+
+test("the self-built engine speaks SearXNG JSON and keeps time_range native", async () => {
+	configure({ provider: "custom", customBaseUrl: "http://127.0.0.1:8080/", customApiKey: "local-key" });
+	const calls = stubRequest({ results: [{ title: "本地结果", url: "https://example.com/a", content: "摘要", publishedDate: "2026-05-01T00:00:00Z" }] });
+
+	const output = await loadTool().execute("custom-1", { query: "skiff", include_domains: ["example.com"], time_range: "day" });
+
+	const url = new URL(calls[0].url);
+	assert.equal(url.origin + url.pathname, "http://127.0.0.1:8080/search", "a stored trailing slash must not double up");
+	assert.equal(url.searchParams.get("format"), "json");
+	assert.equal(url.searchParams.get("time_range"), "day", "SearXNG has a native time filter");
+	assert.equal(url.searchParams.get("q"), "skiff site:example.com", "domains become search operators");
+	assert.equal(calls[0].headers.authorization, "Bearer local-key");
+	assert.match(output.content[0].text, /^### 本地结果 · 2026-05-01\nhttps:\/\/example\.com\/a\n摘要/);
+	assert.equal(output.details.provider, "custom");
+});
+
+test("the self-built engine needs an address rather than a key", async () => {
+	configure({ provider: "custom", customApiKey: "local-key" });
+	await assert.rejects(() => loadTool().execute("custom-2", { query: "skiff" }), /尚未配置自建接口地址/);
+
+	// A local SearXNG without authentication is ready on its own.
+	configure({ provider: "custom", customBaseUrl: "http://127.0.0.1:8080" });
+	const calls = stubRequest({ results: [] });
+	const output = await loadTool().execute("custom-3", { query: "skiff" });
+	assert.equal("authorization" in calls[0].headers, false, "no key means no Authorization header");
+	assert.match(output.content[0].text, /没有找到相关结果/);
+});
+
+test("the self-built engine explains a disabled JSON output", async () => {
+	configure({ provider: "custom", customBaseUrl: "http://127.0.0.1:8080" });
+	globalThis.fetch = (async () => ({ ok: false, status: 403, url: "", headers: { get: () => "text/html" }, json: async () => ({}), text: async () => "Forbidden" })) as unknown as typeof fetch;
+	await assert.rejects(() => loadTool().execute("custom-4", { query: "skiff" }), /search\.formats/);
+});
+
+test("read_url skips an engine that cannot read pages", async () => {
+	configure({ provider: "custom", customBaseUrl: "http://127.0.0.1:8080" });
+	const calls = stubSequence([{ type: "text/plain", text: "纯文本正文" }]);
+
+	const output = await loadExtension().tools.read_url.execute("read-10", { url: "https://example.com/a.txt" });
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].url, "https://example.com/a.txt");
+	assert.equal(output.details.source, "local");
+	assert.equal(output.details.fallback, "", "the engine was never tried, so there is nothing to report");
+	assert.equal(output.details.provider, "custom");
+});
+
+test("deepseek names an exhausted balance instead of a bare status code", async () => {
+	configure({ provider: "deepseek", deepseekApiKey: "sk-test" });
+	globalThis.fetch = (async () => ({ ok: false, status: 402, url: "", headers: { get: () => "application/json" }, json: async () => ({}), text: async () => "Insufficient Balance" })) as unknown as typeof fetch;
+	await assert.rejects(() => loadTool().execute("deep-5", { query: "docs" }), /余额不足/);
+});
+
+test("the self-built engine separates an auth failure from a disabled JSON output", async () => {
+	configure({ provider: "custom", customBaseUrl: "http://127.0.0.1:8080", customApiKey: "local-key" });
+	globalThis.fetch = (async () => ({ ok: false, status: 401, url: "", headers: { get: () => "application/json" }, json: async () => ({}), text: async () => "Unauthorized" })) as unknown as typeof fetch;
+	await assert.rejects(() => loadTool().execute("custom-5", { query: "skiff" }), /鉴权失败/);
 });

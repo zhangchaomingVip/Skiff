@@ -1284,6 +1284,68 @@ fn connection_test_request(protocol: &str, base: &str, key: &str, model: &str) -
 	}
 }
 
+/// Some gateways only accept streaming requests for particular models. Detect
+/// that refusal instead of showing the raw gateway complaint as a test failure.
+fn requires_streaming(body: &str) -> bool {
+	let lower = body.to_ascii_lowercase();
+	if !lower.contains("stream") {
+		return false;
+	}
+	["true", "流式", "required", "only", "必须", "只支持"].iter().any(|hint| lower.contains(hint))
+}
+
+/// Fold chat-completion SSE events into the regular reply shape so a streaming
+/// retry is judged by its final text, not just by an HTTP 200.
+fn validate_stream_test_reply(bytes: &[u8]) -> Result<(), String> {
+	let text = String::from_utf8_lossy(bytes);
+	let mut content = String::new();
+	let mut finish_reason: Option<String> = None;
+	let mut refusal = false;
+	let mut events = 0;
+	for line in text.lines() {
+		let Some(data) = line.strip_prefix("data:") else { continue };
+		let data = data.trim();
+		if data.is_empty() || data == "[DONE]" {
+			continue;
+		}
+		events += 1;
+		let event: Value = serde_json::from_str(data).map_err(|_| "流式响应包含无效数据，未收到模型回复".to_string())?;
+		if event.get("error").is_some_and(|error| !error.is_null()) {
+			return Err("流式响应返回错误对象，未收到模型回复".into());
+		}
+		let fallback = Value::Null;
+		for choice in event["choices"].as_array().into_iter().flatten() {
+			let delta = choice.get("delta").or_else(|| choice.get("message")).unwrap_or(&fallback);
+			let pieces = &delta["content"];
+			if let Some(piece) = pieces.as_str() {
+				content.push_str(piece);
+			} else {
+				for block in pieces.as_array().into_iter().flatten() {
+					if block["type"] == "text" {
+						if let Some(piece) = block["text"].as_str() { content.push_str(piece); }
+					}
+				}
+			}
+			if delta["refusal"].as_str().is_some_and(|text| !text.trim().is_empty()) {
+				refusal = true;
+			}
+			if let Some(reason) = choice["finish_reason"].as_str() {
+				finish_reason = Some(reason.to_string());
+			}
+		}
+	}
+	if events == 0 {
+		return Err("流式响应未包含数据事件，未收到模型回复".into());
+	}
+	let aggregated = json!({
+		"choices": [{
+			"message": { "role": "assistant", "content": content, "refusal": if refusal { json!("refused") } else { Value::Null } },
+			"finish_reason": finish_reason,
+		}]
+	});
+	validate_test_reply("openai", "application/json", aggregated.to_string().as_bytes())
+}
+
 /// HTTP 200 can also be a website, an error envelope or an empty completion.
 /// Validate the selected protocol's output, not arbitrary text in the JSON.
 fn validate_test_reply(protocol: &str, content_type: &str, bytes: &[u8]) -> Result<(), String> {
@@ -1332,44 +1394,73 @@ async fn run_provider_test(base_url: String, api_key: String, model_id: String, 
 		.map_err(|_| "无法初始化连接".to_string())?;
 	let started = std::time::Instant::now();
 	let (url, body, auth) = connection_test_request(&protocol, &base, &key, &model);
-	let mut request = client.post(url).json(&body);
-	request = match auth {
-		"anthropic" => request.header("x-api-key", &key).header("anthropic-version", "2023-06-01"),
-		"query" => request,
-		_ => request.bearer_auth(&key),
+	let response = match send_provider_test(&client, &url, &body, &auth, &key, &started).await {
+		Ok(response) => response,
+		Err(result) => return Ok(result),
 	};
-	let response = request.send().await;
-	let latency_ms = started.elapsed().as_millis() as u64;
-	match response {
-		Ok(mut response) => {
-			let status = response.status();
-			let content_type = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").to_string();
-			let mut bytes = Vec::new();
-			loop {
-				match response.chunk().await {
-					Ok(Some(chunk)) => {
-						if bytes.len() + chunk.len() > 65_536 {
-							return Ok(TestResult { ok: false, latency_ms: started.elapsed().as_millis() as u64,
-								status: Some(status.as_u16()), error: Some("测试响应过大，无法验证完整模型回复".into()) });
-						}
-						bytes.extend_from_slice(&chunk);
-					}
-					Ok(None) => break,
-					Err(error) => return Ok(TestResult { ok: false, latency_ms: started.elapsed().as_millis() as u64,
-						status: Some(status.as_u16()), error: Some(network_error(&error)) }),
-				}
-			}
-			let latency_ms = started.elapsed().as_millis() as u64;
-			let body = String::from_utf8_lossy(&bytes);
-			if status.is_success() {
-				let error = validate_test_reply(&protocol, &content_type, &bytes).err();
-				Ok(TestResult { ok: error.is_none(), latency_ms, status: Some(status.as_u16()), error })
-			} else {
-				Ok(TestResult { ok: false, latency_ms, status: Some(status.as_u16()), error: Some(summarize(&body.replace(&key, "[密钥已隐藏]"))) })
-			}
-		}
-		Err(error) => Ok(TestResult { ok: false, latency_ms, status: None, error: Some(network_error(&error)) }),
+	let (status, content_type, bytes, latency_ms) = match read_provider_test_response(response, &started).await {
+		Ok(value) => value,
+		Err(result) => return Ok(result),
+	};
+	let body_text = String::from_utf8_lossy(&bytes);
+	let error = if status.is_success() {
+		validate_test_reply(&protocol, &content_type, &bytes).err()
+	} else {
+		Some(summarize(&body_text.replace(&key, "[密钥已隐藏]")))
+	};
+	if matches!(protocol.as_str(), "openai" | "kimi") && requires_streaming(&body_text) {
+		let mut stream_body = body.clone();
+		if let Some(map) = stream_body.as_object_mut() { map.insert("stream".into(), json!(true)); }
+		let response = match send_provider_test(&client, &url, &stream_body, &auth, &key, &started).await {
+			Ok(response) => response,
+			Err(result) => return Ok(result),
+		};
+		let (status, _, bytes, latency_ms) = match read_provider_test_response(response, &started).await {
+			Ok(value) => value,
+			Err(result) => return Ok(result),
+		};
+		let body_text = String::from_utf8_lossy(&bytes);
+		let error = if status.is_success() {
+			validate_stream_test_reply(&bytes).err()
+		} else {
+			Some(summarize(&body_text.replace(&key, "[密钥已隐藏]")))
+		};
+		return Ok(TestResult { ok: error.is_none(), latency_ms, status: Some(status.as_u16()), error });
 	}
+	Ok(TestResult { ok: error.is_none(), latency_ms, status: Some(status.as_u16()), error })
+}
+
+async fn send_provider_test(client: &reqwest::Client, url: &str, body: &Value, auth: &str, key: &str, started: &std::time::Instant) -> Result<reqwest::Response, TestResult> {
+	let mut request = client.post(url).json(body);
+	request = match auth {
+		"anthropic" => request.header("x-api-key", key).header("anthropic-version", "2023-06-01"),
+		"query" => request,
+		_ => request.bearer_auth(key),
+	};
+	request.send().await.map_err(|error| TestResult {
+		ok: false, latency_ms: started.elapsed().as_millis() as u64, status: None, error: Some(network_error(&error)),
+	})
+}
+
+async fn read_provider_test_response(mut response: reqwest::Response, started: &std::time::Instant) -> Result<(reqwest::StatusCode, String, Vec<u8>, u64), TestResult> {
+	let status = response.status();
+	let content_type = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").to_string();
+	let mut bytes = Vec::new();
+	loop {
+		match response.chunk().await {
+			Ok(Some(chunk)) => {
+				if bytes.len() + chunk.len() > 65_536 {
+					return Err(TestResult { ok: false, latency_ms: started.elapsed().as_millis() as u64,
+						status: Some(status.as_u16()), error: Some("测试响应过大，无法验证完整模型回复".into()) });
+				}
+				bytes.extend_from_slice(&chunk);
+			}
+			Ok(None) => break,
+			Err(error) => return Err(TestResult { ok: false, latency_ms: started.elapsed().as_millis() as u64,
+				status: Some(status.as_u16()), error: Some(network_error(&error)) }),
+		}
+	}
+	Ok((status, content_type, bytes, started.elapsed().as_millis() as u64))
 }
 
 /// The one-shot title request per protocol: endpoint, JSON body and auth style.
@@ -1527,6 +1618,75 @@ mod connection_test_tests {
 		let result = tauri::async_runtime::block_on(test_provider_connection(format!("http://{address}/v1"), "test-key".into(), "test-model".into(), Some(protocol.into()), Some(5), None)).unwrap();
 		server.join().unwrap();
 		result
+	}
+
+	fn read_http_request(socket: &mut std::net::TcpStream) -> String {
+		socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+		let mut bytes = Vec::new(); let mut buffer = [0u8; 4096];
+		loop {
+			let count = socket.read(&mut buffer).unwrap(); if count == 0 { break; }
+			bytes.extend_from_slice(&buffer[..count]);
+			if let Some(offset) = bytes.windows(4).position(|part| part == b"\r\n\r\n") {
+				let headers = String::from_utf8_lossy(&bytes[..offset]).to_lowercase();
+				let length = headers.lines().find_map(|line| line.strip_prefix("content-length:").and_then(|s| s.trim().parse::<usize>().ok())).unwrap();
+				if bytes.len() >= offset + 4 + length { break; }
+			}
+		}
+		String::from_utf8(bytes).unwrap()
+	}
+
+	#[test]
+	fn stream_only_model_is_retried_with_streaming_and_validated() {
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let address = listener.local_addr().unwrap();
+		let refusal = r#"{"error":{"message":"请求未被接受：该模型目前只支持流式输出，请设置 stream: true 后重试。","type":"invalid_request_error"}}"#;
+		let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"O\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"K\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+		let server = std::thread::spawn(move || {
+			let mut requests = Vec::new();
+			for (status, content_type, body) in [
+				("HTTP/1.1 400 Bad Request", "application/json", refusal),
+				("HTTP/1.1 200 OK", "text/event-stream", sse),
+			] {
+				let (mut socket, _) = listener.accept().unwrap();
+				requests.push(read_http_request(&mut socket));
+				write!(socket, "{status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+			}
+			requests
+		});
+		let result = tauri::async_runtime::block_on(test_provider_connection(format!("http://{address}/v1"), "test-key".into(), "stream-only".into(), None, Some(5), None)).unwrap();
+		let requests = server.join().unwrap();
+		assert!(result.ok, "{:?}", result.error);
+		assert_eq!(result.status, Some(200));
+		assert_eq!(requests.len(), 2);
+		assert!(requests[0].to_ascii_lowercase().contains("\"stream\":false"));
+		assert!(requests[1].to_ascii_lowercase().contains("\"stream\":true"));
+	}
+
+	#[test]
+	fn unrelated_error_is_not_retried_as_streaming() {
+		let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+		let address = listener.local_addr().unwrap();
+		let body = r#"{"error":{"message":"invalid key"}}"#;
+		let server = std::thread::spawn(move || {
+			let (mut socket, _) = listener.accept().unwrap();
+			let request = read_http_request(&mut socket);
+			write!(socket, "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+			request
+		});
+		let result = tauri::async_runtime::block_on(test_provider_connection(format!("http://{address}/v1"), "test-key".into(), "test-model".into(), None, Some(5), None)).unwrap();
+		let request = server.join().unwrap();
+		assert!(!result.ok);
+		assert_eq!(result.status, Some(401));
+		assert!(result.error.unwrap().contains("invalid key"));
+		assert!(request.to_ascii_lowercase().contains("\"stream\":false"));
+	}
+
+	#[test]
+	fn stream_validation_requires_a_final_text_reply() {
+		assert!(validate_stream_test_reply(b"data: [DONE]\n\n").is_err());
+		assert!(validate_stream_test_reply(b"data: {\"error\":{\"message\":\"bad\"}}\n\n").is_err());
+		let reasoning = b"data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"thinking\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+		assert!(validate_stream_test_reply(reasoning).is_err());
 	}
 
 	#[test]

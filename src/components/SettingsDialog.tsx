@@ -127,7 +127,6 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 						{section.categories.map((id) => <Button key={id} variant="ghost" size="compact" aria-pressed={category === id} disabled={navigationLocked || !!restrictions[id]} title={restrictions[id]} onClick={() => switchCategory(id)}>{noteLabel(id)}</Button>)}
 					</div>
 				</header>}
-				{category === "browser" && <fieldset className="settings-config" disabled={!!restrictions.browser}><BrowserSettings onSaved={onBrowserSaved} /></fieldset>}
 				{category === "statistics" && <SessionStatistics {...statistics} />}
 				{category === "images" && <ImageGenerationSettings images={images} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
 				{category === "videos" && <VideoGenerationSettings videos={videos} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
@@ -159,7 +158,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 					</div>
 					<FontSettings />
 				</section>}
-				{category === "websearch" && <section className="settings-page" aria-labelledby="websearch-title"><WebSearchSettings search={search} /></section>}
+				{category === "websearch" && <section className="settings-page web-browser-settings" aria-labelledby="web-browser-title"><h2 id="web-browser-title">联网与浏览器</h2><WebSearchSettings search={search} /><fieldset className="settings-config" disabled={!!restrictions.websearch}><BrowserSettings onSaved={onBrowserSaved} /></fieldset></section>}
 				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><p className="muted">提示词和标题模型仅用于 pi 对话。Codex 使用自己的配置目录与指令。</p><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
 				{category === "harness" && <HarnessSettings ref={editor} onLockChange={updateInteraction} onManageProviders={() => switchCategory("providers")} />}
 				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}

@@ -51,7 +51,7 @@ export async function verifyBrowserLifecycle(page, scenario, requests, artifacts
 	const select = async (label) => { await page.locator(".sidebar .chat-link").filter({ hasText: `[F ${label} set]` }).first().click(); await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true"); };
 	const profile = (id) => join(root, "browsers/profiles", createHash("sha256").update(id).digest("hex"));
 	const exists = (path) => access(path).then(() => true, () => false);
-	await page.keyboard.press("Control+Comma"); await page.getByRole("button", { name: "AI 浏览器", exact: true }).click(); await page.locator("#browser-enabled").click();
+	await page.keyboard.press("Control+Comma"); await page.getByRole("button", { name: "联网与浏览器", exact: true }).click(); await page.locator("#browser-enabled").click();
 	await page.locator(".settings-workspace").waitFor({ state: "detached" });
 	await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 	const a = await active();

@@ -98,27 +98,23 @@ export function BrowserSettings({ onSaved }: { onSaved: () => void }) {
 
 	const pathDirty = configuredPath !== cliPath.trim();
 
-	return <section className="settings-page browser-settings" aria-labelledby="browser-title">
-		<h2 id="browser-title">AI 浏览器</h2>
-		<p className="muted">AI 可在独立浏览器中打开网页、点击和填写。</p>
-
+	return <section className="browser-settings" aria-labelledby="browser-title">
 		<div className="settings-group">
-			<div className="settings-row">
+			<div className="settings-row browser-toggle-row">
 				<div className="settings-row-text">
-					<label className="settings-row-title" htmlFor="browser-enabled">启用 AI 浏览器</label>
-					<span id="browser-enabled-hint" className="settings-row-hint">开启或关闭后，当前对话沿用原有能力，下次会话（或重新连接当前对话）时生效。</span>
+					<h3 id="browser-title" className="settings-row-title">AI 浏览器</h3>
+					<span id="browser-enabled-hint" className="settings-row-hint">AI 可在独立浏览器中打开网页、点击和填写。开启或关闭后，当前对话沿用原有能力，下次会话（或重新连接当前对话）时生效。</span>
 				</div>
-				<label className="switch" title={status?.enabled ? "关闭 AI 浏览器" : "启用 AI 浏览器"}>
-					<input id="browser-enabled" type="checkbox" checked={status?.enabled ?? false} disabled={!status || pending} aria-describedby="browser-enabled-hint" onChange={(event) => void toggle(event.target.checked)} />
-					<span className="slider" />
-				</label>
+				<div className="web-search-toggle">
+					<span className="web-search-chip" data-state={capabilityState.tone}><span className="web-search-dot" aria-hidden="true" />{capabilityState.label}</span>
+					<label className="switch" title={status?.enabled ? "关闭 AI 浏览器" : "启用 AI 浏览器"}>
+						<input id="browser-enabled" type="checkbox" aria-labelledby="browser-title" checked={status?.enabled ?? false} disabled={!status || pending} aria-describedby="browser-enabled-hint" onChange={(event) => void toggle(event.target.checked)} />
+						<span className="slider" />
+					</label>
+				</div>
 			</div>
-		</div>
-
-		<div className="settings-group">
 			<div className="settings-row">
 				<div className="settings-row-text"><span className="settings-row-title">运行状态</span><span className="settings-row-hint" role="status">{status?.message ?? (error ? "无法读取浏览器设置" : "正在读取浏览器设置…")}</span></div>
-				<span className="web-search-chip" data-state={capabilityState.tone}>{capabilityState.label}</span>
 			</div>
 		</div>
 		<details className="settings-disclosure" open={showDiagnostics} onToggle={(event) => setShowDiagnostics(event.currentTarget.open)}>

@@ -25,8 +25,8 @@ try {
 		assert.equal((await active()).codexPermissionMode, undefined);
 		assert.equal(await page.evaluate(() => window.skiffPreview.codex.requests.find(r => r.method === "thread/start").params.permissions), undefined);
 		await send("旧对话沿用配置"); const legacyId = (await active()).id;
-		await page.keyboard.press("Control+Comma"); await page.getByRole("button", { name: "对话引擎（Harness）", exact: true }).click();
-		await page.locator("#harness-default").selectOption("codex"); await page.getByRole("button", { name: "返回工作区", exact: true }).click();
+		await page.keyboard.press("Control+Comma"); await page.getByRole("button", { name: "应用", exact: true }).click();
+		await page.getByRole("button", { name: "Codex 程序设置", exact: true }).click(); await page.getByRole("button", { name: "设为默认", exact: true }).click(); await page.getByRole("button", { name: "关闭程序设置", exact: true }).click(); await page.getByRole("button", { name: "返回工作区", exact: true }).click();
 		await page.keyboard.press("Control+n"); await ready(); await waitMode("ask");
 		assert.equal(await trigger.textContent(), "请求批准");
 		assert.equal(await page.evaluate(() => window.skiffPreview.codex.requests.filter(r => r.method === "thread/start").at(-1).params.permissions), ":workspace");

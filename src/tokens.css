@@ -193,6 +193,21 @@
 		--tooltip-border: rgba(255, 255, 255, .12);
 		--danger: var(--color-error);
 		--error-bg: #2a1a1a;
+		/* Status tones are an ink plus its own tint. A bare `--color-warning` on a
+		   card turns brown in the light theme, so status chips pair a saturated
+		   ink with a low-alpha wash of the same hue instead. */
+		--status-ok-ink: var(--color-success);
+		--status-ok-bg: color-mix(in srgb, var(--color-success) 14%, transparent);
+		--status-warn-ink: #fbbf24;
+		--status-warn-bg: color-mix(in srgb, #fbbf24 14%, transparent);
+		--status-bad-ink: var(--danger);
+		--status-bad-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+		--status-idle-ink: var(--secondary);
+		--status-idle-bg: color-mix(in srgb, var(--text) 6%, transparent);
+		/* Inner hairlines sit inside an inset, one step quieter than the container edge. */
+		--hairline: color-mix(in srgb, var(--border) 65%, transparent);
+		/* A selected inset row: the accent has to carry further on the dark surface. */
+		--inset-selected: color-mix(in srgb, var(--accent) 10%, transparent);
 		--selection: #3d568a;
 		--diff-add: #9ee0b7;
 		--diff-remove: #ffb6b6;
@@ -297,6 +312,16 @@
 		--git-modified: #2458be;
 		--color-warning: #805600;
 		--color-error: #b52b37;
+		/* Amber, not ochre: #805600 reads as mud once it is tinted onto a card. */
+		--status-warn-ink: #b45309;
+		--status-warn-bg: color-mix(in srgb, #b45309 12%, transparent);
+		--status-bad-ink: var(--color-error);
+		--status-bad-bg: color-mix(in srgb, var(--color-error) 10%, transparent);
+		--status-ok-ink: var(--color-success);
+		--status-ok-bg: color-mix(in srgb, var(--color-success) 12%, transparent);
+		--status-idle-ink: var(--secondary);
+		--status-idle-bg: color-mix(in srgb, var(--text) 5%, transparent);
+		--inset-selected: color-mix(in srgb, var(--accent) 6%, transparent);
 		--selected: #e9f1fc;
 		--tooltip-bg: #1f2329;
 		--tooltip-text: #ffffff;

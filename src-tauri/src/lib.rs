@@ -697,7 +697,7 @@ pub fn run() {
 		.invoke_handler(tauri::generate_handler![
 			claude::claude_start,
 			codex::codex_start, codex::codex_status,
-			harness::harness_status,
+			harness::harness_status, harness::harness_latest_version, harness::harness_upgrade,
 			rpc_start,
 			rpc_send,
 			rpc_stop,

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useModelContext } from "../chat/modelContext";
-import type { HarnessKind } from "../chat/harnessConfig";
+import { HARNESS_CONFIG_EVENT, readHarnessConfig, type HarnessKind } from "../chat/harnessConfig";
 import { Button, Input, Popover } from "./ui";
 import { HarnessMark } from "./HarnessIcon";
 import { Icon } from "./Icon";
@@ -57,10 +57,12 @@ export function HarnessPicker() {
 	const [open, setOpen] = useState(false);
 	const [choosing, setChoosing] = useState(false);
 	const [error, setError] = useState<string>();
+	const [enabled, setEnabled] = useState(() => readHarnessConfig().enabled);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const selecting = useRef(false);
 	const mounted = useRef(true);
 	useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+	useEffect(() => { const update = () => setEnabled(readHarnessConfig().enabled); window.addEventListener(HARNESS_CONFIG_EVENT, update); return () => window.removeEventListener(HARNESS_CONFIG_EVENT, update); }, []);
 	useEffect(() => { if (harness?.locked) setOpen(false); }, [harness?.locked]);
 	const close = () => { setOpen(false); trigger.current?.focus(); };
 	const choose = async (engine: HarnessKind) => {
@@ -81,7 +83,7 @@ export function HarnessPicker() {
 			<HarnessMark engine={harness.engine} size={18} /><span>{name}</span><Icon name="chevron" size={8} />
 		</Button>
 		{open && <Popover anchor={trigger} onClose={close} className="harness-selector" aria-label="选择 Harness">
-			<HarnessPickerMenu options={harnesses.map(item => ({ ...item, value: item.engine, icon: <HarnessMark engine={item.engine} size={24} /> }))} selected={harness.engine} disabled={!harness.canSelect || choosing} onSelect={choose} error={error} onBrowse={() => { close(); requestAnimationFrame(harness.manage); }} />
+			<HarnessPickerMenu options={harnesses.filter(item => enabled[item.engine]).map(item => ({ ...item, value: item.engine, icon: <HarnessMark engine={item.engine} size={24} /> }))} selected={harness.engine} disabled={!harness.canSelect || choosing} onSelect={choose} error={error} onBrowse={() => { close(); requestAnimationFrame(harness.manage); }} />
 		</Popover>}
 	</div>;
 }

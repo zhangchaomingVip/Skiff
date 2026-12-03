@@ -137,7 +137,7 @@ export async function verifyBrowserTools(page, scenario, requests, artifacts) {
 	const settings = page.locator(".settings-workspace");
 	const toggle = async () => {
 		await page.keyboard.press("Control+Comma");
-		await page.getByRole("button", { name: "AI 浏览器", exact: true }).click();
+		await page.getByRole("button", { name: "联网与浏览器", exact: true }).click();
 		await settings.locator("#browser-enabled").click();
 		await settings.waitFor({ state: "detached" });
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");

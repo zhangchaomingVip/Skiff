@@ -20,6 +20,7 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 	const processes = new Map();
 	const saved = sessionOverrides ?? JSON.parse(storage?.getItem("skiff.test.sessions") ?? "{}");
 	const commands = [];
+	const harnessUpdates = { latest: { pi: "0.58.0", codex: "0.164.0", claude: "2.1.334" }, installed: {}, fail: false, failUpgrade: false };
 	const testRequests = [];
 	const pendingTests = [];
 	let deferTests = false;
@@ -29,9 +30,17 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 	const tickets = new Map(); const latestTests = new Map(); const cancelledTests = new Set();
 	let failBatch = false; let failOrder = false;
 	let webSearchProvider = "tavily";
-	let webSearchConfigured = false;
-	let webSearchValidated = null;
-	const webSearchStatus = () => ({ agentDir: "D:\\mock\\pi", provider: webSearchProvider, configured: webSearchConfigured, keyHint: webSearchConfigured ? "…6d93" : null, extensionInstalled: false, enabled: false, configuredProviders: webSearchConfigured ? [webSearchProvider] : [], validated: webSearchValidated });
+	// Credentials are per engine in the real backend; the mock mirrors that shape so
+	// the preview list shows the same rows.
+	const webSearchCredentials = new Map();
+	const webSearchStatus = () => {
+		const engines = ["tavily", "exa", "deepseek", "custom"].map((provider) => {
+			const stored = webSearchCredentials.get(provider) ?? null;
+			return { provider, configured: !!stored, keyHint: stored && provider !== "custom" ? "…6d93" : undefined, baseUrl: provider === "custom" ? stored ?? undefined : undefined };
+		});
+		const active = engines.find((engine) => engine.provider === webSearchProvider);
+		return { agentDir: "D:\\mock\\pi", provider: webSearchProvider, configured: !!active?.configured, keyHint: active?.keyHint, baseUrl: active?.baseUrl, extensionInstalled: false, enabled: false, configuredProviders: engines.filter((engine) => engine.configured).map((engine) => engine.provider), engines };
+	};
 	const connection = (relay) => JSON.stringify([relay.baseUrl.replace(/\/+$/, ""), relay.apiKey, relay.protocol ?? "openai", relay.timeoutSeconds]);
 	const persistMetadata = () => storage?.setItem("skiff.test.metadata.v1", JSON.stringify({ ...metadata, connections: Object.fromEntries(Object.entries(metadata.connections).map(([id, entry]) => [id, { version: entry.version }])) }));
 	const syncMetadata = () => {
@@ -144,7 +153,9 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 		transformCallback(callback) { const id = ++sequence; callbacks.set(id, callback); return id; },
 		unregisterCallback(id) { callbacks.delete(id); },
 		async invoke(command, args) {
-			if (command === "harness_status") { if (args.path?.includes("missing")) throw new Error("未找到 CLI，请检查程序路径"); return { path: args.path || `C:\\mock\\${args.engine}.exe`, version: args.engine === "claude" ? "2.1.332 (Claude Code)" : args.engine === "codex" ? "codex-cli 0.163.0 (preview)" : "pi 0.58.0 (preview)" }; }
+			if (command === "harness_status") { if (args.path?.includes("missing")) throw new Error("未找到 CLI，请检查程序路径"); return { path: args.path || `C:\\mock\\${args.engine}.exe`, version: harnessUpdates.installed[args.engine] ?? (args.engine === "claude" ? "2.1.332 (Claude Code)" : args.engine === "codex" ? "codex-cli 0.163.0 (preview)" : "pi 0.58.0 (preview)") }; }
+			if (command === "harness_latest_version") { if (harnessUpdates.fail) throw new Error("更新检查失败"); return harnessUpdates.latest[args.engine]; }
+			if (command === "harness_upgrade") { if (harnessUpdates.failUpgrade) throw new Error("升级服务不可用"); harnessUpdates.installed[args.engine] = harnessUpdates.latest[args.engine]; return; }
 			if (claude.handles(command, args)) return claude.invoke(command, args);
 			if (codex.handles(command, args)) return codex.invoke(command, args);
 			if (command === "read_system_prompt") return { content: "", sections: [
@@ -323,10 +334,18 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			}
 			if (command === "rpc_stop") { target.clearTimeout(processes.get(args.instanceId)?.timer); processes.delete(args.instanceId); return; }
 			if (command === "get_web_search_status") return webSearchStatus();
-			if (command === "validate_web_search") { webSearchValidated = webSearchConfigured ? true : null; return webSearchStatus(); }
-			if (command === "set_web_search_provider") { webSearchProvider = args.provider === "exa" ? "exa" : "tavily"; return; }
-			if (command === "save_web_search_key") { webSearchConfigured = true; webSearchValidated = null; return; }
-			if (command === "clear_web_search_key") { webSearchConfigured = false; webSearchValidated = null; return; }
+			if (command === "validate_web_search") {
+				const provider = args?.provider ?? webSearchProvider;
+				const ok = webSearchCredentials.has(provider);
+				return { provider, ok, message: ok ? "验证通过" : "尚未配置" };
+			}
+			if (command === "set_web_search_provider") { webSearchProvider = args.provider; return; }
+			if (command === "save_web_search_key") {
+				webSearchCredentials.set(args.provider, args.provider === "custom" ? args.baseUrl : args.apiKey);
+				webSearchProvider = args.provider;
+				return;
+			}
+			if (command === "clear_web_search_key") { webSearchCredentials.delete(args?.provider ?? webSearchProvider); return; }
 			if (command === "install_web_search_extension") return false;
 			if (command === "generate_chat_title") {
 				const relay = relays.find((item) => item.id === args.relayId && item.enabled !== false);
@@ -464,5 +483,5 @@ export function installMockPi(target, storage, fixture, sessionOverrides) {
 			}
 		},
 	};
-	return { codex, designAssets, browser, generation, videos, relays, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
+	return { harnessUpdates, codex, designAssets, browser, generation, videos, relays, metadata, referencePrices, discovery, failNextOrder: () => { failOrder = true; }, failNextBatch: () => { failBatch = true; }, histories, saved, commands, processes, listeners, callbacks, emit, testRequests, pendingTests, deferTests: (value) => { deferTests = value; }, failNextSend: () => { failSend = true; }, settleOnNextClearQueue: () => { settleOnNextClearQueue = true; }, setDialogPath: (value) => { dialogPath = value; } };
 }

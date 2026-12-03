@@ -1,28 +1,52 @@
 @layer components {
-	.harness-table { width: 100%; table-layout: fixed; border-spacing: 0; margin-top: var(--space-5); }
-	.harness-table th { padding: var(--space-2) var(--space-4); color: var(--secondary); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); text-align: left; }
-	.harness-table th:nth-child(2) { text-align: right; }
-	.harness-table th:last-child { text-align: center; }
-	.harness-table td { padding: var(--space-5) var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface); }
-	.harness-table tbody tr:first-child td { border-top: 1px solid var(--border); }
-	.harness-table td:first-child { border-left: 1px solid var(--border); }
-	.harness-table td:last-child { border-right: 1px solid var(--border); }
-	.harness-table tbody tr:first-child td:first-child { border-top-left-radius: var(--radius-xl); }
-	.harness-table tbody tr:first-child td:last-child { border-top-right-radius: var(--radius-xl); }
-	.harness-table tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-xl); }
-	.harness-table tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius-xl); }
-	.harness-version-column { width: 180px; }
-	.harness-actions-column { width: 76px; }
-	.harness-identity { display: flex; align-items: center; gap: var(--space-4); min-width: 0; color: var(--text); }
+	/* Apps are one container of hairline-separated rows, not a stack of cards: the
+	   handles then read as a single column down the list and the rows stay compact. */
+	.harness-list { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-subtle, var(--border)); border-radius: var(--radius-lg); background: var(--card-bg, var(--panel-bg, var(--surface))); }
+	.harness-row { position: relative; cursor: default; gap: var(--space-3); border: 0; border-radius: 0; background: transparent; padding-block: var(--space-2); transition: background-color var(--transition-fast) ease; }
+	.harness-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+	/* `.settings-row + .settings-row` draws a divider for grouped rows; the list owns
+	   the separation here, so a dragged row never inherits a stray frame. */
+	.harness-list > .settings-row + .settings-row { border-top: 1px solid var(--hairline); }
+	.harness-row[draggable="true"] { cursor: grab; }
+	.harness-row.is-dragging { opacity: .5; }
+	.harness-row.drop-above::before, .harness-row.drop-below::after { content: ""; position: absolute; inset-inline: 0; height: 2px; background: var(--accent); }
+	.harness-row.drop-above::before { top: 0; }
+	.harness-row.drop-below::after { bottom: 0; }
+	.harness-row-end { display: flex; flex: none; align-items: center; gap: var(--space-2); }
+	.harness-identity { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--text); }
+	/* A fixed gutter keeps the grips on one vertical line whatever the row height;
+	   the handle answers on hover/focus instead of competing with the app name. */
+	.harness-drag-handle { flex: none; width: var(--space-6); margin-inline-start: calc(-1 * var(--space-2)); cursor: grab; color: var(--muted); opacity: .6; transition: opacity var(--transition-fast), color var(--transition-fast); }
+	.harness-row:hover .harness-drag-handle, .harness-drag-handle:focus-visible { opacity: 1; color: var(--secondary); }
+	.harness-drag-handle:active { cursor: grabbing; }
+	.harness-drag-handle svg { stroke-width: 3; }
+	.harness-app-button { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: 0; border: 0; border-radius: var(--radius-base); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+	.harness-app-button:hover .harness-name { color: var(--accent); }
+	.harness-app-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+	.harness-app-button:disabled { cursor: not-allowed; }
+	.harness-identity .harness-mark { flex: none; }
 	.harness-identity .harness-mark > svg { flex: none; }
 	.harness-identity-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-	.harness-name { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
-	.harness-default-badge { color: var(--accent); background: var(--selected); border-radius: var(--radius-base); padding: var(--space-0-5) var(--space-1-5); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
-	.harness-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); font-family: var(--font-family-mono); font-size: var(--font-size-sm); }
-	.harness-version { text-align: right; font-family: var(--font-family-mono); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
-	.harness-actions { text-align: center; }
-	.harness-menu { width: 180px; }
-	.harness-menu .ui-button { width: 100%; justify-content: flex-start; }
+	/* Two lines per row, always: the name and its default mark on the first, the path
+	   with the version tags on the second. The path shrinks first so the tags never
+	   wrap, and every row keeps the same height without a version column. */
+	.harness-name { display: flex; align-items: center; gap: var(--space-1-5); white-space: nowrap; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
+	.harness-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-1-5); min-width: 0; }
+	.harness-path { flex: 1 1 0; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); font-family: var(--font-family-mono); font-size: var(--font-size-sm); }
+	/* The trailing cluster is fixed width: version moved into the name line, so the
+	   upgrade button and the switch hold the same column in every row. */
+	.harness-upgrade-content { display: flex; flex: none; align-items: center; justify-content: flex-end; min-width: 84px; }
+	/* With an update waiting the whole trailing column leans accent, so the hint is
+	   still readable when the name line has to stack on a narrow window. */
+	.harness-upgrade-content[data-update] .ui-button:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--accent); }
+	.harness-toggle { width: 42px; height: 24px; padding: 3px; border: 0; border-radius: var(--radius-full); background: var(--border-strong, var(--secondary)); cursor: pointer; transition: background-color 120ms ease; }
+	.harness-toggle[aria-checked="true"] { background: var(--accent); }
+	.harness-toggle:disabled { cursor: not-allowed; opacity: .75; }
+	.harness-toggle span { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: transform 120ms ease; }
+	.harness-toggle[aria-checked="true"] span { transform: translateX(18px); }
+	.harness-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.harness-editor-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+	.harness-editor-actions:empty { display: none; }
 	.harness-editor { width: 580px; }
 	.harness-editor-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 	.harness-editor-header h3 { margin: 0; font-size: var(--font-size-lg); }
@@ -35,11 +59,24 @@
 	.harness-editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); }
 	.harness-editor-footer > div { display: flex; gap: var(--space-2); margin-left: auto; }
 	@media (max-width: 600px) {
-		.harness-table th, .harness-table td { padding-inline: var(--space-2); }
-		.harness-version-column { width: 100px; }
-		.harness-actions-column { width: 52px; }
-		.harness-identity { gap: var(--space-2); }
+		.harness-row { padding-inline: var(--space-2); }
+		.harness-upgrade-content { min-width: 0; }
+		.harness-identity { gap: var(--space-1); }
 		.harness-identity .harness-mark > svg { width: 22px; height: 22px; }
 		.harness-settings .settings-row > select.ui-input { width: 120px; }
+		.harness-upgrade-content .ui-button { padding-inline: var(--space-2); }
+	}
+	@media (max-width: 520px) {
+		/* Below a phone-width window the tags would wrap under the path and push the
+		   rows apart. The path stays one click away in the row's dialog and the update
+		   hint moves onto the upgrade button, so the list stays level and readable. */
+		.harness-path, .harness-new-version { display: none; }
+	}
+	@media (max-width: 480px) {
+		.harness-row { padding-inline: var(--space-1); }
+		.harness-identity { gap: var(--space-1); }
+		.harness-app-button > .harness-mark { display: none; }
+		.harness-name { gap: var(--space-1); }
+		.harness-upgrade-content { min-width: 0; }
 	}
 }

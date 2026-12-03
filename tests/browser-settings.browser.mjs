@@ -19,10 +19,11 @@ try {
 		const open = async () => {
 			await page.keyboard.press("Control+Comma");
 			await page.getByRole("button", { name: "联网与浏览器", exact: true }).click();
-			await page.getByRole("button", { name: "AI 浏览器", exact: true }).click();
 			await page.locator("#browser-enabled").waitFor();
 		};
 		await open();
+		assert.equal(await page.locator(".settings-subpages").count(), 0, "Web search and browser share one page without sub-tabs");
+		await page.locator("#web-search-enabled").waitFor();
 		await page.getByText("浏览器已就绪", { exact: true }).waitFor();
 		assert.equal(await page.locator("#browser-cli-path").isVisible(), false, "Healthy browser hides advanced configuration");
 		await page.getByText("诊断与高级设置", { exact: true }).click();
@@ -41,8 +42,8 @@ try {
 		await page.screenshot({ path: join(output, `${theme}-narrow.png`) });
 		assert.deepEqual(errors, []);
 		await page.evaluate(() => window.skiffPreview.browser.setReady(false));
-		await page.getByRole("button", { name: "联网搜索", exact: true }).click();
-		await page.getByRole("button", { name: "AI 浏览器", exact: true }).click();
+		await page.getByRole("button", { name: "外观", exact: true }).click();
+		await page.getByRole("button", { name: "联网与浏览器", exact: true }).click();
 		await page.getByText("安装依赖", { exact: true }).waitFor();
 		assert.equal(await page.locator(".browser-settings details").getAttribute("open"), "", "Missing dependencies expose repair instructions");
 		await page.close();

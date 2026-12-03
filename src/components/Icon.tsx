@@ -1,4 +1,6 @@
 const paths = {
+	upgrade: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 17V7m-4 4 4-4 4 4",
+	grip: "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
 	shield: "M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4ZM12 8v5m0 3h.01",
 	sailboat: "M12 3v14M12 3 4 15h8m3-8 5 8h-5M3 18h18l-2 3H5l-2-3Z",
 	type: "M4 5h16M12 5v16M8 21h8",
