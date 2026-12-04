@@ -1,3 +1,6 @@
+import { renderMessage } from "./i18n/message";
+import { i18n as uiI18n } from "./i18n/core";
+import { useTranslation } from "./i18n/react";
 import type { Delivery } from "./chat/interactions";
 import { drafts, hasDraft } from "./chat/drafts";
 import { useConversationSearch } from "./chat/useConversationSearch";
@@ -11,7 +14,7 @@ import { browserNative } from "./browser/native";
 import { useBrowserActions } from "./browser/useBrowserActions";
 import { Icon } from "./components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type SetStateAction } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./rpc/invoke";
 import { usePiSessions } from "./chat/usePiSessions";
 import { useSessionRef } from "./chat/useSessionValue";
 import { setTaskbarIcon } from "./taskbarIcon";
@@ -61,6 +64,7 @@ const readPreferredWidth = (key: string, fallback: number, min: number, max: num
 };
 
 export default function App() {
+	useTranslation("appShell");
 	const library = useWorkspace();
 	const { activeChat, activeProject } = library;
 	const allChats = library.workspace?.chats ?? [];
@@ -139,7 +143,7 @@ export default function App() {
 		};
 	}, []);
 	const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-	const [purgeError, setPurgeError] = useState<string>();
+	const [purgeError, setPurgeError] = useState<{ key: "browserCleanup" | "deleteFailed" | "deleteProjectFailed"; detail: string }>();
 	const [lifecyclePending, setLifecyclePending] = useState(false);
 	const lifecycleLock = useRef(false);
 	const [manualBrowseProjectId, setManualBrowseProjectId] = useState<string>();
@@ -148,6 +152,24 @@ export default function App() {
 	const [previewTabs, setPreviewTabs] = useState<PreviewTab[]>([]);
 	const [activePreviewId, setActivePreviewId] = useState<string>();
 	const [workbenchRevision, setWorkbenchRevision] = useState(0);
+	const [readingFocused, setReadingFocused] = useState(false);
+	const readingSidebar = useRef(false);
+	const toggleReadingFocus = useCallback(() => {
+		if (readingFocused) { setCodeSidebarOpen(readingSidebar.current); setReadingFocused(false); }
+		else { readingSidebar.current = codeSidebarOpen; setCodeSidebarOpen(false); setReadingFocused(true); }
+	}, [readingFocused, codeSidebarOpen]);
+	useEffect(() => {
+		if (!readingFocused) return;
+		if (codeSidebarOpen) { setReadingFocused(false); return; }
+		const readingTab = previewTabs.find((tab) => tab.id === activePreviewId);
+		if (workspaceMode !== "code" || !["files", "git"].includes(codeTool) || !readingTab || readingTab.mode === "diff") {
+			setCodeSidebarOpen(readingSidebar.current); setReadingFocused(false);
+		}
+	}, [readingFocused, codeSidebarOpen, workspaceMode, codeTool, previewTabs, activePreviewId]);
+	const openDocumentPreview = useCallback((incoming: PreviewTab) => {
+		setPreviewTabs((current) => openPreviewTab(current, incoming).tabs.map((tab) => tab.id === incoming.id ? { ...tab, mode: incoming.mode } : tab));
+		setActivePreviewId(incoming.id);
+	}, []);
 	const gitHistory = useGitHistory(browse.project, workspaceMode === "code" && codeTool === "git-tree", workbenchRevision, (project) => { invalidateProjectFiles(project.id); setWorkbenchRevision((value) => value + 1); });
 	const search = useWebSearch(actions, connected, session.reconnect, session.owner, session.isCurrent);
 	const busy = state.isStreaming || session.pending;
@@ -212,13 +234,13 @@ export default function App() {
 	// Those pages stay editable, but their edits only apply on the next
 	// session, so a busy run is a deferred note rather than a hard lock.
 	const settingsRestrictions = useMemo<SettingsRestrictions>(() => ({
-		websearch: locked ? "正在加载对话，请稍后再试" : undefined,
-		providers: locked || providerConfig.loading ? "正在加载对话或更新配置，请稍后再试" : undefined,
-		archives: locked ? "正在加载对话或切换工作区，请稍后再试" : undefined,
+		websearch: locked ? uiI18n.t("appShell:loadingChat") : undefined,
+		providers: locked || providerConfig.loading ? uiI18n.t("appShell:loadingConfig") : undefined,
+		archives: locked ? uiI18n.t("appShell:loadingWorkspace") : undefined,
 	}), [locked, providerConfig.loading]);
 	const settingsDeferred = useMemo<SettingsDeferred>(() => ({
-		websearch: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
-		providers: busy ? "当前对话运行中，修改将在下次会话生效" : undefined,
+		websearch: busy ? uiI18n.t("appShell:nextSession") : undefined,
+		providers: busy ? uiI18n.t("appShell:nextSession") : undefined,
 	}), [busy]);
 	// Opening from the footer resumes the tab last used, like a desktop preferences window.
 	const lastSettingsCategory = useRef<SettingsCategory>("appearance");
@@ -252,7 +274,7 @@ export default function App() {
 		if (lifecycleLock.current) return;
 		lifecycleLock.current = true; setLifecyclePending(true); setPurgeError(undefined);
 		try { await operation(); }
-		catch (error) { setPurgeError(`浏览器资源处理未完成，已保留对话记录：${String(error)}`); }
+		catch (error) { setPurgeError({ key: "browserCleanup", detail: String(error) }); }
 		finally { lifecycleLock.current = false; setLifecyclePending(false); }
 	};
 	const archiveChat = useCallback(async (id: string) => {
@@ -295,7 +317,7 @@ export default function App() {
 			browserPanel.forget(id);
 			if ((chat.engine ?? "pi") === "pi" && chat.hasMessages && chat.sessionFile) {
 				try { await invoke("delete_session_file", { sessionFile: chat.sessionFile }); }
-				catch (error) { setPurgeError(`永久删除失败：${String(error)}`); return; }
+				catch (error) { setPurgeError({ key: "deleteFailed", detail: String(error) }); return; }
 			}
 			library.deleteChat(id);
 		});
@@ -324,7 +346,7 @@ export default function App() {
 			}
 			// Partial deletion would leave a project pointing at half-removed files,
 			// so the index survives and the user can retry.
-			if (failures.length) { setPurgeError(`永久删除项目未完成，已保留项目与对话索引。${failures.join("；")}`); return; }
+			if (failures.length) { setPurgeError({ key: "deleteProjectFailed", detail: failures.join("; ") }); return; }
 			library.deleteProject(id);
 		});
 	}, [allChats, library, navigationDisabled, pool.canClose]);
@@ -411,7 +433,7 @@ export default function App() {
 
 	const send = async (text: string, images?: ImageAttachment[], delivery?: Delivery) => {
 		if (!activeChat || lifecycleLock.current) return false;
-		if (!isExternalEngine && !providerConfig.fallback && !displayModel) { setModelNotice("请先选择已启用的供应商和模型"); return false; }
+		if (!isExternalEngine && !providerConfig.fallback && !displayModel) { setModelNotice(uiI18n.t("appShell:chooseModel")); return false; }
 		const accepted = await actions.prompt(text, images, delivery);
 		if (accepted && displayModel?.offerId) pendingRecentOffer.current = { id: displayModel.offerId, assistantCount: state.messages.filter((message) => message.role === "assistant").length };
 		if (accepted) library.updateChat(activeChat.id, { updatedAt: Date.now(), harnessLocked: true });
@@ -445,7 +467,7 @@ export default function App() {
 		if (!narrowViewport) setSidebarOpen(true);
 		openProjectPreview(activeProject, path, "file");
 	}, [activeProject, narrowViewport, openProjectPreview]);
-	const resultNavigation = useMemo(() => activeProject ? { root: activeProject.path, label: projectHasGit ? "查看变更" : "查看文件", onOpen: openProjectChanges, onOpenFile: openResultFile } : undefined, [activeProject, projectHasGit, openProjectChanges, openResultFile]);
+	const resultNavigation = useMemo(() => activeProject ? { root: activeProject.path, label: projectHasGit ? uiI18n.t("appShell:viewChanges") : uiI18n.t("appShell:viewFile"), onOpen: openProjectChanges, onOpenFile: openResultFile } : undefined, [activeProject, projectHasGit, openProjectChanges, openResultFile, uiI18n.resolvedLanguage]);
 	const closeProjectPreview = useCallback((id: string) => {
 		const index = previewTabs.findIndex((tab) => tab.id === id);
 		const next = previewTabs.filter((tab) => tab.id !== id);
@@ -458,7 +480,7 @@ export default function App() {
 	// restart a running conversation.
 	const modelContext = useMemo(() => ({
 		permissions: isCodex && state.codexPermissions && session.setPermissionMode && session.refreshPermissions ? { state: state.codexPermissions, cwd: activeProject?.path ?? "", disabled: !connected || busy || !!session.pending || !!state.dialogs?.length || !session.canNavigate(), select: session.setPermissionMode, refresh: session.refreshPermissions, reconnect: session.reconnect } : undefined,
-		harness: activeChat && activeProject ? { engine: activeChat.engine ?? "pi", status: session.loading ? "连接中" : !connected ? "未连接" : state.dialogs?.length ? "等待确认" : busy ? "运行中" : "已连接", locked: isHarnessLocked(activeChat) || state.messages.length > 0, canSelect: !navigationDisabled && !busy && !session.loading && !state.dialogs?.length && session.canNavigate(), catalogError: state.modelCatalogError, refreshModels: session.refreshModels, select: selectHarness, selectModel: actions.setModel, manage: () => openSettings("harness") } : undefined,
+		harness: activeChat && activeProject ? { engine: activeChat.engine ?? "pi", status: session.loading ? uiI18n.t("appShell:connecting") : !connected ? uiI18n.t("appShell:disconnected") : state.dialogs?.length ? uiI18n.t("appShell:awaitingConfirmation") : busy ? uiI18n.t("appShell:running") : uiI18n.t("appShell:connected"), locked: isHarnessLocked(activeChat) || state.messages.length > 0, canSelect: !navigationDisabled && !busy && !session.loading && !state.dialogs?.length && session.canNavigate(), catalogError: state.modelCatalogError, refreshModels: session.refreshModels, select: selectHarness, selectModel: actions.setModel, manage: () => openSettings("harness") } : undefined,
 		configurationHint: session.modelBlocked,
 		models: isExternalEngine ? state.availableModels : displayModels,
 		pricingModels: isExternalEngine ? [] : pricingModels,
@@ -473,23 +495,23 @@ export default function App() {
 	const voyageOpen = workspaceMode === "code" && voyageExpanded && !browserPanel.expanded;
 	const chatHeader = (
 		<header className="chat-header">
-			{activeProject && <Tooltip text={activeProject.name} align="start"><span className="header-project" role="img" aria-label={`所属项目：${activeProject.name}`}><Icon name="folder" size={16} /></span></Tooltip>}
+			{activeProject && <Tooltip text={activeProject.name} align="start"><span className="header-project" role="img" aria-label={uiI18n.t("appShell:project", { name: activeProject.name })}><Icon name="folder" size={16} /></span></Tooltip>}
 			<div className="header-title">
-				<div className="header-title-row"><span title={activeChat ? conversationTooltip(activeChat) : undefined}>{activeChat ? conversationLabel(activeChat) : "新对话"}</span></div>
+				<div className="header-title-row"><span title={activeChat ? conversationTooltip(activeChat) : undefined}>{activeChat ? conversationLabel(activeChat) : uiI18n.t("appShell:newChat")}</span></div>
 			</div>
 			<div className="header-actions">
-				{busy && <span className="working"><span className="dot busy" />{state.isStreaming ? "运行中" : "等待响应"}</span>}
+				{busy && <span className="working"><span className="dot busy" />{state.isStreaming ? uiI18n.t("appShell:running") : uiI18n.t("appShell:waiting")}</span>}
 				{workspaceMode === "code" && activeChat && <>
-					{!isExternalEngine && <Tooltip text="浏览器"><IconButton className="browser-trigger" size="compact" aria-label="浏览器" aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}
-					<Tooltip text="航行台"><IconButton className="voyage-trigger" size="compact" aria-label="航行台" aria-pressed={voyageOpen} onClick={toggleVoyage}><Icon name="gauge" /></IconButton></Tooltip>
+					{!isExternalEngine && <Tooltip text={uiI18n.t("appShell:browser")}><IconButton className="browser-trigger" size="compact" aria-label={uiI18n.t("appShell:browser")} aria-pressed={browserPanel.expanded} onClick={toggleBrowser}><Icon name="globe" /></IconButton></Tooltip>}
+					<Tooltip text={uiI18n.t("appShell:voyage")}><IconButton className="voyage-trigger" size="compact" aria-label={uiI18n.t("appShell:voyage")} aria-pressed={voyageOpen} onClick={toggleVoyage}><Icon name="gauge" /></IconButton></Tooltip>
 				</>}
 			</div>
 		</header>
 	);
 	const workspaceAlerts = <>
-		{retrieval.notice && <div className="workspace-alert" role="status">{retrieval.notice}<Button variant="ghost" onClick={retrieval.closeNotice}>关闭</Button></div>}
-		{library.error && <div className="workspace-alert" role="alert"><span>{library.error}</span><Button variant="ghost" onClick={library.workspace ? library.clearError : () => void library.initialize()} disabled={library.loading}>{library.workspace ? "关闭" : "重试"}</Button></div>}
-		{purgeError && <div className="workspace-alert" role="alert"><span>{purgeError}</span><Button variant="ghost" onClick={() => setPurgeError(undefined)}>关闭</Button></div>}
+		{retrieval.notice && <div className="workspace-alert" role="status">{renderMessage(retrieval.notice)}<Button variant="ghost" onClick={retrieval.closeNotice}>{uiI18n.t("appShell:close")}</Button></div>}
+		{library.error && <div className="workspace-alert" role="alert"><span>{renderMessage(library.error)}</span><Button variant="ghost" onClick={library.workspace ? library.clearError : () => void library.initialize()} disabled={library.loading}>{library.workspace ? uiI18n.t("appShell:close") : uiI18n.t("appShell:retry")}</Button></div>}
+		{purgeError && <div className="workspace-alert" role="alert"><span>{uiI18n.t(`appShell:${purgeError.key}`, { detail: purgeError.detail })}</span><Button variant="ghost" onClick={() => setPurgeError(undefined)}>{uiI18n.t("appShell:close")}</Button></div>}
 	</>;
 
 	// Code and Design mount settings in different shells; both render this one element.
@@ -502,21 +524,21 @@ export default function App() {
 			<TitleBar nav={<TitleBarNav sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((value) => !value)}>{!settingsCategory && <WorkspaceModeSwitcher mode={workspaceMode} onChange={switchWorkspaceMode} />}</TitleBarNav>} />
 			<div className="app-body" style={{ "--sidebar-width": `${shownSidebarWidth}px` } as CSSProperties}>
 			{(!narrowViewport || !sidebarOpen) && <ActivityBar mode={workspaceMode} active={activeTool} panelOpen={sidebarOpen} settingsOpen={!!settingsCategory} onSelect={selectTool} onOpenSettings={() => openSettings()} />}
-			<WorkspaceRoute className="workbench-shell code-workspace" active={workspaceMode === "code"} label="Code 工作区">
-{settingsCategory ? <SidebarPresentation active={!narrowViewport} label="设置分类导航" onClose={() => setSettingsCategory(undefined)}><div className="sidebar settings-sidebar"><div id="settings-sidebar-navigation" /></div></SidebarPresentation> : codeSidebarOpen && !(narrowViewport && (workspaceMode !== "code" || settingsCategory)) && <SidebarPresentation active={workspaceMode === "code"} activityBar={<ActivityBar mode={workspaceMode} active={codeTool} panelOpen={sidebarOpen} onSelect={selectTool} onOpenSettings={() => openSettings()} />} onClose={() => setSidebarOpen(false)}>{codeTool === "chats" ? <Sidebar projects={shownProjects} chats={visibleChats} activeId={activeChat?.id} selectedProjectId={selectedProjectId} disabled={navigationDisabled} runningIds={pool.runningIds} canCloseChat={pool.canClose} navigationDisabled={navigationDisabled} connected={connected} onNewChat={newDraft} statuses={pool.statuses} searchProgress={retrieval.progress} searchQuery={retrieval.query} onSearch={retrieval.setQuery} onSearchMatch={retrieval.openMatch} onSelectChat={selectChat} onSelectProject={selectProject} onAddProject={() => setProjectDialogOpen(true)} onRenameChat={library.renameChat} onRenameProject={library.renameProject} onDeleteChat={deleteArchivedChat} onHideProject={hideProject} onPurgeProject={purgeProject} onArchiveChat={archiveChat} onPurgeChat={purgeChat} onTogglePinChat={(id, pinned) => library.updateChat(id, { pinned })} /> : isFileWorkbenchTab(codeTool) && <ProjectWorkbenchPanel history={<GitBranches key={browse.project?.path} history={gitHistory} onSelect={(reference) => { gitHistory.selectRef(reference); if (narrowViewport) setSidebarOpen(false); }} />} tool={codeTool} onSelectTab={setActiveTool} projects={shownProjects} project={browse.project} following={!browse.manualProjectId} onSelectProject={setManualBrowseProjectId} onFollow={() => setManualBrowseProjectId(undefined)} onAddProject={() => setProjectDialogOpen(true)} onOpen={openProjectPreview} onMutated={() => setWorkbenchRevision((value) => value + 1)} />}</SidebarPresentation>}
-			{workspaceMode === "code" && desktopSidebarOpen && !settingsCategory && <ResizeSeparator label="调整左侧导航宽度" value={shownSidebarWidth} bounds={sidebarBounds} onResize={setSidebarWidthFromDrag} onCommit={commitSidebarWidth} />}
+			<WorkspaceRoute className="workbench-shell code-workspace" active={workspaceMode === "code"} label={uiI18n.t("appShell:codeWorkspace")}>
+{settingsCategory ? <SidebarPresentation active={!narrowViewport} label={uiI18n.t("appShell:settingsNavigation")} onClose={() => setSettingsCategory(undefined)}><div className="sidebar settings-sidebar"><div id="settings-sidebar-navigation" /></div></SidebarPresentation> : codeSidebarOpen && !(narrowViewport && (workspaceMode !== "code" || settingsCategory)) && <SidebarPresentation active={workspaceMode === "code"} activityBar={<ActivityBar mode={workspaceMode} active={codeTool} panelOpen={sidebarOpen} onSelect={selectTool} onOpenSettings={() => openSettings()} />} onClose={() => setSidebarOpen(false)}>{codeTool === "chats" ? <Sidebar projects={shownProjects} chats={visibleChats} activeId={activeChat?.id} selectedProjectId={selectedProjectId} disabled={navigationDisabled} runningIds={pool.runningIds} canCloseChat={pool.canClose} navigationDisabled={navigationDisabled} connected={connected} onNewChat={newDraft} statuses={pool.statuses} searchProgress={retrieval.progress} searchQuery={retrieval.query} onSearch={retrieval.setQuery} onSearchMatch={retrieval.openMatch} onSelectChat={selectChat} onSelectProject={selectProject} onAddProject={() => setProjectDialogOpen(true)} onRenameChat={library.renameChat} onRenameProject={library.renameProject} onDeleteChat={deleteArchivedChat} onHideProject={hideProject} onPurgeProject={purgeProject} onArchiveChat={archiveChat} onPurgeChat={purgeChat} onTogglePinChat={(id, pinned) => library.updateChat(id, { pinned })} /> : isFileWorkbenchTab(codeTool) && <ProjectWorkbenchPanel history={<GitBranches key={browse.project?.path} history={gitHistory} onSelect={(reference) => { gitHistory.selectRef(reference); if (narrowViewport) setSidebarOpen(false); }} />} tool={codeTool} onSelectTab={setActiveTool} projects={shownProjects} project={browse.project} following={!browse.manualProjectId} onSelectProject={setManualBrowseProjectId} onFollow={() => setManualBrowseProjectId(undefined)} onAddProject={() => setProjectDialogOpen(true)} onOpen={openProjectPreview} onMutated={() => setWorkbenchRevision((value) => value + 1)} />}</SidebarPresentation>}
+			{workspaceMode === "code" && desktopSidebarOpen && !settingsCategory && <ResizeSeparator label={uiI18n.t("appShell:resizeNavigation")} value={shownSidebarWidth} bounds={sidebarBounds} onResize={setSidebarWidthFromDrag} onCommit={commitSidebarWidth} />}
 			<ProjectChangesNavigationContext.Provider value={resultNavigation}>
 			<main className={`workspace ${settingsCategory ? "settings-active" : ""}`}>
 				{settingsCategory ? settingsWorkspace : <>
 				<div className={`primary-view ${codeTool !== "chats" ? "preview-hidden" : ""}`}>{<BrowserWorkspace chatId={activeChat?.id} controls={browserPanel} browserActions={browserActions} availableWidth={workspaceWidth} width={browserWidth} onWidth={setBrowserWidth} onWidthCommit={commitBrowserWidth} focusRequest={browserFocus.chatId === activeChat?.id ? browserFocus.version : 0} busy={busy || session.loading} onSettings={() => openSettings("websearch")} onReconnect={session.reconnect}><VoyageWorkspace topBar={<>{chatHeader}{workspaceAlerts}</>} draftTarget={activeChat && activeProject ? { chatId: activeChat.id, cwd: activeProject.path, sessionFile: activeChat.hasMessages ? activeChat.sessionFile : undefined } : undefined} revealMessage={retrieval.reveal} modelNotice={modelNotice} key={`${session.owner.id ?? "loading"}:${session.owner.cwd ?? ""}`} state={displayState} loading={session.loading} connected={connected && !lifecyclePending} pending={session.pending || lifecyclePending} actions={actions} onSend={send} onReconnect={session.reconnect} projectName={activeProject?.name} railWidth={shownVoyageWidth} availableWidth={workspaceWidth} onRailWidth={setVoyageWidthFromDrag} onRailWidthCommit={commitVoyageWidth} expanded={voyageOpen} onToggle={toggleVoyage} /></BrowserWorkspace>}</div>
 				<GitTreeWorkspace key={browse.project?.path} project={browse.project} history={gitHistory} branchesOpen={sidebarOpen} hidden={codeTool !== "git-tree"} onBack={() => setActiveTool("chats")} onBranches={() => setSidebarOpen((value) => !value)} />
 				{/* Keep previews mounted while another tool owns the workspace so returning restores their scroll position. */}
-				{(previewTabs.length > 0 || isFileWorkbenchTab(codeTool)) && <div className={`file-workspace-view ${codeTool !== "files" && codeTool !== "git" ? "preview-hidden" : ""}`}>{activePreviewId ? <ProjectPreview tabs={previewTabs} activeId={activePreviewId} revision={workbenchRevision} onActivate={setActivePreviewId} onClose={closeProjectPreview} onMode={(id, mode) => setPreviewTabs((current) => current.map((tab) => tab.id === id ? { ...tab, mode } : tab))} onBack={() => setActiveTool("chats")} /> : <FileWorkspaceEmpty project={browse.project} tool={codeTool === "git" ? "git" : "files"} />}</div>}
+				{(previewTabs.length > 0 || isFileWorkbenchTab(codeTool)) && <div className={`file-workspace-view ${codeTool !== "files" && codeTool !== "git" ? "preview-hidden" : ""}`}>{activePreviewId ? <ProjectPreview onOpen={openDocumentPreview} focused={readingFocused} onFocusReading={toggleReadingFocus} tabs={previewTabs} activeId={activePreviewId} revision={workbenchRevision} onActivate={setActivePreviewId} onClose={closeProjectPreview} onMode={(id, mode) => setPreviewTabs((current) => current.map((tab) => tab.id === id ? { ...tab, mode } : tab))} onBack={() => setActiveTool("chats")} /> : <FileWorkspaceEmpty project={browse.project} tool={codeTool === "git" ? "git" : "files"} />}</div>}
 			</>}
 			</main>
 			</ProjectChangesNavigationContext.Provider>
 			</WorkspaceRoute>
-			{settingsCategory && workspaceMode === "design" ? <div className="workbench-shell"><SidebarPresentation active={!narrowViewport} label="设置分类导航" onClose={() => setSettingsCategory(undefined)}><div className="sidebar settings-sidebar"><div id="settings-sidebar-navigation" /></div></SidebarPresentation><main className="workspace settings-active">{settingsWorkspace}</main></div> : <DesignWorkspace active={workspaceMode === "design"} kind={generationKind} studio={generationStudio} onKind={(kind) => setActiveTool(kind === "image" ? "image-generation" : "video-generation")} onConfigure={(kind) => openSettings(kind === "image" ? "images" : "videos")} sidebarOpen={designSidebarOpen && !(narrowViewport && !!settingsCategory)} onCloseSidebar={() => setDesignSidebarOpen(false)} sidebarResize={workspaceMode === "design" && desktopSidebarOpen && <ResizeSeparator label="调整设计导航宽度" value={shownSidebarWidth} bounds={sidebarBounds} onResize={setSidebarWidthFromDrag} onCommit={commitSidebarWidth} />} activityBar={<ActivityBar mode="design" active={designTool} panelOpen={designSidebarOpen} onSelect={selectTool} onOpenSettings={() => openSettings()} />} project={activeProject} onOpenCodeFile={(project, path) => { if (activeProject?.id !== project.id) library.selectProject(project.id); setActiveTool("files"); openProjectPreview(project, path, "file"); setCodeSidebarOpen(true); }} />}
+			{settingsCategory && workspaceMode === "design" ? <div className="workbench-shell"><SidebarPresentation active={!narrowViewport} label={uiI18n.t("appShell:settingsNavigation")} onClose={() => setSettingsCategory(undefined)}><div className="sidebar settings-sidebar"><div id="settings-sidebar-navigation" /></div></SidebarPresentation><main className="workspace settings-active">{settingsWorkspace}</main></div> : <DesignWorkspace active={workspaceMode === "design"} kind={generationKind} studio={generationStudio} onKind={(kind) => setActiveTool(kind === "image" ? "image-generation" : "video-generation")} onConfigure={(kind) => openSettings(kind === "image" ? "images" : "videos")} sidebarOpen={designSidebarOpen && !(narrowViewport && !!settingsCategory)} onCloseSidebar={() => setDesignSidebarOpen(false)} sidebarResize={workspaceMode === "design" && desktopSidebarOpen && <ResizeSeparator label={uiI18n.t("appShell:resizeDesign")} value={shownSidebarWidth} bounds={sidebarBounds} onResize={setSidebarWidthFromDrag} onCommit={commitSidebarWidth} />} activityBar={<ActivityBar mode="design" active={designTool} panelOpen={designSidebarOpen} onSelect={selectTool} onOpenSettings={() => openSettings()} />} project={activeProject} onOpenCodeFile={(project, path) => { if (activeProject?.id !== project.id) library.selectProject(project.id); setActiveTool("files"); openProjectPreview(project, path, "file"); setCodeSidebarOpen(true); }} />}
 			</div>
 			{retrieval.historyView && <HistorySearchDialog {...retrieval.historyView} onClose={retrieval.closeHistory} />}
 			{shownProjects.length > MAX_PROJECTS ? <ProjectListLimit projects={shownProjects} onRemove={(ids) => { for (const id of ids) library.hideProject(id); }} /> : projectDialogOpen && <ProjectDialog projects={shownProjects} hidden={hiddenProjects} onAdd={library.addProject} onRestore={library.restoreProject} onClose={() => setProjectDialogOpen(false)} />}

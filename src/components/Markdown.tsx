@@ -1,42 +1,24 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { Children, isValidElement, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import type { PluggableList } from "unified";
-import { highlightCode } from "../chat/highlight";
 import { remarkLooseStrong } from "../chat/remarkLooseStrong";
 import { hostOf, remarkSources } from "../chat/remarkSources";
-import { CopyButton } from "./CopyButton";
+import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { ImagePreview } from "./ImagePreview";
 import { Icon } from "./Icon";
-
-function CodeBlock({ children, streaming }: { children?: ReactNode; streaming: boolean }) {
-	const [expanded, setExpanded] = useState(false);
-	const [wrap, setWrap] = useState(false);
-	const props = isValidElement<{ children?: string; className?: string }>(children) ? children.props : undefined;
-	const code = String(props?.children ?? "").replace(/\n$/, "");
-	const language = props?.className?.replace("language-", "") || "text";
-	const long = code.split("\n").length > 20;
-	// Highlight once the message settles; per-token highlighting would re-tokenize the whole block.
-	const highlighted = useMemo(() => (streaming ? undefined : highlightCode(code, language)), [streaming, code, language]);
-	return <div className="code-block">
-		<div className="code-header"><span>{language}</span><div>
-			<button aria-label="切换代码自动换行" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>换行</button>
-			{long && <button aria-label={expanded ? "折叠代码" : "展开代码"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "折叠" : "展开"}</button>}
-			<CopyButton text={code} label="复制代码" />
-		</div></div>
-		<pre className={`${wrap ? "wrap" : ""} ${long && !expanded ? "collapsed" : ""}`}>{highlighted === undefined ? <code>{code}</code> : <code className="hljs" dangerouslySetInnerHTML={{ __html: highlighted }} />}</pre>
-		{long && !expanded && <button className="code-expand" onClick={() => setExpanded(true)} aria-label="展开完整代码">展开完整代码 · {code.split("\n").length} 行</button>}
-	</div>;
-}
 
 const SOURCES_COLLAPSE_AT = 8;
 const SOURCES_PREVIEW = 5;
 
 /** Sources live under the reply they belong to, so the text being cited stays in view. */
 function SourcesList({ prefix, children }: { prefix: string; children?: ReactNode }) {
+	useTranslation("workspaceContent");
 	const [open, setOpen] = useState(false);
 	const [showAll, setShowAll] = useState(false);
 	const cards = Children.toArray(children);
@@ -45,14 +27,14 @@ function SourcesList({ prefix, children }: { prefix: string; children?: ReactNod
 	const visible = collapsible && !showAll ? cards.slice(0, SOURCES_PREVIEW) : cards;
 	const domains = [...new Set(cards.map((card) => isValidElement<{ href?: string }>(card) && typeof card.props.href === "string" ? siteOf(card.props.href) : "").filter(Boolean))];
 	const preview = domains.slice(0, 2).join("、");
-	const summary = !preview ? `${cards.length} 个网页` : cards.length > 2 || domains.length > 2 ? `${preview} 等 ${cards.length} 个网页` : `${preview} · ${cards.length} 个网页`;
+	const summary = !preview ? uiI18n.t("details:pages", { count: cards.length }) : cards.length > 2 || domains.length > 2 ? uiI18n.t("details:pagesPreview", { preview, count: cards.length }) : uiI18n.t("details:pagesList", { preview, count: cards.length });
 	return <div className="sources-bento">
-		<button type="button" className="sources-pill" aria-expanded={open} aria-controls={listId} aria-label={`${open ? "收起" : "查看"}参考来源，共 ${cards.length} 个网页`} title={domains.join("\n")} onClick={() => setOpen(!open)}>
+		<button type="button" className="sources-pill" aria-expanded={open} aria-controls={listId} aria-label={uiI18n.t("details:toggleSources", { action: open ? uiI18n.t("workspaceContent:collapse") : uiI18n.t("workspaceContent:view"), count: cards.length })} title={domains.join("\n")} onClick={() => setOpen(!open)}>
 			<Icon name="globe" size={14} /><span className="sources-pill-label">{summary}</span><span className="sources-pill-chevron" aria-hidden="true"><Icon name="chevron" size={12} /></span>
 		</button>
-		{open && <div id={listId} className="sources-list" aria-label={`参考来源，共 ${cards.length} 个网页`}>
+		{open && <div id={listId} className="sources-list" aria-label={uiI18n.t("details:sources", { count: cards.length })}>
 			{visible}
-			{collapsible && <button type="button" className="sources-more" onClick={() => setShowAll(!showAll)}>{showAll ? "收起" : `展开全部 ${cards.length} 个`}</button>}
+			{collapsible && <button type="button" className="sources-more" onClick={() => setShowAll(!showAll)}>{showAll ? uiI18n.t("workspaceContent:collapse") : uiI18n.t("details:allSources", { count: cards.length })}</button>}
 		</div>}
 	</div>;
 }
@@ -63,6 +45,7 @@ const POPOVER_WIDTH = 320;
 
 /** A citation previews its source in place: no panel covering the reply. */
 function CitationBadge({ index, url, title, host }: CitationInfo) {
+	useTranslation("workspaceContent");
 	const anchor = useRef<HTMLAnchorElement>(null);
 	const popover = useRef<HTMLDivElement>(null);
 	const timer = useRef<number | undefined>(undefined);
@@ -115,15 +98,15 @@ function CitationBadge({ index, url, title, host }: CitationInfo) {
 	}, [open]);
 	const label = title || host || url;
 	return <>
-		<a ref={anchor} className="citation-badge" href={url} aria-label={`来源 ${index}：${label}`} aria-describedby={open ? popoverId : undefined} aria-expanded={pinned}
+		<a ref={anchor} className="citation-badge" href={url} aria-label={uiI18n.t("details:sourceLabel", { index, label })} aria-describedby={open ? popoverId : undefined} aria-expanded={pinned}
 			onMouseEnter={() => hover(true, 120)} onMouseLeave={() => hover(false, 160)}
 			onFocus={() => hover(true, 0)} onBlur={() => hover(false, 160)}
 			onClick={(event) => { event.preventDefault(); if (pinned) close(); else setPinned(true); }}>{index}</a>
-		{open && placement && createPortal(<div ref={popover} id={popoverId} role="group" aria-label={`来源 ${index}`} className={`citation-popover${placement.above ? " is-above" : ""}`} style={{ left: placement.left, top: placement.top }}
+		{open && placement && createPortal(<div ref={popover} id={popoverId} role="group" aria-label={uiI18n.t("details:source", { index })} className={`citation-popover${placement.above ? " is-above" : ""}`} style={{ left: placement.left, top: placement.top }}
 			onMouseEnter={() => hover(true, 0)} onMouseLeave={() => hover(false, 160)} onFocus={() => hover(true, 0)} onBlur={() => hover(false, 160)}>
 			<div className="citation-popover-title"><span className="citation-popover-index">{index}</span><strong>{label}</strong></div>
 			<span className="citation-popover-url">{url}</span>
-			<button type="button" className="citation-popover-open" onClick={() => { openLink(url); close(); }}><Icon name="link" size={13} /><span>在浏览器打开</span></button>
+			<button type="button" className="citation-popover-open" onClick={() => { openLink(url); close(); }}><Icon name="link" size={13} /><span>{uiI18n.t("workspaceContent:openInBrowser")}</span></button>
 		</div>, document.body)}
 	</>;
 }
@@ -152,10 +135,11 @@ function sourceSummary(url: string) {
 const openLink = (url: string) => void invoke("open_url", { url }).catch((error) => console.error(String(error)));
 
 export const Markdown = memo(function Markdown({ text, streaming = false, replyKey, variant }: { text: string; streaming?: boolean; replyKey?: string; variant?: "user" }) {
+	useTranslation("workspaceContent");
 	const sourcePrefix = `md-${useId().replace(/:/g, "")}`;
 	const plugins = useMemo<PluggableList>(() => [[remarkGfm, { singleTilde: false }], remarkLooseStrong, remarkBreaks, [remarkSources, { enabled: variant !== "user" }]], [variant]);
 	const components = useMemo<Components>(() => ({
-		pre: ({ children }) => <CodeBlock streaming={streaming}>{children}</CodeBlock>,
+		pre: ({ children }) => <MarkdownCodeBlock streaming={streaming}>{children}</MarkdownCodeBlock>,
 		code: ({ children, className }) => <code className={className ?? "inline-code"}>{children}</code>,
 		a: ({ children, href, className, node }) => {
 			const url = typeof href === "string" ? href : undefined;
@@ -185,7 +169,7 @@ export const Markdown = memo(function Markdown({ text, streaming = false, replyK
 			return <a className={bare ? "message-link" : undefined} href={url} title={url} onClick={open}>{children}</a>;
 		},
 		div: ({ children, className }) => className?.includes("sources-bento") ? <SourcesList prefix={sourcePrefix}>{children}</SourcesList> : <div className={className}>{children}</div>,
-		img: ({ src, alt }) => src ? <ImagePreview src={src} alt={alt || "回复中的图片"} /> : null,
+		img: ({ src, alt }) => src ? <ImagePreview src={src} alt={alt || uiI18n.t("workspaceContent:imageInReply")} /> : null,
 		td: ({ children }) => {
 			const label = typeof children === "string" ? children : isValidElement<{ children?: ReactNode }>(children) ? children.props.children : undefined;
 			return <td className={typeof label === "string" && /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(label) ? "table-identifier" : undefined}>{children}</td>;

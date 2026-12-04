@@ -15,6 +15,14 @@
 			});
 			if (document.documentElement.dataset.previewStatic) await import("./preview.css");
 			window.skiffPreview = installMockPi(window, localStorage, fixture);
+			if (new URLSearchParams(location.search).get("document") === "reader") {
+				const { installReaderFixture, readerFiles, diagram } = await import("./markdown-reader.fixture.mjs");
+				installReaderFixture(window, readerFiles, btoa(diagram));
+			}
+			if (new URLSearchParams(location.search).get("document") === "code") {
+				const { installCodeFixture } = await import("./code-reader.fixture.mjs");
+				installCodeFixture(window);
+			}
 			await import("/src/main.tsx");
 			const environment = document.createElement("meta");
 			environment.name = "skiff-preview-environment";
