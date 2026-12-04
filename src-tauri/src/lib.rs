@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod product_error;
 mod crypto;
 mod engine_log;
 mod codex;
@@ -181,10 +182,14 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
 }
 
 #[tauri::command]
-async fn rpc_start(app: AppHandle, state: State<'_, AppState>, options: RpcStartOptions) -> Result<(), String> {
+async fn rpc_start(app: AppHandle, state: State<'_, AppState>, options: RpcStartOptions) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	let sessions = Arc::clone(&state.sessions);
 	tauri::async_runtime::spawn_blocking(move || start_session(app, &sessions, options))
 		.await.map_err(|e| e.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, options: RpcStartOptions) -> Result<(), String> {
@@ -321,10 +326,14 @@ fn start_session(app: AppHandle, sessions: &Mutex<HashMap<String, Proc>>, option
 }
 
 #[tauri::command]
-async fn rpc_send(state: State<'_, AppState>, instance_id: String, message: String) -> Result<(), String> {
+async fn rpc_send(state: State<'_, AppState>, instance_id: String, message: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	let sessions = Arc::clone(&state.sessions);
 	tauri::async_runtime::spawn_blocking(move || send_message(&sessions, &instance_id, &message))
 		.await.map_err(|e| e.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn session_stdin(sessions: &Mutex<HashMap<String, Proc>>, instance_id: &str) -> Result<Arc<Mutex<ChildStdin>>, String> {
@@ -354,10 +363,14 @@ fn send_message(sessions: &Mutex<HashMap<String, Proc>>, instance_id: &str, mess
 }
 
 #[tauri::command]
-async fn rpc_stop(state: State<'_, AppState>, instance_id: String) -> Result<(), String> {
+async fn rpc_stop(state: State<'_, AppState>, instance_id: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	let sessions = Arc::clone(&state.sessions);
 	tauri::async_runtime::spawn_blocking(move || stop_session(&sessions, &instance_id))
 		.await.map_err(|e| e.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn stop_session(sessions: &Mutex<HashMap<String, Proc>>, instance_id: &str) -> Result<(), String> {
@@ -396,7 +409,8 @@ struct ProjectDirectory {
 }
 
 #[tauri::command]
-fn validate_project_directory(path: String) -> Result<ProjectDirectory, String> {
+fn validate_project_directory(path: String) -> std::result::Result<ProjectDirectory, crate::product_error::ProductError> {
+	let result: Result<ProjectDirectory, String> = (|| {
 	let directory = PathBuf::from(path.trim());
 	if !directory.is_absolute() || !directory.is_dir() {
 		return Err("请输入存在的文件夹的绝对路径".to_string());
@@ -415,15 +429,22 @@ fn validate_project_directory(path: String) -> Result<ProjectDirectory, String> 
 		name: canonical.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone()),
 		path,
 	})
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-fn get_workspace_directory() -> Result<ProjectDirectory, String> {
+fn get_workspace_directory() -> std::result::Result<ProjectDirectory, crate::product_error::ProductError> {
+	let result: Result<ProjectDirectory, String> = (|| {
 	let mut directory = std::env::current_dir().map_err(|e| e.to_string())?;
 	if directory.file_name().is_some_and(|n| n == "src-tauri") && directory.join("tauri.conf.json").is_file() {
 		directory.pop();
 	}
-	validate_project_directory(directory.to_string_lossy().to_string())
+	validate_project_directory(directory.to_string_lossy().to_string()).map_err(String::from)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 // --- auth.json reader (mirrors pi-desktop) ---------------------------------
@@ -459,7 +480,8 @@ fn get_pi_agent_dir() -> Option<PathBuf> {
 }
 
 #[tauri::command]
-fn get_pi_auth_status() -> Result<AuthStatus, String> {
+fn get_pi_auth_status() -> std::result::Result<AuthStatus, crate::product_error::ProductError> {
+	let result: Result<AuthStatus, String> = (|| {
 	let agent_dir = get_pi_agent_dir();
 	let auth_path = agent_dir.as_ref().map(|d| d.join("auth.json"));
 	let auth_file_exists = auth_path
@@ -502,6 +524,9 @@ fn get_pi_auth_status() -> Result<AuthStatus, String> {
 		auth_file_exists,
 		configured_providers,
 	})
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[derive(serde::Serialize)]
@@ -561,9 +586,13 @@ enum SystemPromptMessage {
 /// Read the newest system-prompt snapshot from a pi session file (`.jsonl`).
 /// Replay pi's section patches along the latest persisted branch.
 #[tauri::command]
-async fn read_system_prompt(session_path: String) -> Result<SystemPromptSnapshot, String> {
+async fn read_system_prompt(session_path: String) -> std::result::Result<SystemPromptSnapshot, crate::product_error::ProductError> {
+	let result: Result<SystemPromptSnapshot, String> = async {
 	tauri::async_runtime::spawn_blocking(move || read_system_prompt_snapshot(&session_path))
 		.await.map_err(|_| "无法读取系统提示词快照".to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn read_system_prompt_snapshot(session_path: &str) -> Result<SystemPromptSnapshot, String> {
@@ -619,12 +648,16 @@ fn read_system_prompt_snapshot(session_path: &str) -> Result<SystemPromptSnapsho
 /// from the provider editor. Webview navigation would leave the app, so the
 /// shell delegates to the OS instead.
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+fn open_url(url: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let trimmed = url.trim();
 	if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
 		return Err("仅支持 http/https 链接".to_string());
 	}
 	open::that(trimmed).map_err(|e| format!("打开链接失败：{e}"))
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
@@ -637,7 +670,8 @@ fn get_log_dir() -> Option<String> {
 /// the PITREE mark also updates on installed builds, which keep a fixed icon
 /// resource for the taskbar.
 #[tauri::command]
-fn set_taskbar_icon(window: tauri::WebviewWindow, done: bool) -> Result<(), String> {
+fn set_taskbar_icon(window: tauri::WebviewWindow, done: bool) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	#[cfg(not(windows))]
 	{
 		let _ = (window, done);
@@ -676,6 +710,9 @@ fn set_taskbar_icon(window: tauri::WebviewWindow, done: bool) -> Result<(), Stri
 		}
 		Ok(())
 	}
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

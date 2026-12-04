@@ -116,13 +116,21 @@ fn list_assets(dir: &Path) -> Vec<DesignAssetRecord> {
 }
 
 #[tauri::command]
-pub async fn import_design_asset(app: AppHandle, input: ImportInput) -> Result<DesignAssetRecord, String> {
+pub async fn import_design_asset(app: AppHandle, input: ImportInput) -> std::result::Result<DesignAssetRecord, crate::product_error::ProductError> {
+	let result: Result<DesignAssetRecord, String> = async {
 	let dir = super::generation::data_dir(&app)?;
 	tauri::async_runtime::spawn_blocking(move || import_asset(&dir, input)).await.map_err(|_| "无法导入作品")?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn list_design_assets(app: AppHandle) -> Result<Vec<DesignAssetRecord>, String> { Ok(list_assets(&super::generation::data_dir(&app)?)) }
+pub fn list_design_assets(app: AppHandle) -> std::result::Result<Vec<DesignAssetRecord>, crate::product_error::ProductError> {
+	let result: Result<Vec<DesignAssetRecord>, String> = (|| { Ok(list_assets(&super::generation::data_dir(&app)?))
+		})();
+	result.map_err(crate::product_error::ProductError::from)
+}
 
 fn set_removed(dir: &Path, id: &str, removed: bool) -> Result<DesignAssetRecord, String> {
 	let dir = record_dir(dir);
@@ -141,13 +149,21 @@ fn set_canvas(dir: &Path, id: &str, canvas_id: Option<String>) -> Result<DesignA
 }
 
 #[tauri::command]
-pub fn set_design_asset_removed(app: AppHandle, id: String, removed: bool) -> Result<DesignAssetRecord, String> {
+pub fn set_design_asset_removed(app: AppHandle, id: String, removed: bool) -> std::result::Result<DesignAssetRecord, crate::product_error::ProductError> {
+	let result: Result<DesignAssetRecord, String> = (|| {
 	set_removed(&super::generation::data_dir(&app)?, &id, removed)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn set_design_asset_canvas(app: AppHandle, id: String, canvas_id: Option<String>) -> Result<DesignAssetRecord, String> {
+pub fn set_design_asset_canvas(app: AppHandle, id: String, canvas_id: Option<String>) -> std::result::Result<DesignAssetRecord, crate::product_error::ProductError> {
+	let result: Result<DesignAssetRecord, String> = (|| {
 	set_canvas(&super::generation::data_dir(&app)?, &id, canvas_id)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn extension(path: &Path) -> String { path.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase() }
@@ -182,11 +198,15 @@ fn save_to_project(dir: &Path, root: &Path, source: &Path, name: &str) -> Result
 }
 
 #[tauri::command]
-pub async fn save_design_asset_to_project(app: AppHandle, root: String, source: String, name: String) -> Result<String, String> {
+pub async fn save_design_asset_to_project(app: AppHandle, root: String, source: String, name: String) -> std::result::Result<String, crate::product_error::ProductError> {
+	let result: Result<String, String> = async {
 	tauri::async_runtime::spawn_blocking(move || {
 		let root = canonical_root(&root)?;
 		save_to_project(&super::generation::data_dir(&app)?, &root, Path::new(&source), &name)
 	}).await.map_err(|_| "无法保存项目资产")?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]

@@ -17,7 +17,8 @@ pub(crate) fn executable(explicit: Option<&str>) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, instance_id: String, chat_id: String, cwd: String, claude_path: Option<String>) -> Result<String, String> {
+pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, instance_id: String, chat_id: String, cwd: String, claude_path: Option<String>) -> std::result::Result<String, crate::product_error::ProductError> {
+	let result: Result<String, String> = async {
 	let sessions = Arc::clone(&state.sessions);
 	tauri::async_runtime::spawn_blocking(move || {
 		let _start = START_LOCK.lock().map_err(|_| "Claude 启动锁不可用")?;
@@ -67,4 +68,7 @@ pub async fn claude_start(app: tauri::AppHandle, state: State<'_, AppState>, ins
 		sessions.lock().map_err(|_| "进程锁不可用")?.insert(instance_id, Proc { child: Mutex::new(child), stdin, browser_lease: None, codex_chat_id: None, codex_usage: None, claude_chat_id: Some(chat_id) });
 		Ok(cli.to_string_lossy().to_string())
 	}).await.map_err(|_| "Claude 启动失败")?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

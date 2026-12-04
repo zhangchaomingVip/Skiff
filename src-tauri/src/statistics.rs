@@ -88,7 +88,8 @@ struct MediaJob {
 pub struct Statistics { sessions: Vec<Session>, skipped_sessions: usize, images: Vec<MediaJob>, videos: Vec<MediaJob>, skipped_media: usize, codex_turns: Vec<crate::codex_usage::TurnUsage> }
 
 #[tauri::command]
-pub async fn read_session_statistics(app: tauri::AppHandle, targets: Vec<Target>, codex_targets: Option<Vec<crate::codex_usage::Target>>) -> Result<Statistics, String> {
+pub async fn read_session_statistics(app: tauri::AppHandle, targets: Vec<Target>, codex_targets: Option<Vec<crate::codex_usage::Target>>) -> std::result::Result<Statistics, crate::product_error::ProductError> {
+	let result: Result<Statistics, String> = async {
 	let codex_targets = codex_targets.unwrap_or_default();
 	if targets.len() + codex_targets.len() > 10000 { return Err("会话索引过大".into()); }
 	let root = crate::get_pi_agent_dir().map(|root| root.join("sessions"));
@@ -101,6 +102,9 @@ pub async fn read_session_statistics(app: tauri::AppHandle, targets: Vec<Target>
 		result
 	})
 		.await.map_err(|_| "无法读取会话统计".into())
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn read_statistics(root: Option<&Path>, generation: Option<&Path>, targets: Vec<Target>) -> Statistics {

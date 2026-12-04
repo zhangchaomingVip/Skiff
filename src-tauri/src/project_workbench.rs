@@ -221,7 +221,8 @@ fn reveal_in_explorer(target: &Path, select: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn reveal_project_file(root: String, path: String) -> Result<(), String> {
+pub async fn reveal_project_file(root: String, path: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	tauri::async_runtime::spawn_blocking(move || {
 		let root = canonical_root(&root)?;
 		let (target, select) = reveal_target(&root, &path)?;
@@ -240,10 +241,14 @@ pub async fn reveal_project_file(root: String, path: String) -> Result<(), Strin
 		}
 		Ok(())
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn list_project_directory(root: String, path: String) -> Result<DirectoryPage, String> {
+pub async fn list_project_directory(root: String, path: String) -> std::result::Result<DirectoryPage, crate::product_error::ProductError> {
+	let result: Result<DirectoryPage, String> = async {
 	tauri::async_runtime::spawn_blocking(move || {
 		let root = canonical_root(&root)?;
 		let (directory, relative) = project_path(&root, &path, true)?;
@@ -270,6 +275,9 @@ pub async fn list_project_directory(root: String, path: String) -> Result<Direct
 		entries.truncate(DIRECTORY_LIMIT);
 		Ok(DirectoryPage { path: normalized_relative(&relative), entries, truncated })
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn fingerprint(metadata: &fs::Metadata) -> String {
@@ -296,7 +304,8 @@ fn image_mime_type(path: &Path, bytes: &[u8]) -> Option<&'static str> {
 }
 
 #[tauri::command]
-pub async fn read_project_file(root: String, path: String) -> Result<FilePreview, String> {
+pub async fn read_project_file(root: String, path: String) -> std::result::Result<FilePreview, crate::product_error::ProductError> {
+	let result: Result<FilePreview, String> = async {
 	tauri::async_runtime::spawn_blocking(move || {
 		let root = canonical_root(&root)?;
 		let (file, relative) = project_path(&root, &path, true)?;
@@ -320,6 +329,9 @@ pub async fn read_project_file(root: String, path: String) -> Result<FilePreview
 		let content = String::from_utf8(bytes).map_err(|_| "文件不是 UTF-8 文本，无法安全预览".to_string())?;
 		Ok(FilePreview { path: normalized_relative(&relative), kind: "text", content: Some(content), mime_type: None, size: metadata.len(), modified_ms, version })
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn git_command(repo: &Path) -> Command {
@@ -500,8 +512,12 @@ fn read_status(root: &Path) -> Result<GitStatus, String> {
 }
 
 #[tauri::command]
-pub async fn get_project_git_status(root: String) -> Result<GitStatus, String> {
+pub async fn get_project_git_status(root: String) -> std::result::Result<GitStatus, crate::product_error::ProductError> {
+	let result: Result<GitStatus, String> = async {
 	tauri::async_runtime::spawn_blocking(move || read_status(&canonical_root(&root)?)).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn repo_path(root: &Path, repo: &Path, value: &str) -> Result<String, String> {
@@ -522,8 +538,12 @@ fn validate_paths(root: &Path, repo: &Path, paths: &[String]) -> Result<Vec<Stri
 }
 
 #[tauri::command]
-pub async fn get_project_git_diff(root: String, path: String) -> Result<DiffPreview, String> {
+pub async fn get_project_git_diff(root: String, path: String) -> std::result::Result<DiffPreview, crate::product_error::ProductError> {
+	let result: Result<DiffPreview, String> = async {
 	tauri::async_runtime::spawn_blocking(move || read_diff(&canonical_root(&root)?, path)).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn read_diff(root: &Path, path: String) -> Result<DiffPreview, String> {
@@ -640,7 +660,8 @@ fn commit_selected(root: &Path, paths: &[String], message: &str, expected: &str,
 }
 
 #[tauri::command]
-pub async fn commit_project_files(state: tauri::State<'_, WorkbenchState>, root: String, paths: Vec<String>, message: String, expected_version: String, push: Option<bool>, on_progress: tauri::ipc::Channel<GitCommitProgress>) -> Result<GitWriteResult, String> {
+pub async fn commit_project_files(state: tauri::State<'_, WorkbenchState>, root: String, paths: Vec<String>, message: String, expected_version: String, push: Option<bool>, on_progress: tauri::ipc::Channel<GitCommitProgress>) -> std::result::Result<GitWriteResult, crate::product_error::ProductError> {
+	let result: Result<GitWriteResult, String> = async {
 	let lock = Arc::clone(&state.inner().write_lock);
 	tauri::async_runtime::spawn_blocking(move || {
 		let _guard = lock.lock().map_err(|_| "Git 写入锁不可用".to_string())?;
@@ -649,6 +670,9 @@ pub async fn commit_project_files(state: tauri::State<'_, WorkbenchState>, root:
 		if push.unwrap_or(false) { push::commit_and_push(&root, &paths, &message, &expected_version, &progress) }
 		else { commit_selected(&root, &paths, &message, &expected_version, &progress) }
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn rollback_selected(root: &Path, paths: &[String], expected: &str) -> Result<GitWriteResult, String> {
@@ -670,12 +694,16 @@ fn rollback_selected(root: &Path, paths: &[String], expected: &str) -> Result<Gi
 }
 
 #[tauri::command]
-pub async fn rollback_project_files(state: tauri::State<'_, WorkbenchState>, root: String, paths: Vec<String>, expected_version: String) -> Result<GitWriteResult, String> {
+pub async fn rollback_project_files(state: tauri::State<'_, WorkbenchState>, root: String, paths: Vec<String>, expected_version: String) -> std::result::Result<GitWriteResult, crate::product_error::ProductError> {
+	let result: Result<GitWriteResult, String> = async {
 	let lock = Arc::clone(&state.inner().write_lock);
 	tauri::async_runtime::spawn_blocking(move || {
 		let _guard = lock.lock().map_err(|_| "Git 写入锁不可用".to_string())?;
 		rollback_selected(&canonical_root(&root)?, &paths, &expected_version)
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]

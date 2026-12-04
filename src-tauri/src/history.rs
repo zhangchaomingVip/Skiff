@@ -16,17 +16,25 @@ pub struct HistoryMessage { entry_id: String, role: String, text: String, timest
 pub struct HistoryProjection { version: String, messages: Vec<HistoryMessage>, unchanged: bool }
 
 #[tauri::command]
-pub fn set_history_workspace(state: tauri::State<'_, HistoryWorkspace>, targets: Vec<HistoryTarget>) -> Result<(), String> {
+pub fn set_history_workspace(state: tauri::State<'_, HistoryWorkspace>, targets: Vec<HistoryTarget>) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	if targets.len() > 10000 { return Err("会话索引过大".into()); }
 	*state.0.lock().map_err(|_| "历史索引不可用")? = targets.into_iter().map(|target| (target.chat_id.clone(), target)).collect();
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn read_session_history(state: tauri::State<'_, HistoryWorkspace>, chat_id: String, session_file: String, known_version: Option<String>) -> Result<HistoryProjection, String> {
+pub async fn read_session_history(state: tauri::State<'_, HistoryWorkspace>, chat_id: String, session_file: String, known_version: Option<String>) -> std::result::Result<HistoryProjection, crate::product_error::ProductError> {
+	let result: Result<HistoryProjection, String> = async {
 	let target = state.0.lock().map_err(|_| "历史索引不可用")?.get(&chat_id).filter(|target| target.session_file == session_file).cloned().ok_or("会话不在当前工作区索引中")?;
 	let root = crate::get_pi_agent_dir().ok_or("无法定位 pi 数据目录")?.join("sessions");
 	tauri::async_runtime::spawn_blocking(move || read_history(&root, &target, known_version.as_deref())).await.map_err(|_| "历史读取任务失败")?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Permanently removes one pi session file. There is no trash or undo, so the
@@ -34,9 +42,13 @@ pub async fn read_session_history(state: tauri::State<'_, HistoryWorkspace>, cha
 /// shape pi writes; anything else (relative escapes, symlinks, folders) is
 /// rejected before touching the disk.
 #[tauri::command]
-pub fn delete_session_file(session_file: String) -> Result<(), String> {
+pub fn delete_session_file(session_file: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let root = crate::get_pi_agent_dir().ok_or("无法定位 pi 数据目录")?.join("sessions");
 	purge_session_file(&root, &session_file)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn purge_session_file(root: &Path, session_file: &str) -> Result<(), String> {

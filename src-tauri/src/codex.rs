@@ -23,13 +23,18 @@ pub(crate) fn command(explicit: Option<&str>) -> Result<Command, String> {
 }
 
 #[tauri::command]
-pub async fn codex_status(codex_path: Option<String>) -> Result<String, String> {
+pub async fn codex_status(codex_path: Option<String>) -> std::result::Result<String, crate::product_error::ProductError> {
+	let result: Result<String, String> = async {
 	let status = crate::harness::harness_status(crate::harness::HarnessKind::Codex, codex_path).await?;
 	Ok(status.version)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn codex_start(app: tauri::AppHandle, state: State<'_, AppState>, instance_id: String, chat_id: Option<String>, cwd: String, codex_path: Option<String>) -> Result<(), String> {
+pub async fn codex_start(app: tauri::AppHandle, state: State<'_, AppState>, instance_id: String, chat_id: Option<String>, cwd: String, codex_path: Option<String>) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	let sessions = Arc::clone(&state.sessions);
 	tauri::async_runtime::spawn_blocking(move || {
 		let _start = START_LOCK.lock().map_err(|_| "启动锁不可用")?;
@@ -71,4 +76,7 @@ pub async fn codex_start(app: tauri::AppHandle, state: State<'_, AppState>, inst
 		if let Some(previous) = previous { crate::terminate_process(previous)?; }
 		Ok(())
 	}).await.map_err(|e| e.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

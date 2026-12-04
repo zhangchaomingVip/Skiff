@@ -840,16 +840,24 @@ pub fn batch_relays_in(dir: &Path, relay_ids: &[String], operation: &str, expect
 }
 
 #[tauri::command]
-pub fn preview_relay_batch(relay_ids: Vec<String>) -> Result<RelayBatchPreview, String> {
+pub fn preview_relay_batch(relay_ids: Vec<String>) -> std::result::Result<RelayBatchPreview, crate::product_error::ProductError> {
+	let result: Result<RelayBatchPreview, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	relay_batch_preview(&load_plain(&agent_dir()?)?, &relay_ids)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn batch_relays(app: tauri::AppHandle, relay_ids: Vec<String>, operation: String, expected_token: String) -> Result<ProvidersConfig, String> {
+pub fn batch_relays(app: tauri::AppHandle, relay_ids: Vec<String>, operation: String, expected_token: String) -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	if operation == "delete" { super::service_connection::ensure_unused(&super::generation::data_dir(&app)?, &relay_ids)?; }
 	batch_relays_in(&agent_dir()?, &relay_ids, &operation, &expected_token)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn upsert_relay(config: &mut ProvidersConfig, relay: RelaySpec) {
@@ -895,47 +903,71 @@ fn agent_dir() -> Result<std::path::PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn list_providers() -> Result<ProvidersConfig, String> {
+pub fn list_providers() -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	load_plain(&agent_dir()?)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn list_model_runtime() -> Result<Vec<RuntimeOffer>, String> {
+pub fn list_model_runtime() -> std::result::Result<Vec<RuntimeOffer>, crate::product_error::ProductError> {
+	let result: Result<Vec<RuntimeOffer>, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	Ok(runtime_offers(&load_plain(&agent_dir()?)?))
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> Result<ProvidersConfig, String> {
+pub fn save_relay(relay: RelaySpec, test_request_ids: Option<Vec<String>>) -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = agent_dir()?;
 	let name = relay.name.trim().to_lowercase();
 	let config = provider_models::save_relay_in(&dir, relay)?;
 	if let Some(saved) = config.relays.iter().find(|relay| relay.name.to_lowercase() == name) { crate::settings_metadata::promote(&dir, &config, &saved.id, &test_request_ids.unwrap_or_default()); }
 	Ok(config)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn delete_relay(app: tauri::AppHandle, relay_id: String) -> Result<ProvidersConfig, String> {
+pub fn delete_relay(app: tauri::AppHandle, relay_id: String) -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	super::service_connection::ensure_unused(&super::generation::data_dir(&app)?, std::slice::from_ref(&relay_id))?;
 	delete_relay_in(&agent_dir()?, &relay_id)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn set_relay_enabled(relay_id: String, enabled: bool) -> Result<ProvidersConfig, String> {
+pub fn set_relay_enabled(relay_id: String, enabled: bool) -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	set_relay_enabled_in(&agent_dir()?, &relay_id, enabled)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn set_usd_cny_rate(rate: f64) -> Result<ProvidersConfig, String> {
+pub fn set_usd_cny_rate(rate: f64) -> std::result::Result<ProvidersConfig, crate::product_error::ProductError> {
+	let result: Result<ProvidersConfig, String> = (|| {
 	if !rate.is_finite() || !(0.01..=100.0).contains(&rate) {
 		return Err("汇率必须在 0.01 到 100 之间".into());
 	}
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	set_usd_cny_rate_in(&agent_dir()?, rate)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]
@@ -1126,19 +1158,28 @@ mod tests {
 	}
 
 #[tauri::command]
-pub async fn fetch_public_catalog(refresh: Option<bool>) -> Result<providers::CatalogResponse, String> {
+pub async fn fetch_public_catalog(refresh: Option<bool>) -> std::result::Result<providers::CatalogResponse, crate::product_error::ProductError> {
+	let result: Result<providers::CatalogResponse, String> = async {
 	providers::public_catalog(&agent_dir()?, refresh.unwrap_or(false)).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 ///模型发现按供应商协议选择接口：OpenAI 兼容 `/models`、Anthropic `/models` 或 Google `models`。
 #[tauri::command]
-pub async fn discover_relay_models(base_url: String, api_key: String, protocol: Option<String>) -> Result<Vec<providers::DiscoveredModel>, String> {
+pub async fn discover_relay_models(base_url: String, api_key: String, protocol: Option<String>) -> std::result::Result<Vec<providers::DiscoveredModel>, crate::product_error::ProductError> {
+	let result: Result<Vec<providers::DiscoveredModel>, String> = async {
 	providers::discover(&base_url, &api_key, protocol.as_deref()).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Measures the model-list HTTP round trip without making a generation request.
 #[tauri::command]
-pub async fn probe_relay_endpoint(base_url: String, api_key: String, protocol: Option<String>) -> Result<TestResult, String> {
+pub async fn probe_relay_endpoint(base_url: String, api_key: String, protocol: Option<String>) -> std::result::Result<TestResult, crate::product_error::ProductError> {
+	let result: Result<TestResult, String> = async {
 	let mut base = validate_base_url(&base_url)?;
 	let key = validate_api_key(&api_key)?;
 	let protocol = normalize_protocol(protocol.as_deref());
@@ -1176,6 +1217,9 @@ pub async fn probe_relay_endpoint(base_url: String, api_key: String, protocol: O
 		}
 		Err(error) => TestResult { ok: false, latency_ms, status: None, error: Some(if error.is_timeout() { "连接超时".into() } else { "连接失败，请检查地址和网络".into() }) },
 	})
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// 各家族官方模型页（6h 缓存），由前端解析出最新在售模型；失败回退过期缓存。
@@ -1183,14 +1227,22 @@ pub async fn probe_relay_endpoint(base_url: String, api_key: String, protocol: O
 
 /// 抓取用户提供的公开模型定价页，由前端解析出模型与价格。
 #[tauri::command]
-pub async fn fetch_pricing_page(url: String) -> Result<providers::FetchedPage, String> {
+pub async fn fetch_pricing_page(url: String) -> std::result::Result<providers::FetchedPage, crate::product_error::ProductError> {
+	let result: Result<providers::FetchedPage, String> = async {
 	providers::fetch_pricing_page(&url).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// 截图识别导入：把图片与识别指令发给中转的视觉模型，返回原文与用量。
 #[tauri::command]
-pub async fn extract_pricing_table(base_url: String, api_key: String, model_id: String, instruction: String, images: Vec<String>) -> Result<providers::ExtractedTable, String> {
+pub async fn extract_pricing_table(base_url: String, api_key: String, model_id: String, instruction: String, images: Vec<String>) -> std::result::Result<providers::ExtractedTable, crate::product_error::ProductError> {
+	let result: Result<providers::ExtractedTable, String> = async {
 	providers::extract_pricing_table(&base_url, &api_key, &model_id, &instruction, &images).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[derive(Default)]
@@ -1207,20 +1259,28 @@ fn provider_test_requests() -> &'static Mutex<ProviderTestRequests> {
 
 /// Dropping the request future closes an in-flight HTTP request, including body reads.
 #[tauri::command]
-pub fn cancel_provider_test(request_id: String) -> Result<(), String> {
+pub fn cancel_provider_test(request_id: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	if request_id.is_empty() || request_id.len() > 128 { return Err("测试请求标识无效".into()); }
 	let mut requests = provider_test_requests().lock().map_err(|_| "无法停止测试")?;
 	requests.cancelled.retain(|_, time| time.elapsed().as_secs() < 60);
 	if let Some(sender) = requests.running.get(&request_id) { let _ = sender.try_send(()); }
 	else { requests.cancelled.insert(request_id, std::time::Instant::now()); }
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// A short completion must contain a real model reply to pass.
 #[tauri::command]
-pub async fn test_settings_connection(relay: RelaySpec, model_id: String, request_id: String, draft: bool) -> Result<TestResult, String> {
+pub async fn test_settings_connection(relay: RelaySpec, model_id: String, request_id: String, draft: bool) -> std::result::Result<TestResult, crate::product_error::ProductError> {
+	let result: Result<TestResult, String> = async {
 	let dir = agent_dir()?;
 	test_settings_connection_in(&dir, relay, model_id, request_id, draft).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 async fn test_settings_connection_in(dir: &Path, relay: RelaySpec, model_id: String, request_id: String, draft: bool) -> Result<TestResult, String> {
@@ -1236,7 +1296,8 @@ async fn test_settings_connection_in(dir: &Path, relay: RelaySpec, model_id: Str
 /// A short completion must contain a real model reply to pass.
 /// `protocol` selects the request shape; absent means OpenAI Chat Completions.
 #[tauri::command]
-pub async fn test_provider_connection(base_url: String, api_key: String, model_id: String, protocol: Option<String>, timeout_seconds: Option<u64>, request_id: Option<String>) -> Result<TestResult, String> {
+pub async fn test_provider_connection(base_url: String, api_key: String, model_id: String, protocol: Option<String>, timeout_seconds: Option<u64>, request_id: Option<String>) -> std::result::Result<TestResult, crate::product_error::ProductError> {
+	let result: Result<TestResult, String> = async {
 	let protocol = normalize_protocol(protocol.as_deref());
 	let Some(request_id) = request_id else {
 		return run_provider_test(base_url, api_key, model_id, protocol, timeout_seconds).await;
@@ -1257,6 +1318,9 @@ pub async fn test_provider_connection(base_url: String, api_key: String, model_i
 	}).await;
 	if let Ok(mut requests) = provider_test_requests().lock() { requests.running.remove(&request_id); }
 	result
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// The request a protocol's connection test sends: endpoint, JSON body and the
@@ -1468,7 +1532,7 @@ async fn read_provider_test_response(mut response: reqwest::Response, started: &
 /// the conversation excerpt, and caps the reply at title length.
 fn title_request(protocol: &str, base: &str, key: &str, model: &str, prompt: &str) -> (String, Value, &'static str) {
 	const MAX_TOKENS: u32 = 64;
-	const SYSTEM: &str = "你是会话标题生成器。为给定的对话生成一个简短标题：不超过 15 个字，概括对话主题，只输出标题本身，不要引号、书名号或任何解释，使用与用户相同的语言。";
+	const SYSTEM: &str = "你是会话标题生成器。为给定的对话生成一个简短标题：中文不超过 15 个字；英文使用 3–6 个单词，尽量不超过 40 个字符，概括对话主题，只输出标题本身，不要引号、书名号或任何解释，使用与用户相同的语言。";
 	match protocol {
 		"anthropic" => (anthropic_messages_url(base), json!({
 			"model": model, "max_tokens": MAX_TOKENS, "system": SYSTEM,
@@ -1526,7 +1590,8 @@ fn title_reply_text(protocol: &str, bytes: &[u8]) -> Result<String, String> {
 /// and its key decrypted in place, so the credential never crosses IPC for
 /// this call. Failures surface as errors and the caller tries its backup.
 #[tauri::command]
-pub async fn generate_chat_title(relay_id: String, model_id: String, prompt: String) -> Result<String, String> {
+pub async fn generate_chat_title(relay_id: String, model_id: String, prompt: String) -> std::result::Result<String, crate::product_error::ProductError> {
+	let result: Result<String, String> = async {
 	let dir = agent_dir()?;
 	let config = { let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?; load_plain(&dir)? };
 	let relay = config.relays.iter().find(|relay| relay.id == relay_id && relay.enabled).ok_or("标题模型所属的供应商不存在或已停用")?;
@@ -1563,6 +1628,9 @@ pub async fn generate_chat_title(relay_id: String, model_id: String, prompt: Str
 		return Err(summarize(&body.replace(&key, "[密钥已隐藏]")));
 	}
 	title_reply_text(&protocol, &bytes)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Short, log-safe excerpt of a provider error body.
@@ -1768,7 +1836,7 @@ mod connection_test_tests {
 		let result = done_rx.recv_timeout(Duration::from_secs(2));
 		let _ = release_tx.send(());
 		server.join().unwrap();
-		assert_eq!(result.unwrap().err().unwrap(), "测试已停止");
+		assert_eq!(result.unwrap().err().unwrap().to_string(), "测试已停止");
 		assert!(stopped.elapsed() < Duration::from_secs(2));
 		assert!(!provider_test_requests().lock().unwrap().running.contains_key(&request_id));
 	}
@@ -1784,7 +1852,7 @@ mod connection_test_tests {
 		let request_id = "cancel-before-start".to_string();
 		cancel_provider_test(request_id.clone()).unwrap();
 		let result = tauri::async_runtime::block_on(test_provider_connection("http://127.0.0.1:1/v1".into(), "test-key".into(), "test-model".into(), None, Some(60), Some(request_id)));
-		assert_eq!(result.err().unwrap(), "测试已停止");
+		assert_eq!(result.err().unwrap().to_string(), "测试已停止");
 	}
 
 	#[test]

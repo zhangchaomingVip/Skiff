@@ -140,10 +140,14 @@ pub fn record_response(dir: &Path, config: &ProvidersConfig, event: &serde_json:
 }
 
 #[tauri::command]
-pub fn list_settings_metadata() -> Result<MetadataView, String> {
+pub fn list_settings_metadata() -> std::result::Result<MetadataView, crate::product_error::ProductError> {
+	let result: Result<MetadataView, String> = (|| {
 	let _guard = providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = crate::get_pi_agent_dir().ok_or("无法确定 pi 配置目录")?;
 	Ok(query(&dir, &crate::provider_config::load_plain(&dir)?))
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]

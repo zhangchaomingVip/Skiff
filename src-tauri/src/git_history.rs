@@ -157,16 +157,28 @@ fn commit_diff(root: &Path, hash: &str, path: &str) -> Result<DiffPreview, Strin
 }
 
 #[tauri::command]
-pub async fn get_project_git_history(root: String, reference: Option<String>, limit: usize) -> Result<GitHistory, String> {
+pub async fn get_project_git_history(root: String, reference: Option<String>, limit: usize) -> std::result::Result<GitHistory, crate::product_error::ProductError> {
+	let result: Result<GitHistory, String> = async {
 	tauri::async_runtime::spawn_blocking(move || history(&canonical_root(&root)?, reference.as_deref(), limit)).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn get_project_git_commit(root: String, hash: String) -> Result<CommitDetail, String> {
+pub async fn get_project_git_commit(root: String, hash: String) -> std::result::Result<CommitDetail, crate::product_error::ProductError> {
+	let result: Result<CommitDetail, String> = async {
 	tauri::async_runtime::spawn_blocking(move || commit_detail(&canonical_root(&root)?, &hash)).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn get_project_git_commit_diff(root: String, hash: String, path: String) -> Result<DiffPreview, String> {
+pub async fn get_project_git_commit_diff(root: String, hash: String, path: String) -> std::result::Result<DiffPreview, crate::product_error::ProductError> {
+	let result: Result<DiffPreview, String> = async {
 	tauri::async_runtime::spawn_blocking(move || commit_diff(&canonical_root(&root)?, &hash, &path)).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

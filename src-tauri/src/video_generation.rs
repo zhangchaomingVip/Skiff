@@ -114,19 +114,28 @@ pub(crate) fn referenced_services(dir: &Path, ids: &[String]) -> Result<Vec<Stri
 	Ok(read_config(dir)?.services.into_iter().filter(|s| s.relay_id.as_ref().is_some_and(|id| ids.contains(id))).map(|s| format!("视频服务「{}」", s.name)).collect())
 }
 #[tauri::command]
-pub fn get_video_generation_config(app: AppHandle, state: State<'_, VideoState>) -> Result<ConfigView, String> {
+pub fn get_video_generation_config(app: AppHandle, state: State<'_, VideoState>) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	Ok(read_config(&super::generation::data_dir(&app)?)?.view())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
-pub fn save_video_generation_service(app: AppHandle, state: State<'_, VideoState>, input: ServiceInput) -> Result<ConfigView, String> {
+pub fn save_video_generation_service(app: AppHandle, state: State<'_, VideoState>, input: ServiceInput) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	save_service(&super::generation::data_dir(&app)?, input)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
-pub fn delete_video_generation_service(app: AppHandle, state: State<'_, VideoState>, id: String) -> Result<ConfigView, String> {
+pub fn delete_video_generation_service(app: AppHandle, state: State<'_, VideoState>, id: String) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let dir = super::generation::data_dir(&app)?;
@@ -135,6 +144,9 @@ pub fn delete_video_generation_service(app: AppHandle, state: State<'_, VideoSta
 	if config.default_service_id == id { config.default_service_id = config.services.first().map(|s| s.id.clone()).unwrap_or_default(); }
 	write_json(&dir.join("video-config.json"), &config)?;
 	Ok(config.view())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -181,7 +193,8 @@ fn credentials_in(dir: &Path, job: &VideoJob, agent_dir: Option<&Path>) -> Resul
 	Ok(connection.api_key)
 }
 #[tauri::command]
-pub fn list_video_generation_jobs(app: AppHandle, state: State<'_, VideoState>) -> Result<Vec<VideoJob>, String> {
+pub fn list_video_generation_jobs(app: AppHandle, state: State<'_, VideoState>) -> std::result::Result<Vec<VideoJob>, crate::product_error::ProductError> {
+	let result: Result<Vec<VideoJob>, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
@@ -200,6 +213,9 @@ pub fn list_video_generation_jobs(app: AppHandle, state: State<'_, VideoState>) 
 		}
 	}
 	Ok(jobs)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -241,16 +257,21 @@ fn prepare_in(dir: &Path, input: GenerateInput, agent_dir: Option<&Path>) -> Res
 	Ok((job, key, true))
 }
 #[tauri::command]
-pub fn start_video_generation(app: AppHandle, state: State<'_, VideoState>, input: GenerateInput) -> Result<VideoJob, String> {
+pub fn start_video_generation(app: AppHandle, state: State<'_, VideoState>, input: GenerateInput) -> std::result::Result<VideoJob, crate::product_error::ProductError> {
+	let result: Result<VideoJob, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let (job, key, created) = prepare(&dir, input)?;
 	if created { launch(&dir, job.clone(), key, &state.active, &mut active, true); }
 	Ok(job)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
-pub fn control_video_generation(app: AppHandle, state: State<'_, VideoState>, id: String, action: String) -> Result<(), String> {
+pub fn control_video_generation(app: AppHandle, state: State<'_, VideoState>, id: String, action: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut active = state.active.lock().map_err(|_| "视频状态不可用")?;
@@ -270,6 +291,9 @@ pub fn control_video_generation(app: AppHandle, state: State<'_, VideoState>, id
 		job.status = "abandoned".into(); job.message = Some("已结束本地跟踪；服务端可能继续生成并计费。".into()); job.save(&dir)?;
 	} else { return Err("未知的视频任务操作".into()); }
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 fn launch(dir: &Path, mut job: VideoJob, key: String, shared: &Active, active: &mut HashMap<String, watch::Sender<bool>>, create: bool) {
 	let (sender, mut cancel) = watch::channel(false);
@@ -474,29 +498,41 @@ fn asset_path(dir: &Path, id: &str) -> Result<PathBuf, String> {
 	if !path.is_file() { return Err("视频文件不存在，可检查作品目录".into()); } Ok(path)
 }
 #[tauri::command]
-pub fn reveal_video_generation_asset(app: AppHandle, id: String) -> Result<(), String> {
+pub fn reveal_video_generation_asset(app: AppHandle, id: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let path = asset_path(&super::generation::data_dir(&app)?, &id)?;
 	#[cfg(windows)] { use std::os::windows::process::CommandExt; std::process::Command::new("explorer.exe").arg(format!("/select,{}", path.display())).creation_flags(0x08000000).spawn().map_err(|_| "无法打开视频所在目录")?; }
 	#[cfg(not(windows))] { open::that(path.parent().unwrap()).map_err(|_| "无法打开视频所在目录")?; }
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 /// Moves a finished video to another design canvas; an empty id means ungrouped.
 #[tauri::command]
-pub fn set_video_generation_canvas(app: AppHandle, state: State<'_, VideoState>, id: String, canvas_id: Option<String>) -> Result<VideoJob, String> {
+pub fn set_video_generation_canvas(app: AppHandle, state: State<'_, VideoState>, id: String, canvas_id: Option<String>) -> std::result::Result<VideoJob, crate::product_error::ProductError> {
+	let result: Result<VideoJob, String> = (|| {
 	let _guard = state.active.lock().map_err(|_| "视频状态不可用")?;
 	let dir = super::generation::data_dir(&app)?;
 	let mut job = read_job(&dir, &id)?;
 	job.canvas_id = canvas_id.filter(|value| !value.trim().is_empty());
 	job.save(&dir)?;
 	Ok(job)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
-pub async fn export_video_generation_asset(app: AppHandle, id: String) -> Result<bool, String> {
+pub async fn export_video_generation_asset(app: AppHandle, id: String, ui_language: Option<String>) -> std::result::Result<bool, crate::product_error::ProductError> {
+	let result: Result<bool, String> = async {
 	use tauri_plugin_dialog::DialogExt;
 	let path = asset_path(&super::generation::data_dir(&app)?, &id)?;
 	let (sender, receiver) = tokio::sync::oneshot::channel();
-	app.dialog().file().add_filter("MP4 视频", &["mp4"]).set_file_name(format!("skiff-{id}.mp4")).save_file(move |target| { let _ = sender.send(target); });
+	app.dialog().file().add_filter(if ui_language.as_deref() == Some("en") { "MP4 video" } else { "MP4 视频" }, &["mp4"]).set_file_name(format!("skiff-{id}.mp4")).save_file(move |target| { let _ = sender.send(target); });
 	let Some(target) = receiver.await.map_err(|_| "保存窗口已关闭")? else { return Ok(false); };
 	let target = target.into_path().map_err(|_| "请选择本地保存位置")?;
 	if target != path { std::fs::copy(path, target).map_err(|_| "无法另存视频")?; } Ok(true)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

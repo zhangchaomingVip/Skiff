@@ -106,10 +106,14 @@ fn update(root: &Path) -> Result<UpdateResult, String> {
 }
 
 #[tauri::command]
-pub async fn update_project_from_remote(state: tauri::State<'_, WorkbenchState>, root: String) -> Result<UpdateResult, String> {
+pub async fn update_project_from_remote(state: tauri::State<'_, WorkbenchState>, root: String) -> std::result::Result<UpdateResult, crate::product_error::ProductError> {
+	let result: Result<UpdateResult, String> = async {
 	let lock = Arc::clone(&state.inner().write_lock);
 	tauri::async_runtime::spawn_blocking(move || {
 		let _guard = lock.lock().map_err(|_| "Git 写入锁不可用".to_string())?;
 		update(&canonical_root(&root)?)
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

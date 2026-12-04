@@ -149,7 +149,8 @@ async fn fetch_latest_version(client: &reqwest::Client, url: &str) -> Result<Str
 }
 
 #[tauri::command]
-pub async fn harness_upgrade(engine: HarnessKind) -> Result<(), String> {
+pub async fn harness_upgrade(engine: HarnessKind) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = async {
 	tauri::async_runtime::spawn_blocking(move || {
 		let package = engine.package();
 		#[cfg(windows)] let mut command = { let mut c = Command::new("cmd.exe"); c.args(["/D", "/S", "/C", &format!("npm install --global {package}@latest")]); c };
@@ -158,6 +159,9 @@ pub async fn harness_upgrade(engine: HarnessKind) -> Result<(), String> {
 		let result = command.stdin(Stdio::null()).output().map_err(|error| format!("无法启动 npm：{error}"))?;
 		if result.status.success() { Ok(()) } else { let details = String::from_utf8_lossy(&result.stderr); Err(if details.trim().is_empty() { "npm 升级失败，请检查 npm 与网络配置".into() } else { format!("npm 升级失败：{}", details.trim()) }) }
 	}).await.map_err(|error| error.to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]

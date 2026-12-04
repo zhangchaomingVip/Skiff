@@ -376,15 +376,20 @@ fn read_web_search_status() -> WebSearchStatus {
 }
 
 #[tauri::command]
-pub fn get_web_search_status() -> Result<WebSearchStatus, String> {
+pub fn get_web_search_status() -> std::result::Result<WebSearchStatus, crate::product_error::ProductError> {
+	let result: Result<WebSearchStatus, String> = (|| {
 	Ok(read_web_search_status())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Validate one engine's saved credential without returning it to the frontend.
 /// Defaults to the selected engine; naming another one lets the settings list
 /// test a row the user has not switched to yet.
 #[tauri::command]
-pub async fn validate_web_search(provider: Option<String>) -> Result<WebSearchValidation, String> {
+pub async fn validate_web_search(provider: Option<String>) -> std::result::Result<WebSearchValidation, crate::product_error::ProductError> {
+	let result: Result<WebSearchValidation, String> = async {
 	let config = read_config()?;
 	let provider = match provider.as_deref() {
 		Some(value) => parse_provider(Some(value)).ok_or("不支持的搜索引擎")?,
@@ -394,13 +399,17 @@ pub async fn validate_web_search(provider: Option<String>) -> Result<WebSearchVa
 		Ok(()) => WebSearchValidation { provider: provider.to_string(), ok: true, message: validation_success(provider) },
 		Err(message) => WebSearchValidation { provider: provider.to_string(), ok: false, message },
 	})
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Stores one engine's credential under its own fields and makes that engine the
 /// active one — the way joining a network both saves the password and connects.
 /// Each engine keeps its own credential, so switching back never asks again.
 #[tauri::command]
-pub fn save_web_search_key(provider: String, api_key: Option<String>, base_url: Option<String>) -> Result<(), String> {
+pub fn save_web_search_key(provider: String, api_key: Option<String>, base_url: Option<String>) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let Some(provider) = parse_provider(Some(&provider)) else {
 		return Err("不支持的搜索引擎".into());
 	};
@@ -428,11 +437,15 @@ pub fn save_web_search_key(provider: String, api_key: Option<String>, base_url: 
 	config["provider"] = json!(provider);
 	let dir = super::get_pi_agent_dir().ok_or("无法确定 pi 配置目录")?;
 	write_json(&dir.join(KEY_FILE), &config)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Switches the active engine without touching any engine's stored credential.
 #[tauri::command]
-pub fn set_web_search_provider(provider: String) -> Result<(), String> {
+pub fn set_web_search_provider(provider: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let Some(provider) = parse_provider(Some(&provider)) else {
 		return Err("不支持的搜索引擎".into());
 	};
@@ -443,12 +456,16 @@ pub fn set_web_search_provider(provider: String) -> Result<(), String> {
 	config["provider"] = json!(provider);
 	let dir = super::get_pi_agent_dir().ok_or("无法确定 pi 配置目录")?;
 	write_json(&dir.join(KEY_FILE), &config)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Clears one engine's credential; the selection is kept, so the row falls back
 /// to "需要配置" instead of disappearing. Defaults to the active engine.
 #[tauri::command]
-pub fn clear_web_search_key(provider: Option<String>) -> Result<(), String> {
+pub fn clear_web_search_key(provider: Option<String>) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let mut config = read_config()?;
 	let provider = match provider.as_deref() {
 		Some(value) => parse_provider(Some(value)).ok_or("不支持的搜索引擎")?,
@@ -460,6 +477,9 @@ pub fn clear_web_search_key(provider: Option<String>) -> Result<(), String> {
 	if spec.url_addressed { config["customBaseUrl"] = Value::Null; }
 	let dir = super::get_pi_agent_dir().ok_or("无法确定 pi 配置目录")?;
 	write_json(&dir.join(KEY_FILE), &config)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Writes the bundled extension when it is missing or stale. Returns true when
@@ -481,8 +501,12 @@ pub(crate) fn ensure_extension() -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn install_web_search_extension() -> Result<bool, String> {
+pub fn install_web_search_extension() -> std::result::Result<bool, crate::product_error::ProductError> {
+	let result: Result<bool, String> = (|| {
 	ensure_extension()
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]

@@ -1380,19 +1380,27 @@ impl BrowserState {
 pub async fn browser_dependencies(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
-) -> Result<Dependencies> {
+) -> std::result::Result<Dependencies, crate::product_error::ProductError> {
+	let result: Result<Dependencies> = async {
 	Ok(state.get(&app).await?.dependencies().await)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_configure(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	settings: CliSettings,
-) -> Result<Dependencies> {
+) -> std::result::Result<Dependencies, crate::product_error::ProductError> {
+	let result: Result<Dependencies> = async {
 	let service = state.get(&app).await?;
 	let mut config = service.settings.lock().unwrap().clone();
 	config.cli_path = settings.cli_path;
 	service.configure(config).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -1404,11 +1412,15 @@ pub async fn browser_set_enabled(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	enabled: bool,
-) -> Result<Dependencies> {
+) -> std::result::Result<Dependencies, crate::product_error::ProductError> {
+	let result: Result<Dependencies> = async {
 	let service = state.get(&app).await?;
 	let mut config = service.settings.lock().unwrap().clone();
 	config.enabled = enabled;
 	service.configure(config).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_start(
@@ -1416,28 +1428,37 @@ pub async fn browser_start(
 	state: tauri::State<'_, BrowserState>,
 	chat_id: String,
 	manual: Option<bool>,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	let service = state.get(&app).await?;
 	if manual.unwrap_or(false) {
 		service.start_manual(chat_id).await
 	} else {
 		service.start(chat_id).await
 	}
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_status(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state.get(&app).await?.status(&target).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_find(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	chat_id: String,
-) -> Result<Option<BrowserStatus>> {
+) -> std::result::Result<Option<BrowserStatus>, crate::product_error::ProductError> {
+	let result: Result<Option<BrowserStatus>> = async {
 	let service = state.get(&app).await?;
 	let target = service
 		.entries
@@ -1449,14 +1470,21 @@ pub async fn browser_find(
 		Some(target) => Ok(Some(service.status(&target).await?)),
 		None => Ok(None),
 	}
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_connection(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
-) -> Result<Connection> {
+) -> std::result::Result<Connection, crate::product_error::ProductError> {
+	let result: Result<Connection> = async {
 	state.get(&app).await?.connection(&target)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_viewport(
@@ -1466,12 +1494,16 @@ pub async fn browser_viewport(
 	width: u32,
 	height: u32,
 	scale: f32,
-) -> Result<()> {
+) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<()> = async {
 	state
 		.get(&app)
 		.await?
 		.viewport(&target, width, height, scale)
 		.await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_control(
@@ -1479,8 +1511,12 @@ pub async fn browser_control(
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
 	operation: ControlAction,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state.get(&app).await?.control(&target, operation).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_begin_control(
@@ -1488,12 +1524,16 @@ pub async fn browser_begin_control(
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
 	operation: ControlAction,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state
 		.get(&app)
 		.await?
 		.begin_control(&target, operation)
 		.await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_complete_control(
@@ -1502,20 +1542,28 @@ pub async fn browser_complete_control(
 	target: Target,
 	operation: ControlAction,
 	control_version: u64,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state
 		.get(&app)
 		.await?
 		.complete_control(&target, operation, control_version)
 		.await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_close(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state.get(&app).await?.close(&target).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_tab(
@@ -1523,8 +1571,12 @@ pub async fn browser_tab(
 	state: tauri::State<'_, BrowserState>,
 	target: Target,
 	action: TabAction,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state.get(&app).await?.tab(&target, action).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
@@ -1535,8 +1587,12 @@ pub async fn browser_navigate(
 	tab_id: String,
 	control_version: u64,
 	url: String,
-) -> Result<BrowserStatus> {
+) -> std::result::Result<BrowserStatus, crate::product_error::ProductError> {
+	let result: Result<BrowserStatus> = async {
 	state.get(&app).await?.navigate(&target, &tab_id, control_version, &url).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_retire_chat(
@@ -1544,18 +1600,26 @@ pub async fn browser_retire_chat(
 	state: tauri::State<'_, BrowserState>,
 	chat_id: String,
 	delete_profile: bool,
-) -> Result<()> {
+) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<()> = async {
 	state
 		.get(&app)
 		.await?
 		.retire_chat(&chat_id, delete_profile)
 		.await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 #[tauri::command]
 pub async fn browser_restore_chat(
 	app: tauri::AppHandle,
 	state: tauri::State<'_, BrowserState>,
 	chat_id: String,
-) -> Result<()> {
+) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<()> = async {
 	state.get(&app).await?.restore_chat(&chat_id).await
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }

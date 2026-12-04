@@ -159,21 +159,30 @@ fn save_service_in(dir: &Path, input: ServiceInput, agent_dir: Option<&Path>) ->
 }
 
 #[tauri::command]
-pub fn get_image_generation_config(app: AppHandle, state: State<'_, GenerationState>) -> Result<ConfigView, String> {
+pub fn get_image_generation_config(app: AppHandle, state: State<'_, GenerationState>) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	Ok(read_config(&data_dir(&app)?)?.view())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn save_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, input: ServiceInput) -> Result<ConfigView, String> {
+pub fn save_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, input: ServiceInput) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	save_service(&data_dir(&app)?, input)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub fn delete_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, id: String) -> Result<ConfigView, String> {
+pub fn delete_image_generation_service(app: AppHandle, state: State<'_, GenerationState>, id: String) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	let dir = data_dir(&app)?;
@@ -182,6 +191,9 @@ pub fn delete_image_generation_service(app: AppHandle, state: State<'_, Generati
 	if config.default_service_id == id { config.default_service_id = config.services.first().map(|s| s.id.clone()).unwrap_or_default(); }
 	write_json(&dir.join("config.json"), &config)?;
 	Ok(config.view())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn save_concurrency_limit(dir: &Path, limit: usize) -> Result<ConfigView, String> {
@@ -193,10 +205,14 @@ fn save_concurrency_limit(dir: &Path, limit: usize) -> Result<ConfigView, String
 }
 
 #[tauri::command]
-pub fn set_image_generation_concurrency(app: AppHandle, state: State<'_, GenerationState>, limit: usize) -> Result<ConfigView, String> {
+pub fn set_image_generation_concurrency(app: AppHandle, state: State<'_, GenerationState>, limit: usize) -> std::result::Result<ConfigView, crate::product_error::ProductError> {
+	let result: Result<ConfigView, String> = (|| {
 	let _connections = super::providers::CONFIG_LOCK.lock().map_err(|_| "配置锁异常")?;
 	let _gate = state.gate.lock().map_err(|_| "图片配置正在使用")?;
 	save_concurrency_limit(&data_dir(&app)?, limit)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn check_capacity(limit: usize, active_count: usize) -> Result<(), String> {
@@ -299,10 +315,14 @@ fn list_jobs(dir: &Path, active: &HashMap<String, watch::Sender<bool>>) -> Resul
 }
 
 #[tauri::command]
-pub fn list_image_generation_jobs(app: AppHandle, state: State<'_, GenerationState>) -> Result<Vec<ImageJob>, String> {
+pub fn list_image_generation_jobs(app: AppHandle, state: State<'_, GenerationState>) -> std::result::Result<Vec<ImageJob>, crate::product_error::ProductError> {
+	let result: Result<Vec<ImageJob>, String> = (|| {
 	let _gate = state.gate.lock().map_err(|_| "作品目录正在使用")?;
 	let active = state.active.lock().map_err(|_| "生成状态不可用")?;
 	list_jobs(&data_dir(&app)?, &active)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn set_asset_removed(dir: &Path, id: &str, removed: bool) -> Result<ImageJob, String> {
@@ -319,20 +339,28 @@ fn set_asset_removed(dir: &Path, id: &str, removed: bool) -> Result<ImageJob, St
 }
 
 #[tauri::command]
-pub fn set_image_generation_asset_removed(app: AppHandle, state: State<'_, GenerationState>, id: String, removed: bool) -> Result<ImageJob, String> {
+pub fn set_image_generation_asset_removed(app: AppHandle, state: State<'_, GenerationState>, id: String, removed: bool) -> std::result::Result<ImageJob, crate::product_error::ProductError> {
+	let result: Result<ImageJob, String> = (|| {
 	let _gate = state.gate.lock().map_err(|_| "作品目录正在使用")?;
 	set_asset_removed(&data_dir(&app)?, &id, removed)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 /// Moves a finished work to another design canvas; an empty id means ungrouped.
 #[tauri::command]
-pub fn set_image_generation_canvas(app: AppHandle, state: State<'_, GenerationState>, id: String, canvas_id: Option<String>) -> Result<ImageJob, String> {
+pub fn set_image_generation_canvas(app: AppHandle, state: State<'_, GenerationState>, id: String, canvas_id: Option<String>) -> std::result::Result<ImageJob, crate::product_error::ProductError> {
+	let result: Result<ImageJob, String> = (|| {
 	let _gate = state.gate.lock().map_err(|_| "作品目录正在使用")?;
 	let dir = data_dir(&app)?;
 	let mut job = read_job(&dir, &id)?;
 	job.canvas_id = canvas_id.filter(|value| !value.trim().is_empty());
 	job.save(&dir)?;
 	Ok(job)
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[derive(Deserialize)]
@@ -340,9 +368,13 @@ pub fn set_image_generation_canvas(app: AppHandle, state: State<'_, GenerationSt
 pub struct GenerateInput { id: String, service_id: String, model_id: String, prompt: String, size: String, quality: String, reference: Option<ReferenceInput>, project_root: Option<String>, canvas_id: Option<String> }
 
 #[tauri::command]
-pub async fn start_image_generation(app: AppHandle, input: GenerateInput) -> Result<ImageJob, String> {
+pub async fn start_image_generation(app: AppHandle, input: GenerateInput) -> std::result::Result<ImageJob, crate::product_error::ProductError> {
+	let result: Result<ImageJob, String> = async {
 	// Decoding a reference and writing its snapshot must not block the UI thread.
 	tauri::async_runtime::spawn_blocking(move || start_image_generation_inner(app, input)).await.map_err(|_| "无法提交图片任务".to_string())?
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn start_image_generation_inner(app: AppHandle, input: GenerateInput) -> Result<ImageJob, String> {
@@ -397,10 +429,14 @@ fn start_image_generation_inner(app: AppHandle, input: GenerateInput) -> Result<
 }
 
 #[tauri::command]
-pub fn cancel_image_generation(state: State<'_, GenerationState>, id: String) -> Result<(), String> {
+pub fn cancel_image_generation(state: State<'_, GenerationState>, id: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let active = state.active.lock().map_err(|_| "生成状态不可用")?;
 	if let Some(sender) = active.get(&id) { let _ = sender.send(true); }
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -501,7 +537,8 @@ fn asset_path(dir: &Path, id: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn reveal_image_generation_asset(app: AppHandle, id: String) -> Result<(), String> {
+pub fn reveal_image_generation_asset(app: AppHandle, id: String) -> std::result::Result<(), crate::product_error::ProductError> {
+	let result: Result<(), String> = (|| {
 	let path = asset_path(&data_dir(&app)?, &id)?;
 	#[cfg(windows)] {
 		use std::os::windows::process::CommandExt;
@@ -509,19 +546,26 @@ pub fn reveal_image_generation_asset(app: AppHandle, id: String) -> Result<(), S
 	}
 	#[cfg(not(windows))] { open::that(path.parent().unwrap()).map_err(|_| "无法打开图片所在目录")?; }
 	Ok(())
+
+		})();
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[tauri::command]
-pub async fn export_image_generation_asset(app: AppHandle, id: String) -> Result<bool, String> {
+pub async fn export_image_generation_asset(app: AppHandle, id: String, ui_language: Option<String>) -> std::result::Result<bool, crate::product_error::ProductError> {
+	let result: Result<bool, String> = async {
 	use tauri_plugin_dialog::DialogExt;
 	let path = asset_path(&data_dir(&app)?, &id)?;
 	let (sender, receiver) = tokio::sync::oneshot::channel();
-	app.dialog().file().add_filter("PNG 图片", &["png"]).set_file_name(format!("skiff-{id}.png")).save_file(move |target| { let _ = sender.send(target); });
+	app.dialog().file().add_filter(if ui_language.as_deref() == Some("en") { "PNG image" } else { "PNG 图片" }, &["png"]).set_file_name(format!("skiff-{id}.png")).save_file(move |target| { let _ = sender.send(target); });
 	let Some(target) = receiver.await.map_err(|_| "保存窗口已关闭")? else { return Ok(false); };
 	let target = target.into_path().map_err(|_| "请选择本地保存位置")?;
 	if target == path { return Ok(true); }
 	std::fs::copy(path, target).map_err(|_| "无法另存图片")?;
 	Ok(true)
+
+		}.await;
+	result.map_err(crate::product_error::ProductError::from)
 }
 
 #[cfg(test)]
