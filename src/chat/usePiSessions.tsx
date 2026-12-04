@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePiSession, type SessionTarget } from "./usePiSession";
 import type { RuntimeOffer } from "./modelOffers";
 import type { ProvidersConfig } from "./useProviders";
-import { deriveTitle } from "./conversationDisplay";
+import { deriveTitleMetadata } from "./conversationDisplay";
 import { buildTitlePrompt, generateConversationTitle, loadTitleModelSelection, titleSummaryNeeded } from "./titleGeneration";
 import { useRuntimeRoutes } from "./useRuntimeRoutes";
 import { conversationStatus } from "./sessionStatus";
@@ -55,14 +55,14 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		const { chat, offers, updateChat } = latest.current;
 		const { state } = session;
 		const firstUser = state.messages.find((message) => message.role === "user");
-		const title = deriveTitle(state.messages);
+		const title = deriveTitleMetadata(state.messages);
 		const patch: Partial<Conversation> = {
 			...(chat.engine === "claude" ? { claudeSelection: state.claudeSelection, ...(session.claudeSessionId ? { claudeSessionId: session.claudeSessionId } : {}) } : {}),
 			...(chat.engine === "codex" ? { codexSelection: state.codexSelection, codexPermissionMode: state.codexPermissions?.mode, codexFullAccessConfirmed: state.codexPermissions?.fullAccessConfirmed } : {}),
 			...(session.sessionFile ? { sessionFile: session.sessionFile } : {}),
 			...(session.codexThreadId ? { codexThreadId: session.codexThreadId } : {}),
 			hasMessages: !!firstUser || !!session.codexThreadId || !!session.claudeSessionId,
-			...(!chat.customTitle ? { title } : {}),
+			...(!chat.customTitle ? title : {}),
 			elapsedMs: session.elapsedMs,
 		};
 		const selected = chat.selectedModel;
@@ -96,7 +96,7 @@ function RuntimeMetadata({ target, chat, offers, report, updateChat, session }: 
 		titleRun.current.attempted = true;
 		const chatId = target.id;
 		void generateConversationTitle({ prompt, offers: latest.current.offers, selection })
-			.then((title) => { if (title) latest.current.updateChat(chatId, { title, customTitle: true }); })
+			.then((title) => { if (title && !latest.current.chat.customTitle) latest.current.updateChat(chatId, { title, titleSource: "generated", customTitle: true }); })
 			.catch(() => undefined);
 	}, [session.isCurrent, session.loadedId, session.state.isStreaming, session.state.activeRun, session.state.messages, target.id]);
 	return null;

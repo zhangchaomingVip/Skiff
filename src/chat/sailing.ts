@@ -1,3 +1,4 @@
+import { i18n as uiI18n } from "../i18n/core";
 import type { ChatMessage, ContextUsage, ModelInfo, SessionState } from "./types";
 import { summarizeUsage } from "./usage";
 import { summarizeCosts, type CostSummary } from "./cost";
@@ -46,9 +47,9 @@ export type VoyageActivity = "sailing" | "fishing" | "moored";
 export type VoyagePhase = "thinking" | "tool" | "response";
 
 export function voyageStatus(activity: VoyageActivity, phase: VoyagePhase): string {
-	if (activity === "moored") return "空闲";
-	if (phase === "response" && activity !== "sailing") return "等待响应";
-	return "运行中";
+	if (activity === "moored") return uiI18n.t("telemetryContent:idle");
+	if (phase === "response" && activity !== "sailing") return uiI18n.t("telemetryContent:waitingForResponse");
+	return uiI18n.t("telemetryContent:running");
 }
 
 export function currentTurnMessages(messages: ChatMessage[], run?: SessionState["activeRun"]): ChatMessage[] {
@@ -128,9 +129,9 @@ export function contextReminder(context?: number, limit?: number, estimated = fa
 	if (context === undefined || limit === undefined || !Number.isFinite(context) || context < 0 || !Number.isFinite(limit) || limit <= 0) return undefined;
 	const ratio = context / limit;
 	if (ratio < .9) return undefined;
-	if (ratio === 1) return `${estimated ? "估算上下文已达到" : "上下文已达到"}上限，建议新开对话。`;
-	if (ratio > 1) return `${estimated ? "估算上下文已超出" : "上下文已超出"}上限（${(ratio * 100).toFixed(1)}%），建议新开对话。`;
-	return `${estimated ? "估算上下文已使用" : "上下文已使用"} ${(ratio * 100).toFixed(1)}%，建议新开对话。`;
+	if (ratio === 1) return uiI18n.t("flow:contextFull", { subject: uiI18n.t(estimated ? "flow:estimatedContext" : "flow:context") });
+	if (ratio > 1) return uiI18n.t("flow:contextExceeded", { subject: uiI18n.t(estimated ? "flow:estimatedContext" : "flow:context"), percent: (ratio * 100).toFixed(1) });
+	return uiI18n.t("flow:contextUsed", { subject: uiI18n.t(estimated ? "flow:estimatedContext" : "flow:context"), percent: (ratio * 100).toFixed(1) });
 }
 
 export function contextPressure(ratio: number): "normal" | "warning" | "critical" {

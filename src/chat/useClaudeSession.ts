@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ClaudeRpc } from "../rpc/ClaudeRpc";
@@ -21,7 +22,7 @@ export function useClaudeSession(target: SessionTarget): EngineSession {
 	const stopping = useRef(Promise.resolve());
 	const current = useCallback(() => ownerRef.current === owner, [owner]);
 	const update = useCallback((change: (value: typeof empty) => typeof empty) => { if (!current()) return; const next = change(currentValue.current); currentValue.current = next; setSaved(next); }, [current]);
-	const fail = useCallback((error: unknown) => update(value => ({ ...value, phase: "error", pending: false, state: claudeReduce(value.state, { method: "disconnected", params: { message: error instanceof Error ? error.message : "Claude 连接失败" } }) })), [update]);
+	const fail = useCallback((error: unknown) => update(value => ({ ...value, phase: "error", pending: false, state: claudeReduce(value.state, { method: "disconnected", params: { message: error instanceof Error ? error.message : productMessage("runtimeContent:claudeConnectionFailed") } }) })), [update]);
 	useEffect(() => {
 		const rpc = new ClaudeRpc(); rpcRef.current = rpc;
 		let live = true;

@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { message as productMessage } from "../i18n/message";
 import type { RpcEvent } from "../rpc/RpcClient";
 
 export type Delivery = "steer" | "follow_up";
@@ -9,6 +11,8 @@ export interface ExtensionDialog {
 	title: string;
 	message?: string;
 	options?: string[];
+	/** Labels for app-owned choices; option values remain protocol identifiers. */
+	optionLabels?: Record<string, string>;
 	placeholder?: string;
 	prefill?: string;
 	receivedAt: number;
@@ -25,7 +29,7 @@ export function queueSnapshot(event: Record<string, unknown>): QueueSnapshot {
 }
 export function extensionDialog(event: RpcEvent, now: number): ExtensionDialog | undefined {
 	if (event.type !== "extension_ui_request" || typeof event.id !== "string" || !["select", "confirm", "input", "editor"].includes(String(event.method))) return;
-	return { id: event.id, method: event.method as ExtensionDialog["method"], title: String(event.title ?? "扩展请求"), receivedAt: now,
+	return { id: event.id, method: event.method as ExtensionDialog["method"], title: String(event.title ?? productMessage("runtimeContent:extensionRequest")), receivedAt: now,
 		...(typeof event.timeout === "number" && Number.isFinite(event.timeout) && event.timeout > 0 ? { expiresAt: now + event.timeout } : {}),
 		...(typeof event.message === "string" ? { message: event.message } : {}), ...(typeof event.placeholder === "string" ? { placeholder: event.placeholder } : {}),
 		...(typeof event.prefill === "string" ? { prefill: event.prefill } : {}), ...(Array.isArray(event.options) ? { options: event.options.filter((item): item is string => typeof item === "string") } : {}),
@@ -75,4 +79,4 @@ export class DialogRuntime {
 	dispose() { this.live = false; for (const timer of this.timers.values()) clearTimeout(timer); this.timers.clear(); this.pending.clear(); this.seen.clear(); }
 }
 
-export const outcomeLabel = (reason?: string) => reason === "length" ? "输出已达长度上限" : reason === "manual" ? "已手动停止" : reason === "aborted" ? "已中止" : reason === "error" ? "运行失败" : reason === "stop" ? "已完成" : undefined;
+export const outcomeLabel = (reason?: string) => reason === "length" ? uiI18n.t("runtimeContent:outputLengthLimitReached") : reason === "manual" ? uiI18n.t("runtimeContent:stoppedManually") : reason === "aborted" ? uiI18n.t("runtimeContent:aborted") : reason === "error" ? uiI18n.t("runtimeContent:runFailed") : reason === "stop" ? uiI18n.t("runtimeContent:completed") : undefined;

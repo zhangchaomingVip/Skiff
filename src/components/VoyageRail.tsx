@@ -1,3 +1,7 @@
+import { message as productMessage } from "../i18n/message";
+import { renderMessage } from "../i18n/message";
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { IconButton } from "./ui";
 import { Icon } from "./Icon";
@@ -34,26 +38,29 @@ function toolIcon(tool: VoyageTool) {
 }
 
 function ToolTraceRow({ tool }: { tool: VoyageTool }) {
+	useTranslation("telemetryContent");
 	const target = toolTargetText(tool.summary);
 	const caption = target;
 	const stateLabel = tool.status === "completed" || tool.status === "running" ? undefined : toolStatusLabel[tool.status];
-	return <li className={`voyage-tool-row tool-${tool.status} ${tool.showDuration ? "tool-long" : "tool-short"}`} data-tool-id={tool.id} aria-label={`${tool.name}${stateLabel ? `，${stateLabel}` : ""}${caption ? `，${caption}` : ""}`}><span className="voyage-tool-icon" aria-hidden="true">{toolIcon(tool)}</span><strong className="voyage-tool-name" title={tool.name}>{tool.name}</strong>{caption && <span className="voyage-tool-desc" title={tool.summary}>{caption}</span>}{stateLabel && <span className="voyage-tool-state">{stateLabel}</span>}{tool.showDuration && <time className="voyage-tool-time">{formatDuration(tool.durationMs)}</time>}{tool.status !== "running" && tool.result && <span className="voyage-tool-result" title={tool.result}>{tool.result}</span>}</li>;
+	return <li className={`voyage-tool-row tool-${tool.status} ${tool.showDuration ? "tool-long" : "tool-short"}`} data-tool-id={tool.id} aria-label={`${tool.name}${stateLabel ? `，${stateLabel}` : ""}${caption ? `，${caption}` : ""}`}><span className="voyage-tool-icon" aria-hidden="true">{toolIcon(tool)}</span><strong className="voyage-tool-name" title={tool.name}>{tool.name}</strong>{caption && <span className="voyage-tool-desc" title={tool.summary}>{caption}</span>}{stateLabel && <span className="voyage-tool-state">{stateLabel}</span>}{tool.showDuration && <time className="voyage-tool-time">{formatDuration(tool.durationMs)}</time>}{tool.status !== "running" && tool.result && <span className="voyage-tool-result" title={tool.result}>{renderMessage(tool.result)}</span>}</li>;
 }
 
 /** Only running calls get airtime; finished work collapses into the log drawer. */
 function ToolCapsule({ metrics }: { metrics: VoyageMetrics }) {
+	useTranslation("telemetryContent");
 	if (!metrics.activeTools.length) return null;
-	return <section className="voyage-tools voyage-tools-live" aria-label="工具航迹">
-		<span className="voyage-tool-announcement" role="status" aria-live="polite">{metrics.activeTools.map((tool) => `${tool.name}，执行中`).join("；")}</span>
-		<ol className="voyage-tool-stream voyage-tool-active" aria-label="活动工具" aria-live="off" tabIndex={0}>{[...metrics.activeTools].reverse().map((tool) => <ToolTraceRow key={tool.id} tool={tool} />)}</ol>
+	return <section className="voyage-tools voyage-tools-live" aria-label={uiI18n.t("telemetryContent:toolActivity")}>
+		<span className="voyage-tool-announcement" role="status" aria-live="polite">{metrics.activeTools.map((tool) => uiI18n.t("details:toolRunning", { name: tool.name })).join("；")}</span>
+		<ol className="voyage-tool-stream voyage-tool-active" aria-label={uiI18n.t("telemetryContent:activeTools")} aria-live="off" tabIndex={0}>{[...metrics.activeTools].reverse().map((tool) => <ToolTraceRow key={tool.id} tool={tool} />)}</ol>
 	</section>;
 }
 
 function ToolLog({ metrics }: { metrics: VoyageMetrics }) {
+	useTranslation("telemetryContent");
 	if (!metrics.toolLog.length) return null;
 	const failures = metrics.toolLog.filter((tool) => tool.status !== "completed").length;
-	const summary = `航海日志 · ${metrics.toolLog.length} 项已入日志${failures ? `（${failures} 次失败）` : ""}`;
-	return <details className="voyage-tool-log"><summary>{summary}</summary><ol className="voyage-tool-stream" aria-label="工具完成日志" aria-live="polite" aria-relevant="additions" tabIndex={0}>{metrics.toolLog.map((tool) => <ToolTraceRow key={tool.id} tool={tool} />)}</ol></details>;
+	const summary = uiI18n.t("details:toolLog", { count: metrics.toolLog.length, failures });
+	return <details className="voyage-tool-log"><summary>{summary}</summary><ol className="voyage-tool-stream" aria-label={uiI18n.t("telemetryContent:completedToolLog")} aria-live="polite" aria-relevant="additions" tabIndex={0}>{metrics.toolLog.map((tool) => <ToolTraceRow key={tool.id} tool={tool} />)}</ol></details>;
 }
 
 function useReducedMotion(): boolean {
@@ -98,6 +105,7 @@ function useCompanionMood(metrics: VoyageMetrics) {
 /** The navigator stage: five live poses driven by the voyage, with a static
  *  reduced-motion fallback and a pettable, squishable body. */
 function Companion({ pose, press, reduced }: { pose: CompanionPose | "still"; press: (pose: CompanionPose, ms: number) => void; reduced: boolean }) {
+	useTranslation("telemetryContent");
 	const [custom, setCustom] = useState<string | undefined>(() => readCompanion());
 	const [missing, setMissing] = useState<string[]>([]);
 	const [notice, setNotice] = useState("");
@@ -131,23 +139,23 @@ function Companion({ pose, press, reduced }: { pose: CompanionPose | "still"; pr
 		const selected = event.target.files?.[0];
 		event.target.value = "";
 		if (!selected) return;
-		if (!/^image\/(?:webp|gif|png)$/.test(selected.type)) { announce("仅支持 webp、gif 或 png"); return; }
+		if (!/^image\/(?:webp|gif|png)$/.test(selected.type)) { announce(productMessage("telemetryContent:onlyWebpGifAndPngAreSupported")); return; }
 		const reader = new FileReader();
 		reader.onload = () => {
 			const value = typeof reader.result === "string" ? reader.result : "";
-			if (!value.startsWith("data:image/")) { announce("无法读取该图片"); return; }
-			if (!saveCompanion(value)) { announce("图片过大，请控制在 1MB 以内"); return; }
+			if (!value.startsWith("data:image/")) { announce(productMessage("telemetryContent:couldNotReadThisImage")); return; }
+			if (!saveCompanion(value)) { announce(productMessage("telemetryContent:imageTooLargeChooseAnImageUnder1Mb")); return; }
 			setCustom(value);
 			setMissing((list) => list.filter((item) => item !== value));
-			announce("领航员已更换");
+			announce(productMessage("telemetryContent:navigatorChanged"));
 		};
-		reader.onerror = () => announce("无法读取该图片");
+		reader.onerror = () => announce(productMessage("telemetryContent:couldNotReadThisImage"));
 		reader.readAsDataURL(selected);
 	};
 	const reset = () => {
 		saveCompanion(undefined);
 		setCustom(undefined);
-		announce("已恢复默认领航员");
+		announce(productMessage("telemetryContent:defaultNavigatorRestored"));
 	};
 	const poke = () => {
 		setTapped(true);
@@ -162,10 +170,10 @@ function Companion({ pose, press, reduced }: { pose: CompanionPose | "still"; pr
 		setTapped(false);
 		if (!reduced) art.current?.animate([{ transform: "scale(1.18, .72)" }, { transform: "scale(.94, 1.1)" }, { transform: "scale(1.03, .98)" }, { transform: "scale(1)" }], { duration: 620, easing: "cubic-bezier(.4, 1.8, .5, 1)" });
 		press("angry", SQUASH_MS);
-		announce("领航员被捏扁了，正在跺脚");
+		announce(productMessage("telemetryContent:theNavigatorWasSquashedAndIsStomping"));
 	};
 	return <div className={`voyage-companion pose-${pose}`}>
-		<div className="voyage-companion-stage" aria-label={`领航员，${pose === "still" ? "静止" : POSE_MOOD[pose]}，右键更换`} title="单击互动，双击捏扁，右键更换领航员" onContextMenu={(event) => { event.preventDefault(); file.current?.click(); }} onClick={poke} onDoubleClick={squash}>
+		<div className="voyage-companion-stage" aria-label={uiI18n.t("details:navigator", { mood: pose === "still" ? uiI18n.t("telemetryContent:still") : POSE_MOOD[pose] })} title={uiI18n.t("telemetryContent:clickToInteractDoubleclickToSquashRightclickToChange")} onContextMenu={(event) => { event.preventDefault(); file.current?.click(); }} onClick={poke} onDoubleClick={squash}>
 			<svg className="voyage-stage-decor" viewBox="0 0 200 200" aria-hidden="true">
 				<g className="voyage-drift-a"><circle cx="38" cy="96" r="3.6" /><circle cx="54" cy="76" r="2" /></g>
 				<g className="voyage-drift-b"><circle cx="164" cy="62" r="2.6" /><circle cx="152" cy="84" r="1.6" /></g>
@@ -182,25 +190,26 @@ function Companion({ pose, press, reduced }: { pose: CompanionPose | "still"; pr
 				<ellipse className="voyage-pedestal-ripple" cx="80" cy="22" rx="34" ry="7" />
 			</svg>
 		</div>
-		<input ref={file} type="file" className="sr-only" aria-label="更换领航员" accept=".webp,.gif,.png,image/webp,image/gif,image/png" onChange={pick} />
-		{custom && <button type="button" className="voyage-companion-reset" title="恢复默认领航员" aria-label="恢复默认领航员" onClick={reset}><Icon name="refresh" size={14} /></button>}
-		<span className="sr-only" role="status">{notice}</span>
+		<input ref={file} type="file" className="sr-only" aria-label={uiI18n.t("telemetryContent:changeNavigator")} accept=".webp,.gif,.png,image/webp,image/gif,image/png" onChange={pick} />
+		{custom && <button type="button" className="voyage-companion-reset" title={uiI18n.t("telemetryContent:restoreDefaultNavigator")} aria-label={uiI18n.t("telemetryContent:restoreDefaultNavigator")} onClick={reset}><Icon name="refresh" size={14} /></button>}
+		<span className="sr-only" role="status">{renderMessage(notice)}</span>
 	</div>;
 }
 
 /** `onCollapse` is only wired for the narrow-screen dialog, where the title bar toggle is covered. */
 export function VoyageRail({ metrics, onCollapse }: { metrics: VoyageMetrics; onCollapse?: () => void }) {
+	useTranslation("telemetryContent");
 	const titleStatus = statusText(metrics);
 	const mood = useCompanionMood(metrics);
-	return <aside id="voyage-rail" className={`voyage-rail expanded voyage-${metrics.pressure} voyage-${metrics.activity}`} aria-label="Skiff 航行台">
+	return <aside id="voyage-rail" className={`voyage-rail expanded voyage-${metrics.pressure} voyage-${metrics.activity}`} aria-label={uiI18n.t("telemetryContent:skiffVoyage")}>
 		<div className="voyage-dashboard voyage-dashboard-orbit">
-			<header className="voyage-dashboard-header voyage-rail-header"><h1 title={`Skiff 航行台 · ${titleStatus}`}><span className="voyage-title">Skiff 航行台</span></h1>
-				{onCollapse && <IconButton type="button" className="voyage-rail-toggle voyage-collapse" onClick={onCollapse} aria-label="收起航行台"><Icon name="chevron" size={16} /></IconButton>}
+			<header className="voyage-dashboard-header voyage-rail-header"><h1 title={uiI18n.t("details:voyageStatus", { status: titleStatus })}><span className="voyage-title">{uiI18n.t("telemetryContent:skiffVoyage")}</span></h1>
+				{onCollapse && <IconButton type="button" className="voyage-rail-toggle voyage-collapse" onClick={onCollapse} aria-label={uiI18n.t("telemetryContent:collapseVoyage")}><Icon name="chevron" size={16} /></IconButton>}
 			</header>
-			<section className="voyage-stage-orbit" aria-label="领航员环绕舞台">
+			<section className="voyage-stage-orbit" aria-label={uiI18n.t("telemetryContent:navigatorStage")}>
 				<div className="voyage-orbit-scene">
 					<VoyageBento metrics={metrics} />
-					<section className="voyage-deck voyage-deck-companion" aria-label="领航员甲板">
+					<section className="voyage-deck voyage-deck-companion" aria-label={uiI18n.t("telemetryContent:navigatorDeck")}>
 						<Companion pose={mood.pose} press={mood.press} reduced={mood.reduced} />
 					</section>
 				</div>

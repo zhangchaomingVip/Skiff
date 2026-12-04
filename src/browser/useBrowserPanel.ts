@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { browserNative, type BrowserStatus, type BrowserTarget } from "./native";
 import { isBrowserStatus, observeBrowser, sameBrowser, type BrowserPanelRecord } from "./model";
@@ -25,7 +26,7 @@ export function useBrowserPanel(chatId: string | undefined, active: boolean) {
 			try {
 				const status = await browserNative.find(chatId);
 				if (disposed || current.current !== chatId || epochs.current.get(chatId) !== epoch) return;
-				if (status !== null && (!isBrowserStatus(status) || status.chatId !== chatId)) throw new Error("浏览器状态归属不匹配，请重新连接");
+				if (status !== null && (!isBrowserStatus(status) || status.chatId !== chatId)) throw new Error(productMessage("runtimeContent:browserStatusBelongsToADifferentChatReconnect"));
 				const previous = records.current.get(chatId) ?? { expanded: false };
 				// A WebSocket update landed while this poll was in flight. Its snapshot is already
 				// older than what the panel shows, and applying it would overwrite navigation or

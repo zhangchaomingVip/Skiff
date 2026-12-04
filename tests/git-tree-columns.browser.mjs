@@ -14,8 +14,8 @@ const author = () => page.getByRole("separator", { name: "调整作者列宽" })
 const filesHeight = () => page.getByRole("separator", { name: "调整提交文件区高度" });
 const open = async () => {
 	await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).waitFor();
-	if (!await page.getByRole("tab", { name: "Git Tree", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-	await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+	if (!await page.getByRole("tab", { name: "提交历史", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
+	await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 	await page.locator(".commit-metadata h2").waitFor();
 };
 const drag = async (handle, distance, fraction) => {
@@ -52,8 +52,8 @@ try {
 		assert.equal((await page.locator(".commit-metadata").boundingBox()).y, metadataTop + 80);
 		await filesHeight().focus(); await page.keyboard.press("ArrowUp");
 		assert.equal(await filesHeight().getAttribute("aria-valuenow"), "268");
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
-		await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
+		await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 		assert.equal(await filesHeight().getAttribute("aria-valuenow"), "268");
 		const selected = await page.getByRole("option", { selected: true }).textContent();
 		const oldSummary = Number(await summary().getAttribute("aria-valuenow"));

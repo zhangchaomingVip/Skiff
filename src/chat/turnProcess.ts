@@ -1,6 +1,7 @@
 import type { ChatMessage, ContentBlock } from "./types";
 import { toolActionSummaries, type ToolRunItem } from "./toolRuns";
 import { formatElapsedSeconds } from "./usage";
+import { i18n } from "../i18n/core";
 
 type Result = Extract<ContentBlock, { kind: "toolResult" }>;
 export type ProcessBlock = { key: number; block: ContentBlock; result?: Result };
@@ -148,7 +149,7 @@ export function turnProcessPresentation(messages: ChatMessage[], { running = fal
 export function processCountLabel(group: Pick<TurnProcessGroup, "placement" | "counts" | "entries">, thinking = false, includeFailures = true, settled = false): string {
 	const tools: ToolRunItem[] = group.entries.flatMap(({ key, block, result }) => block.kind === "tool" ? [{ key, block, result }] : block.kind === "toolResult" ? [{ key, block: { kind: "tool", id: block.id ?? `result:${key}`, name: block.name, argsText: "{}", done: true }, result: block }] : []);
 	const parts = toolActionSummaries(includeFailures ? tools : tools.map((item) => ({ ...item, result: item.result && { ...item.result, isError: false } })), settled);
-	if (!parts.length && group.entries.some((entry) => entry.block.kind === "thinking")) parts.push(thinking ? "正在思考…" : "查看思考过程");
+	if (!parts.length && group.entries.some((entry) => entry.block.kind === "thinking")) parts.push(i18n.t(thinking ? "conversation:thinking" : "conversation:viewReasoning"));
 	return parts.join(" · ");
 }
 
@@ -187,5 +188,5 @@ export function turnDurationLabel(messages: ChatMessage[]): string {
 	const end = [...messages].reverse().find((message) => message.role === "assistant")?.timestamp;
 	const estimated = measured === undefined && start !== undefined && end !== undefined && Number.isFinite(start) && Number.isFinite(end) && end >= start ? end - start : undefined;
 	const duration = measured ?? estimated;
-	return duration === undefined ? "用时未记录" : `用时${measured === undefined ? "约" : ""} ${formatElapsedSeconds(Math.round(duration / 1000))}`;
+	return duration === undefined ? i18n.t("conversation:durationMissing") : i18n.t(measured === undefined ? "conversation:estimatedDuration" : "conversation:duration", { time: formatElapsedSeconds(Math.round(duration / 1000)) });
 }

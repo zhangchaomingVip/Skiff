@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { DiffPreview } from "./projectWorkbench";
 
 export interface HistoryRef { name: string; label: string; kind: "local" | "remote" | "tag"; hash: string }

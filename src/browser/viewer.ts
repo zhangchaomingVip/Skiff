@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { browserNative, type BrowserStatus, type BrowserTarget } from "./native";
 import { isBrowserStatus, sameBrowser } from "./model";
 import { LatestBrowserFrames } from "./frames";
@@ -115,7 +116,7 @@ export function watchBrowser(target: BrowserTarget, canvas: HTMLCanvasElement, c
 		flush(status: BrowserStatus): Promise<void> {
 			return new Promise((resolve, reject) => {
 				const id = crypto.randomUUID();
-				const fail = () => reject(new Error("无法确认人工输入已送达，请重新连接画面或停止浏览器"));
+				const fail = () => reject(new Error(productMessage("runtimeContent:couldNotConfirmDeliveryOfYourInputReconnect")));
 				const timer = setTimeout(() => { pending.delete(id); fail(); }, 5000);
 				pending.set(id, { resolve, reject: fail, timer });
 				if (!this.send({ type: "input_flush", inputId: id }, status)) { pending.delete(id); clearTimeout(timer); fail(); }

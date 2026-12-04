@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { message as productMessage } from "../i18n/message";
 import { CodexRpc, type CodexEvent } from "../rpc/CodexRpc";
 import type { ModelInfo, SessionState } from "./types";
 
@@ -8,12 +10,12 @@ const text = (value: unknown): string | undefined => typeof value === "string" &
 
 export function codexModel(model: unknown, provider: unknown = "codex"): ModelInfo {
 	const id = text(model) ?? "";
-	return { engine: "codex", provider: text(provider) ?? "codex", id, name: id || "Codex 默认模型", input: ["text"] };
+	return { engine: "codex", provider: text(provider) ?? "codex", id, name: id || uiI18n.t("runtimeContent:codexDefaultModel"), input: ["text"] };
 }
 
 /** Catalog entry `id` is not the wire model identifier; Codex expects `model`. */
 export function parseCodexModels(value: unknown, provider = "codex"): ModelInfo[] {
-	if (!Array.isArray(value)) throw new Error("Codex 模型目录格式无效");
+	if (!Array.isArray(value)) throw new Error(productMessage("runtimeContent:invalidCodexModelCatalogFormat"));
 	const models = new Map<string, ModelInfo>();
 	for (const raw of value) {
 		const entry = object(raw), id = text(entry.model);
@@ -39,7 +41,7 @@ export async function readCodexCatalog(rpc: CatalogRpc, current?: ModelInfo): Pr
 		const result = object(await rpc.request("model/list", { includeHidden: false, ...(cursor ? { cursor } : {}) }));
 		for (const model of parseCodexModels(result.data, current?.provider)) if (!models.has(model.id)) models.set(model.id, model);
 		cursor = text(result.nextCursor);
-		if (cursor && cursors.has(cursor)) throw new Error("Codex 模型目录分页游标重复，请重试");
+		if (cursor && cursors.has(cursor)) throw new Error(productMessage("runtimeContent:codexModelCatalogPaginationRepeatedACursorTry"));
 		if (cursor) cursors.add(cursor);
 	} while (cursor);
 	return withCodexCurrent([...models.values()], current);

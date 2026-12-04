@@ -1,5 +1,6 @@
+import { currentLanguage, i18n } from "../i18n/core";
 export type ConversationStatus = "needsConfirmation" | "failed" | "running" | "idle";
-export const statusLabels: Record<ConversationStatus, string> = { needsConfirmation: "需要确认", failed: "失败", running: "运行中", idle: "空闲" };
+export const statusLabel = (status: ConversationStatus, language = currentLanguage()) => i18n.getFixedT(language, "conversation")(status);
 export const statusSymbols: Record<ConversationStatus, string> = { needsConfirmation: "?", failed: "!", running: "▶", idle: "○" };
 export function conversationStatus(state: { needsConfirmation?: boolean; error?: string; running?: boolean }): ConversationStatus {
 	return state.needsConfirmation ? "needsConfirmation" : state.error ? "failed" : state.running ? "running" : "idle";

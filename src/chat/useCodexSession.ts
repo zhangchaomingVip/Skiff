@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodexRpc, CodexRpcError, type CodexEvent } from "../rpc/CodexRpc";
 import { codexInput } from "./codexInput";
@@ -48,7 +49,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 		try {
 			const effective = permissionMatches(previous?.effective, mode, targetRef.current.cwd) && !previous?.uncertain ? previous?.effective! : await applyCodexPermissionMode(rpc, snapshot.threadId, mode);
 			if (!current()) return false;
-			if (!permissionMatches(effective, mode, targetRef.current.cwd)) throw new Error("Codex 返回的权限与所选模式不一致，未确认切换，请重新连接核对。");
+			if (!permissionMatches(effective, mode, targetRef.current.cwd)) throw new Error(productMessage("runtimeContent:codexReportedPermissionsThatDoNotMatchThe"));
 			const support = await readPermissionSupport(rpc, /Win/i.test(navigator.platform));
 			if (!current()) return false;
 			update(s => ({ ...s, state: { ...s.state, codexPermissions: { mode, effective, support, fullAccessConfirmed: previous?.fullAccessConfirmed || mode === "full" } } }));
@@ -93,7 +94,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 				const key = JSON.stringify(event.id);
 				if (requests.current.has(key) || replies.current.has(key)) return;
 				const dialog = codexDialog(event);
-				if (!dialog) { void rpc.reject(event.id).catch(fail); update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: key, kind: "warning", text: "Codex 请求了暂不支持的交互，已告知引擎。" }] } })); return; }
+				if (!dialog) { void rpc.reject(event.id).catch(fail); update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: key, kind: "warning", text: productMessage("runtimeContent:codexRequestedAnUnsupportedInteractionTheEngineHas") }] } })); return; }
 				requests.current.set(key, event);
 				if (event.method === "item/fileChange/requestApproval" && event.params.itemId) {
 					const message = snapshotRef.current.state.messages.find(message => message.id === `codex:${String(event.params.turnId)}:${String(event.params.itemId)}`);
@@ -123,7 +124,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			const result = await rpc.request<Record<string, unknown>>(threadId ? "thread/resume" : "thread/start", { ...(threadId ? { threadId } : { cwd: selected.cwd }), ...codexPermissionParams(selected.codexPermissionMode) });
 			if (!live || !current()) return;
 			const thread = record(result.thread);
-			if (typeof thread.id !== "string") throw new Error("Codex 未返回有效的对话标识");
+			if (typeof thread.id !== "string") throw new Error(productMessage("runtimeContent:codexDidNotReturnAValidChatId"));
 			threadId = thread.id;
 			const unique = await hydrateCodexTurns(rpc, threadId, result, () => live && current());
 			if (!live || !current()) return;
@@ -143,7 +144,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			const rpc = rpcRef.current, s = snapshotRef.current;
 			if (!current() || !rpc || s.phase !== "ready" || !s.threadId || s.state.stopping || submitting.current || !text.trim()) return false;
 			if (s.pending || permissionBlockReason(s.state.codexPermissions, targetRef.current.cwd)) return false;
-			if (images?.length) { update(s => ({ ...s, state: { ...s.state, lastError: "Codex 对话暂不支持图片附件" } })); return false; }
+			if (images?.length) { update(s => ({ ...s, state: { ...s.state, lastError: productMessage("runtimeContent:imageAttachmentsAreNotYetSupportedInCodex") } })); return false; }
 			let submission: ReturnType<typeof codexInput>;
 			try { submission = codexInput(s.threadId, text, s.state.isStreaming, s.state.activeRun?.turnId, delivery, s.state.codexSelection); }
 			catch (error) { update(s => ({ ...s, state: { ...s.state, lastError: error instanceof Error ? error.message : String(error) } })); return false; }
@@ -153,11 +154,11 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			const request = rpc.request(submission.method, submission.params); submitting.current = request;
 			try {
 				await request;
-				if (steering) update(s => s.state.activeRun?.turnId === submission.params.expectedTurnId ? { ...s, state: { ...s.state, notices: [...s.state.notices.filter(notice => notice.id !== "codex-steer"), { id: "codex-steer", kind: "info", text: "插话已提交，Codex 将在当前任务中处理。" }] } } : s);
+				if (steering) update(s => s.state.activeRun?.turnId === submission.params.expectedTurnId ? { ...s, state: { ...s.state, notices: [...s.state.notices.filter(notice => notice.id !== "codex-steer"), { id: "codex-steer", kind: "info", text: productMessage("runtimeContent:steeringMessageSubmittedCodexWillProcessItIn") }] } } : s);
 				return current();
 			}
 			catch (error) {
-				if (steering && error instanceof CodexRpcError && [-32600, -32601, -32602].includes(error.code)) update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: "codex-steer-rejected", kind: "warning", text: `插话未发送：${error.message}。输入已保留。` }] } }));
+				if (steering && error instanceof CodexRpcError && [-32600, -32601, -32602].includes(error.code)) update(s => ({ ...s, state: { ...s.state, notices: [...s.state.notices, { id: "codex-steer-rejected", kind: "warning", text: productMessage("flow:steeringFailed", { detail: error.message }) }] } }));
 				else { fail(error); if (!steering) update(s => ({ ...s, state: { ...s.state, isStreaming: false, activeRun: undefined, pendingPrompt: undefined } })); }
 				return false;
 			}
@@ -170,7 +171,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 				if (!snapshotRef.current.state.activeRun?.turnId) await submitting.current;
 				const deadline = Date.now() + 5000;
 				while (current() && snapshotRef.current.state.isStreaming && !snapshotRef.current.state.activeRun?.turnId && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
-				if (current() && snapshotRef.current.state.isStreaming && !snapshotRef.current.state.activeRun?.turnId) throw new Error("尚未收到 Codex 轮次标识，请重连核对停止结果");
+				if (current() && snapshotRef.current.state.isStreaming && !snapshotRef.current.state.activeRun?.turnId) throw new Error(productMessage("runtimeContent:noCodexTurnIdHasArrivedReconnectTo"));
 				const s = snapshotRef.current;
 				if (current() && s.state.activeRun?.turnId) await rpcRef.current?.request("turn/interrupt", { threadId: s.threadId, turnId: s.state.activeRun.turnId });
 			} catch (error) { if (snapshotRef.current.state.isStreaming) fail(error); }
@@ -182,7 +183,7 @@ export function useCodexSession(target: SessionTarget): EngineSession {
 			replies.current.add(id);
 			update(s => ({ ...s, state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, sending: true } : d) } }));
 			try { await rpc.respond(event.id, codexReply(event, reply)); requests.current.delete(id); update(s => ({ ...s, state: { ...s.state, dialogs: s.state.dialogs?.filter(d => d.id !== id) } })); return current(); }
-			catch { update(s => ({ ...s, phase: "error", state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, error: "回复结果不明，请重新连接核对。" } : d) } })); return false; }
+			catch { update(s => ({ ...s, phase: "error", state: { ...s.state, dialogs: s.state.dialogs?.map(d => d.id === id ? { ...d, error: productMessage("runtimeContent:theReplyOutcomeIsUnknownReconnectToCheck") } : d) } })); return false; }
 		},
 		getCommands: async () => [], rewind: async () => false, captureEdit: async () => undefined, validateEdit: async () => undefined,
 		clearQueue: async () => {}, updateQueuedMessage: async () => false,

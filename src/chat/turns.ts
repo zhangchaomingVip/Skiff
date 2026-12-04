@@ -1,3 +1,5 @@
+import { message as productMessage } from "../i18n/message";
+import { i18n } from "../i18n/core";
 import type { ChatMessage, ImageAttachment } from "./types";
 import type { PiRpc } from "../rpc/RpcClient";
 import { parseBlocks } from "./parse";
@@ -95,7 +97,7 @@ export function turnDraft(message: ChatMessage): { text: string; images: ImageAt
 	const { text, attachments } = splitAttachments(message.blocks.filter((b) => b.kind === "text").map((b) => b.text).join("\n\n"));
 	return {
 		text,
-		images: message.blocks.filter((b) => b.kind === "image").map((b, index) => ({ ...b, id: crypto.randomUUID(), type: "image", name: `图片 ${index + 1}` })),
+		images: message.blocks.filter((b) => b.kind === "image").map((b, index) => ({ ...b, id: crypto.randomUUID(), type: "image", name: i18n.t("conversation:imageName", { number: index + 1 }) })),
 		files: attachments.map((attachment) => ({ id: crypto.randomUUID(), name: attachment.name, text: attachment.content })),
 	};
 }
@@ -111,7 +113,7 @@ export function forkEntry(messages: ChatMessage[], id: string, entries: Entry[],
 	while (cursor && !visited.has(cursor)) {
 		visited.add(cursor);
 		const entry = byId.get(cursor);
-		if (!entry) throw new Error("无法定位当前对话分支。");
+		if (!entry) throw new Error(productMessage("runtimeContent:couldNotLocateTheCurrentChatBranch"));
 		if (entry.type === "message" && entry.message?.role === "user") branch.push(entry);
 		cursor = entry.parentId;
 	}
@@ -121,7 +123,7 @@ export function forkEntry(messages: ChatMessage[], id: string, entries: Entry[],
 	const visible = branch.slice(-users.length);
 	const user = userForTurn(messages, id);
 	const choice = visible[users.findIndex((message) => message.id === user?.id)];
-	if (!choice || visible.length !== users.length || visible.some((entry, index) => JSON.stringify(parseBlocks(entry.message?.content)) !== JSON.stringify(users[index].blocks))) throw new Error("对话历史已变化，请重新载入后再操作。");
+	if (!choice || visible.length !== users.length || visible.some((entry, index) => JSON.stringify(parseBlocks(entry.message?.content)) !== JSON.stringify(users[index].blocks))) throw new Error(productMessage("runtimeContent:chatHistoryChangedReloadBeforeContinuing"));
 	return choice.id;
 }
 

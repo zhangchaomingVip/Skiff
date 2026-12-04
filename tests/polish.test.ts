@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseMessages } from "../src/chat/parse.ts";
@@ -90,10 +91,10 @@ test("pi finish reason survives both live and restored messages", () => {
 test("text attachments reject binary/invalid UTF-8, enforce limits and preserve embedded fences", async () => {
 	const files = await readTextFiles([new File(["log\n```\nend"], "run.log")], 0);
 	assert.match(appendTextFiles("inspect", files), /````text\nlog\n```\nend\n````/);
-	await assert.rejects(readTextFiles([new File(["\0"], "binary")], 0), /二进制/);
+	await assert.rejects(readTextFiles([new File(["\0"], "binary")], 0), matchesMessage(/二进制/));
 	await assert.rejects(readTextFiles([new File([new Uint8Array([255])], "invalid")], 0));
-	await assert.rejects(readTextFiles([new File(["text"], "x")], 4), /最多/);
-	await assert.rejects(readTextFiles([new File([new Uint8Array(512 * 1024 + 1)], "large")], 0), /512 KiB/);
+	await assert.rejects(readTextFiles([new File(["text"], "x")], 4), matchesMessage(/最多/));
+	await assert.rejects(readTextFiles([new File([new Uint8Array(512 * 1024 + 1)], "large")], 0), matchesMessage(/512 KiB/));
 });
 
 test("text attachments round-trip through the prompt and split back for display", async () => {
@@ -156,7 +157,7 @@ test("file totals count calls even for repeated paths, missing arguments and mul
 test("tool failures stay next to their action using the same units as the action total", () => {
 	const call = (key: number, name: string, path: string, isError?: boolean): ToolRunItem => ({ key, block: { kind: "tool", id: String(key), name, argsText: JSON.stringify({ path }), done: true }, result: isError === undefined ? undefined : { kind: "toolResult", name, text: "done", isError } });
 	const items = [call(0, "read", "a.md", false), call(1, "read", "b.md", true), call(2, "search", "", false), call(3, "bash", "", true), call(4, "custom", "", false)];
-	assert.deepEqual(toolActionSummaries(items), ["调用 5 次工具"]);
+	assert.deepEqual(toolActionSummaries(items), ["调用 5 次工具（2 失败）"]);
 	assert.deepEqual(toolActionSummaries([call(0, "read", "a.md", true), call(1, "read", "a.md", true)]), ["读取 2 个文件（2 失败）"]);
 	assert.deepEqual(toolActionSummaries([call(0, "read", "a.md", true), call(1, "read", "b.md")]), ["读取 2 个文件（1 失败）"]);
 	assert.deepEqual(toolActionSummaries([]), []);
@@ -176,7 +177,7 @@ test("discovery and directory tools preserve their actual category", () => {
 		assert.equal(toolRunSummary([call(0, name, { path: "skills" })]).label, `${name} · 列举了 1 个目录`);
 		assert.equal(toolCallSummary(call(0, name, { path: "skills" })).label, `${name} · 列举了 1 个目录`);
 	}
-	assert.deepEqual(toolActionSummaries([glob, call(1, "find", { pattern: "*.ts" }, true), call(2, "ls", { path: "." }), call(3, "read", { path: "skills/demo/SKILL.md" }), call(4, "edit", { path: "src/App.tsx" }), call(5, "grep", { pattern: "Settings", path: "src" }), call(6, "bash", { command: "pwd" })]), ["调用 7 次工具"]);
+	assert.deepEqual(toolActionSummaries([glob, call(1, "find", { pattern: "*.ts" }, true), call(2, "ls", { path: "." }), call(3, "read", { path: "skills/demo/SKILL.md" }), call(4, "edit", { path: "src/App.tsx" }), call(5, "grep", { pattern: "Settings", path: "src" }), call(6, "bash", { command: "pwd" })]), ["调用 7 次工具（1 失败）"]);
 	assert.equal(toolRunSummary([{ ...glob, result: undefined }]).label, "glob · 查找 1 个文件");
 	assert.equal(toolTarget(call(0, "grep", { pattern: "Settings", path: "src" }).block), "Settings");
 });
@@ -200,7 +201,7 @@ test("many tool categories use a stable total regardless of source order or stre
 
 test("local grep and find keep their categories and failures in expanded calls", () => {
 	const items: ToolRunItem[] = ["grep", "find", "rg", "web_search", "WEB_SEARCH"].map((name, key) => ({ key, block: { kind: "tool", id: String(key), name, argsText: '{"pattern":"TODO","path":"src"}', done: true }, result: { kind: "toolResult", name, text: "ok", isError: key === 0 || key === 3 } }));
-	assert.deepEqual(toolActionSummaries(items), ["调用 5 次工具"]);
+	assert.deepEqual(toolActionSummaries(items), ["调用 5 次工具（2 失败）"]);
 	assert.equal(toolCallSummary(items[0]).label, "grep · 搜索了 1 次（1 失败）");
 	assert.equal(toolRunSummary([items[0]]).kind, "search");
 	assert.equal(toolKindLabel("web_search"), "联网搜索");
@@ -262,7 +263,7 @@ test("regeneration forks before the correct repeated or image-only prompt and pr
 		assert.equal(parseMessages((await rpc.request<{ messages: unknown }>({ type: "get_messages" })).messages).length, 2);
 		await rpc.request({ type: "switch_session", sessionPath: original });
 		assert.equal(parseMessages((await rpc.request<{ messages: unknown }>({ type: "get_messages" })).messages).length, 3);
-		await assert.rejects(forkTurn(rpc, messages.map((m, i) => i === 2 ? { ...m, blocks: [{ kind: "text", text: "changed" }] } : m), messages[2].id), /历史已变化/);
+		await assert.rejects(forkTurn(rpc, messages.map((m, i) => i === 2 ? { ...m, blocks: [{ kind: "text", text: "changed" }] } : m), messages[2].id), matchesMessage(/历史已变化/));
 	} finally { await rpc.stop(); }
 });
 

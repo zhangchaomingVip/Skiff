@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { extensionDialog, queueSnapshot } from "./interactions";
 import { parseBlocks, parseMessageBlocks, toolResultMessageIndex } from "./parse";
 import type { ChatMessage, ContentBlock, SessionState } from "./types";
@@ -59,9 +60,9 @@ function reduceChat(state: SessionState, event: RpcEvent, options: ReducerOption
 			return { ...state, stopping: false, ...(event.success === true ? { lastOutcome: { reason: "manual", turnId }, messages: state.messages.map((message) => `turn:${message.id}` === turnId ? { ...message, turnResult: "manual" } : message) } : {}) };
 		}
 		case "dialog_sending": return { ...state, dialogs: state.dialogs?.map((dialog) => dialog.id === event.id ? { ...dialog, sending: true } : dialog) };
-		case "dialog_uncertain": return { ...state, dialogs: state.dialogs?.map((dialog) => dialog.id === event.id ? { ...dialog, sending: true, error: "回包写入结果不明，为避免重复操作不会重发。请重连以恢复交互。" } : dialog) };
+		case "dialog_uncertain": return { ...state, dialogs: state.dialogs?.map((dialog) => dialog.id === event.id ? { ...dialog, sending: true, error: productMessage("runtimeContent:theReplyWriteOutcomeIsUnknownItWill") } : dialog) };
 		case "dialog_expired":
-		case "dialog_replied": return { ...state, dialogs: state.dialogs?.filter((dialog) => dialog.id !== event.id), ...(event.type === "dialog_expired" ? { notices: [...state.notices, { id: nextId("notice"), kind: "warning" as const, text: "等待已超时，将按默认值处理" }] } : {}) };
+		case "dialog_replied": return { ...state, dialogs: state.dialogs?.filter((dialog) => dialog.id !== event.id), ...(event.type === "dialog_expired" ? { notices: [...state.notices, { id: nextId("notice"), kind: "warning" as const, text: productMessage("runtimeContent:theWaitTimedOutTheDefaultValueWill") }] } : {}) };
 		case "agent_end": return state;
 		case "prompt_start": {
 			const startedAt = timestamp(event.startedAt);

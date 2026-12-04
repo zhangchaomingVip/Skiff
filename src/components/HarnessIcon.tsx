@@ -1,9 +1,11 @@
 import type { HarnessKind } from "../chat/harnessConfig";
+import { useTranslation } from "../i18n/react";
 import "./harness-icon.css";
 
 export function HarnessMark({ engine, size = 16, label = false, pending = false }: { engine: HarnessKind; size?: number; label?: boolean; pending?: boolean }) {
+	const { t } = useTranslation("appShell");
 	const name = engine === "claude" ? "Claude Code" : engine === "codex" ? "Codex CLI" : "pi";
-	const description = pending ? `${name} · 未锁定，发送前可切换` : name;
+	const description = pending ? t("unlockedHarness", { name }) : name;
 	return <span className="harness-mark" data-harness={engine} data-pending={pending || undefined} role={label ? "img" : undefined} aria-label={label ? description : undefined} title={label ? description : undefined}><HarnessIcon engine={engine} size={size} /></span>;
 }
 

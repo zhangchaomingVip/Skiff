@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { conversationLabel } from "./conversationDisplay";
+import { i18n as uiI18n } from "../i18n/core";
+import { invoke } from "../rpc/invoke";
 import { summarizeCosts, formatCosts } from "./cost";
 import type { RuntimeOffer } from "./modelOffers";
 import { snapshotForOffer } from "./routeSnapshot";
@@ -44,14 +46,14 @@ export type UsageRecord = {
 	chatTitle?: string; status?: string; tokens?: Tokens; cost?: Partial<Record<Currency, number>>; estimated?: boolean;
 	durationMs?: number; incomplete?: boolean;
 };
-export const kindLabels: Record<RecordKind, string> = { request: "Pi 请求", turn: "Codex 轮次", image: "图片", video: "视频" };
-const unknownProject = { key: "unassigned", label: "未归属项目" };
+export const kindLabels: Record<RecordKind, string> = { get request() { return uiI18n.t("telemetryContent:piRequests"); }, get turn() { return uiI18n.t("telemetryContent:codexTurns"); }, get image() { return uiI18n.t("telemetryContent:images"); }, get video() { return uiI18n.t("telemetryContent:videos"); } };
+const unknownProject = { key: "unassigned", get label() { return uiI18n.t("telemetryContent:unassignedProject"); } };
 const tokenCount = (value?: number | null) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 const timestamp = (value?: number | string | null) => {
 	const time = typeof value === "string" ? Date.parse(value) : value;
 	return typeof time === "number" && time >= 0 && Number.isFinite(new Date(time).getTime()) ? time : undefined;
 };
-const modelIdentity = (kind: RecordKind, model?: string | null) => ({ key: `${kind}:${model ?? ""}`, label: model || "未知模型" });
+const modelIdentity = (kind: RecordKind, model?: string | null) => ({ key: `${kind}:${model ?? ""}`, label: model || uiI18n.t("telemetryContent:unknownModel") });
 const projectIdentity = (project?: Project) => project ? { key: `project:${project.id}`, label: project.name } : unknownProject;
 
 export function collectStatistics(data: StatisticsProjection, chats: readonly Conversation[], projects: readonly Project[], offers: readonly RuntimeOffer[]): UsageRecord[] {
@@ -89,7 +91,7 @@ export function collectStatistics(data: StatisticsProjection, chats: readonly Co
 			const saved = row.assistantIndex != null ? chat.routeSnapshots?.[row.assistantIndex] : undefined;
 			const snapshot = saved && saved.providerKey === row.provider && saved.modelId === row.model ? saved : undefined;
 			const relay = snapshot ?? configuredRelay;
-			const provider = relay ? { key: `relay:${relay.relayId}`, label: relay.relayName } : { key: `pi:${row.provider ?? ""}`, label: row.provider || "未知提供商" };
+			const provider = relay ? { key: `relay:${relay.relayId}`, label: relay.relayName } : { key: `pi:${row.provider ?? ""}`, label: row.provider || uiI18n.t("telemetryContent:unknownProvider") };
 			const tokens = row.usage && Object.values(row.usage).some((count) => typeof count === "number") ? {
 				input: tokenCount(row.usage.input), output: tokenCount(row.usage.output), cacheRead: tokenCount(row.usage.cacheRead), cacheWrite: tokenCount(row.usage.cacheWrite),
 			} : undefined;
@@ -99,7 +101,7 @@ export function collectStatistics(data: StatisticsProjection, chats: readonly Co
 			const cost = price && hasBillableUsage
 				? summarizeCosts([{ id: "", role: "assistant", blocks: [], usage: { ...tokens, totalTokens: totalTokens(tokens) }, routeSnapshot: price }], []) : undefined;
 			result.push({ id: `request:${chat.id}:${index}`, kind: "request", at: timestamp(row.timestamp), project, provider,
-				model: modelIdentity("request", row.model), chatTitle: chat.title, status: row.stopReason ?? undefined, tokens,
+				model: modelIdentity("request", row.model), chatTitle: conversationLabel(chat), status: row.stopReason ?? undefined, tokens,
 				cost: cost && !cost.unconfigured ? cost.totals : undefined, estimated });
 		}
 	}
@@ -110,8 +112,8 @@ export function collectStatistics(data: StatisticsProjection, chats: readonly Co
 		if (seen.has(id)) continue;
 		seen.add(id);
 		result.push({ id, kind: "turn", at: timestamp(turn.startedAt), project: projectIdentity(byProject.get(chat.projectId)),
-			provider: { key: `codex:${turn.provider ?? ""}`, label: `Codex · ${turn.provider || "未知提供商"}` }, model: modelIdentity("turn", turn.model ?? undefined),
-			chatTitle: chat.title, status: turn.status, tokens: turn.usage ? { input: tokenCount(turn.usage.input), output: tokenCount(turn.usage.output), cacheRead: tokenCount(turn.usage.cacheRead), cacheWrite: tokenCount(turn.usage.cacheWrite) } : undefined,
+			provider: { key: `codex:${turn.provider ?? ""}`, label: `Codex · ${turn.provider || uiI18n.t("telemetryContent:unknownProvider")}` }, model: modelIdentity("turn", turn.model ?? undefined),
+			chatTitle: conversationLabel(chat), status: turn.status, tokens: turn.usage ? { input: tokenCount(turn.usage.input), output: tokenCount(turn.usage.output), cacheRead: tokenCount(turn.usage.cacheRead), cacheWrite: tokenCount(turn.usage.cacheWrite) } : undefined,
 			durationMs: turn.durationMs ?? undefined, incomplete: !turn.complete });
 	}
 	for (const [kind, jobs] of [["image", data.images], ["video", data.videos]] as const) {
@@ -121,7 +123,7 @@ export function collectStatistics(data: StatisticsProjection, chats: readonly Co
 			seen.add(id);
 			const project = projectIdentity(job.projectRoot ? byPath.get(projectPathKey(job.projectRoot)) : undefined);
 			result.push({ id, kind, at: timestamp(job.completedAt ?? job.createdAt), project,
-				provider: { key: `${kind}:${job.serviceId}`, label: job.serviceName || job.serviceId || "未知提供商" }, model: modelIdentity(kind, job.modelId) });
+				provider: { key: `${kind}:${job.serviceId}`, label: job.serviceName || job.serviceId || uiI18n.t("telemetryContent:unknownProvider") }, model: modelIdentity(kind, job.modelId) });
 		}
 	}
 	return result.sort((a, b) => (b.at ?? -Infinity) - (a.at ?? -Infinity));
@@ -163,7 +165,7 @@ export function summarizeStatistics(rows: readonly UsageRecord[]) {
 }
 export type GroupBy = "project" | "provider" | "model";
 export const visibleDimension = (group: GroupBy, value: Dimension) => group !== "project" && (value.key.startsWith("image:") || value.key.startsWith("video:"))
-	? `${value.label} · ${value.key.startsWith("image:") ? "图片" : "视频"}` : value.label;
+	? `${value.label} · ${value.key.startsWith("image:") ? uiI18n.t("telemetryContent:images") : uiI18n.t("telemetryContent:videos")}` : value.label;
 export function groupStatistics(rows: readonly UsageRecord[], by: GroupBy) {
 	const groups = new Map<string, Dimension & { totals: Totals }>();
 	for (const row of rows) {
@@ -172,7 +174,7 @@ export function groupStatistics(rows: readonly UsageRecord[], by: GroupBy) {
 		if (!group) { group = { key: value.key, label: visibleDimension(by, value), totals: emptyTotals() }; groups.set(value.key, group); }
 		add(group.totals, row);
 	}
-	return [...groups.values()].sort((a, b) => b.totals.request - a.totals.request || b.totals.image + b.totals.video - a.totals.image - a.totals.video || a.label.localeCompare(b.label, "zh-CN"));
+	return [...groups.values()].sort((a, b) => b.totals.request - a.totals.request || b.totals.image + b.totals.video - a.totals.image - a.totals.video || a.label.localeCompare(b.label, uiI18n.resolvedLanguage));
 }
 
 export type StatisticsRange = "7" | "30" | "90" | "all";
@@ -225,7 +227,7 @@ export function statisticsTrend(rows: readonly UsageRecord[], range: StatisticsR
 	if (monthly) start.setDate(1);
 	const dateKey = monthly ? monthKey : dayKey;
 	const points = new Map<string, { key: string; label: string; totals: Totals }>();
-	const label = new Intl.DateTimeFormat("zh-CN", { ...(monthly ? { year: "numeric" } : { day: "numeric" }), month: "numeric" });
+	const label = new Intl.DateTimeFormat(uiI18n.resolvedLanguage, { ...(monthly ? { year: "numeric" } : { day: "numeric" }), month: "numeric" });
 	for (const date = new Date(start); date <= today;) {
 		const key = dateKey(date);
 		points.set(key, { key, label: label.format(date), totals: emptyTotals() });

@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { chromium } from "../.playwright-cli/node_modules/playwright-core/index.mjs";
+const origin = process.argv[2] ?? "http://localhost:1421";
+const browser = await chromium.launch({ headless: true, channel: "msedge" });
+const output = "features/042-bilingual-ui/screenshots";
+try {
+	for (const theme of ["light", "dark"]) {
+		const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: "en-US", reducedMotion: "reduce" });
+		page.setDefaultTimeout(15000);
+		const errors = []; page.on("pageerror", error => errors.push(error.message));
+		const language = async value => {
+			await page.evaluate(async value => (await import("/src/i18n/runtime.ts")).setLanguagePreference(value), value);
+			await page.waitForFunction(value => document.documentElement.lang === value, value);
+		};
+		const snapshot = () => page.evaluate(() => ({ workspace: localStorage.getItem("skiff.workspace.v1"), calls: window.skiffPreview.commands.filter(item => /^(rpc_start|rpc_stop|rpc_send|generate_chat_title|delete_)/.test(item.command)).length }));
+		await page.goto(`${origin}/tests/preview.html?fixture=new-chat&theme=${theme}&lang=en`);
+		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
+		await page.getByRole("textbox", { name: "Chat message", exact: true }).fill("保留草稿 / keep this draft");
+		const initial = await snapshot();
+		await page.getByRole("button", { name: "Choose harness", exact: true }).click();
+		await page.getByRole("dialog", { name: "Choose harness", exact: true }).waitFor();
+		await language("zh-CN");
+		await page.getByRole("dialog", { name: "选择 Harness", exact: true }).waitFor();
+		await page.keyboard.press("Escape");
+		await language("en");
+		assert.equal(await page.getByRole("textbox", { name: "Chat message", exact: true }).inputValue(), "保留草稿 / keep this draft");
+		assert.equal(await page.locator(".header-title-row").innerText(), "New chat");
+		assert.deepEqual(await snapshot(), initial);
+		await page.getByRole("button", { name: "Add project", exact: true }).click();
+		await page.getByRole("textbox", { name: "Project name", exact: true }).fill("用户项目 / Project");
+		await language("zh-CN");
+		assert.equal(await page.getByRole("textbox", { name: "项目名称", exact: true }).inputValue(), "用户项目 / Project");
+		await language("en");
+		await page.getByRole("dialog", { name: "Create project", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
+		await page.screenshot({ path: `${output}/chat-shell-en-${theme}.png`, animations: "disabled" });
+		await page.goto(`${origin}/tests/preview.html?fixture=archive&theme=${theme}&lang=en`);
+		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
+		await page.getByRole("button", { name: "Select multiple chats", exact: true }).click();
+		await page.getByRole("checkbox", { name: /^Select chat / }).first().click();
+		const selected = await page.locator('.chat-check[aria-checked="true"]').count();
+		await language("zh-CN");
+		assert.equal(await page.locator('.chat-check[aria-checked="true"]').count(), selected);
+		await language("en");
+		await page.getByRole("button", { name: "Exit selection", exact: true }).click();
+		await page.locator(".settings-trigger").click();
+		await page.locator(".settings-nav").getByRole("button", { name: "Archived chats", exact: true }).click();
+		await page.getByRole("textbox", { name: "Search archived chats and projects", exact: true }).fill("已归档");
+		await page.locator(".archive-session-open").click();
+		const dialog = page.locator(".archive-preview-dialog");
+		await dialog.locator(".archive-preview-status").waitFor({ state: "hidden" });
+		const before = await snapshot();
+		await language("zh-CN");
+		await page.getByRole("dialog", { name: "归档预览：已归档会话", exact: true }).waitFor();
+		await language("en");
+		await page.getByRole("dialog", { name: "Archive preview: 已归档会话", exact: true }).waitFor();
+		assert.deepEqual(await snapshot(), before);
+		await page.screenshot({ path: `${output}/archive-preview-en-${theme}.png`, animations: "disabled" });
+		await dialog.getByRole("button", { name: "Close archive preview", exact: true }).click();
+		assert.equal(await page.getByRole("textbox", { name: "Search archived chats and projects", exact: true }).inputValue(), "已归档");
+		assert.deepEqual(errors, []);
+		await page.close();
+	}
+} finally { await browser.close(); }
+console.log("Shell switching preserves drafts, project input, chat selection, archive search and running preview; no extra RPC or title calls.");

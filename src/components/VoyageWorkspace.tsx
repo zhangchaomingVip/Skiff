@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import type { Delivery } from "../chat/interactions";
 import { memo, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { ImageAttachment, SessionState } from "../chat/types";
@@ -53,9 +55,10 @@ export function VoyageWorkspace({ draftTarget, revealMessage, state, loading = f
 	expanded?: boolean;
 	onToggle?: () => void;
 }) {
+	useTranslation("telemetryContent");
 	const { pricingModels } = useModelContext();
 	const measured = useVoyageMetrics(state.messages, state.model, state.isStreaming, pricingModels ?? state.availableModels, state.activeRun, state.lastError, state.lastOutcome?.reason === "manual" ? state.voyageTimeline?.key : undefined, state.voyageTimeline, state.contextUsage);
-	const metrics = { ...measured, status: state.lastOutcome?.reason === "manual" && !state.isStreaming ? "已停止" : measured.status };
+	const metrics = { ...measured, status: state.lastOutcome?.reason === "manual" && !state.isStreaming ? uiI18n.t("telemetryContent:stopped") : measured.status };
 	const [ownExpanded, toggleOwn] = useVoyagePanel();
 	const expanded = controlledExpanded ?? ownExpanded;
 	const toggle = onToggle ?? toggleOwn;
@@ -79,7 +82,7 @@ export function VoyageWorkspace({ draftTarget, revealMessage, state, loading = f
 			</LiveTurnContext.Provider>
 			<ContextUsage notice={modelNotice} metrics={metrics} />
 		</div>
-		{visibleExpanded && !narrow && onRailWidth && onRailWidthCommit && <ResizeSeparator label="调整右侧航行台宽度" value={shownRailWidth} bounds={railBounds} direction={-1} onResize={onRailWidth} onCommit={onRailWidthCommit} />}
-		{narrow && expanded ? <Dialog className="voyage-dialog" aria-label="航行台详情" returnFocusSelector=".voyage-trigger" onClose={toggle}><VoyageRail metrics={metrics} onCollapse={toggle} /></Dialog> : visibleExpanded && <VoyageRail metrics={metrics} />}
+		{visibleExpanded && !narrow && onRailWidth && onRailWidthCommit && <ResizeSeparator label={uiI18n.t("telemetryContent:resizeTheVoyagePanel")} value={shownRailWidth} bounds={railBounds} direction={-1} onResize={onRailWidth} onCommit={onRailWidthCommit} />}
+		{narrow && expanded ? <Dialog className="voyage-dialog" aria-label={uiI18n.t("telemetryContent:voyageDetails")} returnFocusSelector=".voyage-trigger" onClose={toggle}><VoyageRail metrics={metrics} onCollapse={toggle} /></Dialog> : visibleExpanded && <VoyageRail metrics={metrics} />}
 	</div>;
 }

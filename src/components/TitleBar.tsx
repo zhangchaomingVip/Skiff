@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon } from "./Icon";
@@ -14,6 +15,7 @@ import { Icon } from "./Icon";
  * so no React double-click handler is needed here.
  */
 export function TitleBar({ nav }: { nav: ReactNode }) {
+	const { t } = useTranslation(["shell", "common"]);
 	// Browser previews do not expose a complete Tauri runtime. Keep the title
 	// bar visible there while leaving native window controls available in Tauri.
 	const win = (() => {
@@ -31,9 +33,9 @@ export function TitleBar({ nav }: { nav: ReactNode }) {
 			{nav}
 			<div className="titlebar-spacer" />
 			<div className="titlebar-controls">
-				<button className="titlebar-btn" type="button" onClick={() => { if (win) run(win.minimize()); }} onMouseDown={stop} aria-label="最小化" title="最小化"><Icon name="minimize" size={16} /></button>
-				<button className="titlebar-btn" type="button" onClick={() => { if (win) run(win.toggleMaximize()); }} onMouseDown={stop} aria-label="最大化或还原" title="最大化/还原"><Icon name="maximize" size={15} /></button>
-				<button className="titlebar-btn titlebar-close" type="button" onClick={() => { if (win) run(win.close()); }} onMouseDown={stop} aria-label="关闭" title="关闭"><Icon name="close" size={16} /></button>
+				<button className="titlebar-btn" type="button" onClick={() => { if (win) run(win.minimize()); }} onMouseDown={stop} aria-label={t("minimize")} title={t("minimize")}><Icon name="minimize" size={16} /></button>
+				<button className="titlebar-btn" type="button" onClick={() => { if (win) run(win.toggleMaximize()); }} onMouseDown={stop} aria-label={t("maximize")} title={t("maximizeHint")}><Icon name="maximize" size={15} /></button>
+				<button className="titlebar-btn titlebar-close" type="button" onClick={() => { if (win) run(win.close()); }} onMouseDown={stop} aria-label={t("common:close")} title={t("common:close")}><Icon name="close" size={16} /></button>
 			</div>
 		</div>
 	);

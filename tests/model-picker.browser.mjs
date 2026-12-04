@@ -92,7 +92,7 @@ try {
 		}
 		await page.setViewportSize({ width: 1200, height: 900 });
 		await harnessPicker.getByRole("button", { name: "浏览全部 Harness", exact: true }).click();
-		await page.locator("#harness-default").waitFor();
+		await page.getByRole("list", { name: "应用列表", exact: true }).waitFor();
 		await page.getByRole("button", { name: "返回工作区", exact: true }).click();
 		await page.fill(".composer-input", "保留的草稿");
 		await page.locator('.composer input[type="file"]').setInputFiles([
@@ -204,8 +204,10 @@ try {
 		assert.equal(await page.locator(".composer-input").inputValue(), "原对话留下的草稿");
 		await page.screenshot({ path: `dist/harness-picker/history-${theme}.png` });
 		await page.keyboard.press("Control+Comma");
-		await page.getByRole("button", { name: "对话引擎（Harness）", exact: true }).click();
-		await page.locator("#harness-default").selectOption("codex");
+		await page.locator(".settings-nav").getByRole("button", { name: "应用", exact: true }).click();
+		await page.getByRole("button", { name: "Codex 程序设置", exact: true }).click();
+		await page.getByRole("button", { name: "设为默认", exact: true }).click();
+		await page.getByRole("button", { name: "关闭程序设置", exact: true }).click();
 		await page.getByRole("button", { name: "返回工作区", exact: true }).click();
 		assert.equal((await selected()).id, previous.id, "Global default does not replace an existing conversation");
 		await page.keyboard.press("Control+n"); await idle();

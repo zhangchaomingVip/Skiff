@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { message as productMessage } from "../i18n/message";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../chat/workspace";
 import { readGitHistory, updateProject, type GitHistory } from "./gitHistory";
@@ -48,15 +50,15 @@ export function useGitHistory(project: Project | undefined, enabled: boolean, re
 		try {
 			const result = await updateProject(target.path);
 			const messages = {
-				updated: `已从 ${result.upstream} 快进更新到 ${result.head.slice(0, 8)}`,
-				upToDate: "已是最新，无需更新",
-				ahead: "本地提交领先远程，无需拉取；本地提交已保留",
-				diverged: "本地与远程已分叉，无法直接更新。远程记录已刷新，请在 IDE 或命令行处理合并；Skiff 未合并或改写本地提交",
+				updated: productMessage("flow:gitUpdated", { upstream: result.upstream, head: result.head.slice(0, 8) }),
+				upToDate: productMessage("runtimeContent:alreadyUpToDate"),
+				ahead: productMessage("runtimeContent:localCommitsAreAheadOfTheRemoteNo"),
+				diverged: productMessage("runtimeContent:localAndRemoteBranchesHaveDivergedRemoteHistory"),
 			};
-			setNotices((current) => ({ ...current, [target.path]: { tone: result.status === "diverged" ? "warning" : "success", text: `${target.name} · ${result.branch}：${messages[result.status]}` } }));
+			setNotices((current) => ({ ...current, [target.path]: { tone: result.status === "diverged" ? "warning" : "success", text: productMessage("flow:gitNotice", { name: target.name, branch: result.branch, message: messages[result.status] }) } }));
 			if (result.status === "updated") updated.current(target);
 		} catch (error) {
-			setNotices((current) => ({ ...current, [target.path]: { tone: "error", text: `${target.name}：${String(error)}` } }));
+			setNotices((current) => ({ ...current, [target.path]: { tone: "error", text: productMessage("flow:projectError", { name: target.name, detail: String(error) }) } }));
 		} finally {
 			projectGitCache.pause(target.path, false);
 			for (const cachedKey of cache.current.keys()) if (JSON.parse(cachedKey)[0] === target.path) cache.current.delete(cachedKey);
@@ -68,7 +70,7 @@ export function useGitHistory(project: Project | undefined, enabled: boolean, re
 	return {
 		data, selected, reference: choice.reference, limit: choice.limit,
 		update, updating: updating && pendingProject.current?.path === root, canUpdate: !!root && !git.local && !updating, notice: root ? notices[root] : undefined,
-		updateTitle: updating ? `${pendingProject.current?.name} 正在更新，请稍候` : `更新 ${project?.name ?? "项目"} 的当前分支 ${data?.branch || git.status?.branch || ""}（仅快进，不切换分支）`,
+		updateTitle: updating ? uiI18n.t("flow:gitUpdating", { name: pendingProject.current?.name ?? "" }) : uiI18n.t("flow:gitUpdateHint", { project: project?.name ?? uiI18n.t("telemetryContent:project"), branch: data?.branch || git.status?.branch || "" }),
 		loading: !!root && !git.local && !cache.current.has(key) && (!current || current.loading), error: current?.error, local: git.local,
 		select: (hash: string) => change({ selected: hash }),
 		selectRef: (reference: string) => change({ reference, selected: undefined, limit: 100 }),

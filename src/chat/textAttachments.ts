@@ -1,21 +1,22 @@
+import { message as productMessage } from "../i18n/message";
 import { isWordFile, readWordText, validateWordFile } from "./wordAttachments";
 import { MAX_TEXT_BYTES, MAX_TEXT_FILES } from "./attachmentLimits";
 
 export interface TextAttachment { id: string; name: string; text: string }
 
 export async function readTextFiles(files: File[], currentCount: number): Promise<TextAttachment[]> {
-	if (currentCount + files.length > MAX_TEXT_FILES) throw new Error(`每条消息最多添加 ${MAX_TEXT_FILES} 个文本或 Word 文件。`);
+	if (currentCount + files.length > MAX_TEXT_FILES) throw new Error(productMessage("flow:fileLimit", { count: MAX_TEXT_FILES }));
 	for (const file of files) {
 		if (isWordFile(file)) validateWordFile(file);
 		else {
-			if (/\.doc$/i.test(file.name) || file.type === "application/msword") throw new Error(`暂不支持旧版 .doc 文件「${file.name}」，请在 Word 中另存为 .docx 后上传。`);
-			if (!file.size || file.size > MAX_TEXT_BYTES) throw new Error("文本文件不能为空，且每个不能超过 512 KiB。");
+			if (/\.doc$/i.test(file.name) || file.type === "application/msword") throw new Error(productMessage("flow:legacyWord", { name: file.name }));
+			if (!file.size || file.size > MAX_TEXT_BYTES) throw new Error(productMessage("runtimeContent:textFilesMustBeNonemptyAndNoLarger"));
 		}
 	}
 	return Promise.all(files.map(async (file) => {
 		if (isWordFile(file)) return { id: crypto.randomUUID(), name: file.name, text: await readWordText(file) };
 		const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-		if (text.includes("\0")) throw new Error(`不支持二进制文件：${file.name}`);
+		if (text.includes("\0")) throw new Error(productMessage("flow:binaryFile", { name: file.name }));
 		return { id: crypto.randomUUID(), name: file.name, text };
 	}));
 }

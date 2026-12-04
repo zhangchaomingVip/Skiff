@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { message as productMessage } from "../i18n/message";
+import { invoke } from "../rpc/invoke";
 
 /** Imported media persisted by the shell; the browser keeps no copy. */
 export interface DesignAssetRecord {
@@ -24,7 +25,7 @@ export function fileToDataUrl(file: File): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result));
-		reader.onerror = () => reject(new Error("无法读取这个文件，请重新选择"));
+		reader.onerror = () => reject(new Error(productMessage("runtimeContent:couldNotReadThisFileChooseItAgain")));
 		reader.readAsDataURL(file);
 	});
 }

@@ -33,12 +33,12 @@ export async function verifyGitTree(page, temporaryRoot, artifacts) {
 		localStorage.setItem("skiff.sidebar.open", "true");
 	}, root);
 	await page.reload({ waitUntil: "domcontentloaded" });
-	if (!await page.getByRole("tab", { name: "Git Tree", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-	await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+	if (!await page.getByRole("tab", { name: "提交历史", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
+	await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 	await page.getByRole("heading", { name: "Merge history fixture", exact: true }).waitFor();
 	await page.locator(".commit-log-list, .commit-details").evaluateAll((elements) => elements.forEach((element) => { element.dataset.retained = "yes"; }));
-	await page.getByRole("tab", { name: "Commit", exact: true }).click();
-	await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+	await page.getByRole("tab", { name: "提交", exact: true }).click();
+	await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 	assert.equal(await page.locator(".commit-log-list, .commit-details").evaluateAll((elements) => elements.every((element) => element.dataset.retained === "yes")), true, "Reopening history retains the real list and details DOM");
 	const filesHeight = page.getByRole("separator", { name: "调整提交文件区高度" });
 	const initialHeight = Number(await filesHeight.getAttribute("aria-valuenow"));
@@ -66,7 +66,7 @@ export async function verifyGitTree(page, temporaryRoot, artifacts) {
 	console.log("Git Tree 全链路通过：真实分支、合并图、提交详情与历史 Diff；HEAD、index 和工作区未变。");
 
 	// Exercise Update Project with a local-only remote, never the developer's repo.
-	const update = () => page.getByRole("button", { name: "Update Project", exact: true });
+	const update = () => page.getByRole("button", { name: "更新项目", exact: true });
 	assert.equal(await update().count(), 1);
 	assert.equal(await update().evaluate((element) => !!element.closest(".workbench-header-actions")), true);
 	await update().click();
@@ -102,7 +102,7 @@ export async function verifyGitTree(page, temporaryRoot, artifacts) {
 	await writeFile(join(writer, "remote-only.txt"), "different remote commit\n");
 	await writeGit("add", "."); await writeGit("commit", "-qm", "Remote diverging commit"); await writeGit("push", "origin", "main");
 	await page.getByRole("button", { name: "分支", exact: true }).click();
-	await page.locator(".workbench-header-actions").getByRole("button", { name: "Update Project", exact: true }).waitFor();
+	await page.locator(".workbench-header-actions").getByRole("button", { name: "更新项目", exact: true }).waitFor();
 	assert.equal(await update().count(), 1);
 	await update().click();
 	await page.getByRole("status").filter({ hasText: "已分叉" }).waitFor();

@@ -29,7 +29,7 @@ try {
 		assert.equal(await tool("文件").getAttribute("aria-expanded"), "false");
 		assert.equal(await empty.isVisible(), true);
 		await tool("文件").click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		assert.equal(await empty.isVisible(), true);
 		assert.equal(await empty.locator("h1").innerText(), "查看变更对比");
 		assert.equal(await empty.locator("p").innerText(), "从左侧点击变更文件，在这里查看 Diff 内容");
@@ -56,7 +56,7 @@ try {
 		await page.getByRole("button", { name: "浏览项目：Skiff", exact: true }).click();
 		await page.getByRole("option", { name: "aiagent", exact: true }).click();
 		assert.match(await empty.locator(".file-workspace-project").innerText(), /^aiagent/);
-		await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+		await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 		await page.locator(".git-tree-workspace").waitFor();
 		await page.getByRole("tab", { name: "文件", exact: true }).click();
 		await empty.waitFor();

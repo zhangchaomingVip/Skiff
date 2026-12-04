@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { outcomeLabel } from "../chat/interactions";
 import { Button } from "./ui";
 import { SearchText } from "./SearchText";
@@ -40,6 +42,7 @@ export const MessageItem = memo(function MessageItem({ runStartedAt, onEdit, onC
 	superseded?: boolean;
 	message: ChatMessage; compact: boolean; running: boolean; turnHead: boolean; isLast: boolean;
 }) {
+	useTranslation("shellContent");
 	const isUser = message.role === "user";
 	const text = message.blocks.filter((b) => b.kind === "text").map((b) => b.text).join("\n\n");
 	const rendered = processBlocks(message);
@@ -71,9 +74,9 @@ export const MessageItem = memo(function MessageItem({ runStartedAt, onEdit, onC
 		else if (block.kind === "thinking") {
 			// Keep Claude SDK thinking blocks after the turn; other harnesses hide short filler.
 			if (!shouldShowThinking(block.text, !!message.streaming, message.provider === "claude")) continue;
-			nodes.push(<ProcessDisclosure key={entry.key} className="thinking" icon="spark" label={<span>思考过程 · <span className="thinking-size">{block.text.trim().length.toLocaleString("en-US")} 字</span></span>}><ThinkingContent text={block.text} /></ProcessDisclosure>);
+			nodes.push(<ProcessDisclosure key={entry.key} className="thinking" icon="spark" label={<span>{uiI18n.t("shellMessages:reasoningChars", { count: block.text.trim().length })}</span>}><ThinkingContent text={block.text} /></ProcessDisclosure>);
 		}
-		else nodes.push(<ProcessDisclosure key={entry.key} className={`tool-result ${block.isError ? "err" : ""}`} icon={TOOL_ICONS[toolKind(block.name)]} label="执行结果">{block.isError && <div className="tool-output-heading">error</div>}<pre>{block.text}</pre></ProcessDisclosure>);
+		else nodes.push(<ProcessDisclosure key={entry.key} className={`tool-result ${block.isError ? "err" : ""}`} icon={TOOL_ICONS[toolKind(block.name)]} label={uiI18n.t("shellContent:result")}>{block.isError && <div className="tool-output-heading">{uiI18n.t("workspaceContent:errorLabel")}</div>}<pre>{block.text}</pre></ProcessDisclosure>);
 	}
 	// Images ride above the text bubble like a chat attachment; an image-only
 	// message keeps them inside so the bubble still holds its time and actions.
@@ -90,32 +93,32 @@ export const MessageItem = memo(function MessageItem({ runStartedAt, onEdit, onC
 	const showUsage = !isUser && !turnRunning && !message.streaming && !(isLast && running) && !!turnMessages;
 	// Structured file outcomes ride on the turn's tail message once the turn settles,
 	// so cards never appear mid-stream ahead of the final body.
-	const fileOps = useMemo(() => (turnMessages ? turnFileOps(turnMessages) : []), [turnMessages]);
+	const fileOps = useMemo(() => (turnMessages ? turnFileOps(turnMessages) : []), [turnMessages, uiI18n.resolvedLanguage]);
 	const showCards = !!turnMessages && !turnRunning && !message.streaming && fileOps.length > 0;
 	// Intermediate process-only messages vanish when the turn is collapsed.
 	if (!nodes.length && !showHeader && !showUsage && !showTyping && !showActions && !showCards && !searchQuery) return null;
 	const metadataOnly = !nodes.length && !showHeader && !showTyping && !showCards;
 	const showTime = message.timestamp !== undefined && !showUsage && (isUser || !!turnMessages);
 	const MessageTag = isUser ? "article" : "div";
-	return <MessageTag data-message-id={message.id} data-search-hit={searchQuery ? "true" : undefined} className={`msg ${isUser ? "user" : "assistant"}${compact ? " compact" : ""}${metadataOnly ? " metadata-only" : ""}${searchQuery ? " search-message-hit" : ""}`} aria-label={isUser ? "你的消息" : undefined}>
+	return <MessageTag data-message-id={message.id} data-search-hit={searchQuery ? "true" : undefined} className={`msg ${isUser ? "user" : "assistant"}${compact ? " compact" : ""}${metadataOnly ? " metadata-only" : ""}${searchQuery ? " search-message-hit" : ""}`} aria-label={isUser ? uiI18n.t("shellContent:yourMessage") : undefined}>
 		{isUser && attachmentRow && <div className="message-attachments">{attachments}</div>}
 		<div className={isUser ? "message-bubble" : "message-segment"}>
-		{searchQuery && <details open className="search-source"><summary>搜索命中原文</summary><pre><SearchText text={text} query={searchQuery} /></pre></details>}
+		{searchQuery && <details open className="search-source"><summary>{uiI18n.t("shellContent:originalSearchMatch")}</summary><pre><SearchText text={text} query={searchQuery} /></pre></details>}
 			{!metadataOnly && <div className="msg-body">
-				{isUser && message.turnResult === "manual" && <span className="turn-outcome manual">已手动停止{onContinue && <Button disabled={continuing} onClick={onContinue}>继续</Button>}</span>}
+				{isUser && message.turnResult === "manual" && <span className="turn-outcome manual">{uiI18n.t("shellContent:stoppedManually")}{onContinue && <Button disabled={continuing} onClick={onContinue}>{uiI18n.t("shellContent:continue")}</Button>}</span>}
 				{showHeader && <div className="turn-header">
 					{processPresentation?.head && renderProcess(processPresentation.head)}
-					{showContinue && <Button disabled={continuing} onClick={onContinue}>继续</Button>}
+					{showContinue && <Button disabled={continuing} onClick={onContinue}>{uiI18n.t("shellContent:continue")}</Button>}
 				</div>}
-				{superseded && nodes.length > 0 ? <ProcessDisclosure className="retry-superseded" icon="wifi" label="已中断的回复 · 已重新生成" expanded={searchQuery ? true : undefined}>{nodes}</ProcessDisclosure> : !nodes.length && showTyping ? <span className="typing">正在思考…</span> : nodes}
+				{superseded && nodes.length > 0 ? <ProcessDisclosure className="retry-superseded" icon="wifi" label={uiI18n.t("shellContent:interruptedResponseRegenerated")} expanded={searchQuery ? true : undefined}>{nodes}</ProcessDisclosure> : !nodes.length && showTyping ? <span className="typing">{uiI18n.t("shellContent:thinking")}</span> : nodes}
 			</div>}
 			{showCards && <ResultCards ops={fileOps} />}
 		{(showActions || showUsage || showTime) && <div className={`message-actions${showUsage ? " with-usage" : ""}${!isUser && !isLast ? " is-historical" : ""}`}>
 			{(showActions || (isUser && showTime)) && <div className="message-buttons">
-				{canCopy && <CopyButton text={copyText} label="复制消息" iconOnly />}
+				{canCopy && <CopyButton text={copyText} label={uiI18n.t("shellContent:copyMessage")} iconOnly />}
 				{isUser && showTime && <time className="msg-time" dateTime={new Date(message.timestamp!).toISOString()}>{formatMessageTime(message.timestamp)}</time>}
 			</div>}
-			{!readOnly && isUser && <Button className="edit-message-btn sr-only" disabled={!onEdit || running} onClick={() => onEdit?.(message)}>编辑并重发</Button>}
+			{!readOnly && isUser && <Button className="edit-message-btn sr-only" disabled={!onEdit || running} onClick={() => onEdit?.(message)}>{uiI18n.t("shellContent:editAndResend")}</Button>}
 			{showUsage && <TurnUsage message={[...(turnMessages ?? [])].reverse().find((entry) => entry.role === "assistant") ?? message} messages={turnMessages} />}
 			{!isUser && showTime && <time className="msg-time" dateTime={new Date(message.timestamp!).toISOString()} title={new Date(message.timestamp!).toLocaleString()}>{formatMessageTime(message.timestamp)}</time>}
 		</div>}

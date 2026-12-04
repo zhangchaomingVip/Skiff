@@ -1,3 +1,5 @@
+import { i18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import type { ContentBlock } from "../chat/types";
 import { toolKind, toolCallSummary, toolTarget } from "../chat/toolRuns";
 import { commandRowTitle } from "../chat/commandSummary";
@@ -18,6 +20,7 @@ type Result = Extract<ContentBlock, { kind: "toolResult" }>;
 const CWD_KEYS = ["cwd", "workdir", "working_dir", "directory", "dir"] as const;
 
 export function ToolCallBlock({ tool, result }: { tool: Tool; result?: Result }) {
+	useTranslation("tools");
 	let args: Record<string, unknown> = {};
 	try {
 		const parsed: unknown = JSON.parse(tool.argsText);
@@ -44,32 +47,32 @@ export function ToolCallBlock({ tool, result }: { tool: Tool; result?: Result })
 	const fileRead = kind === "read";
 	const search = kind === "web";
 	const searchDetails = useMemo(() => search && result && !result.isError ? parseSearchDetails(output) : undefined, [search, result, output]);
-	const searchLabel = searchDetails ? `搜索网页${searchDetails.results.length || !output.trim() || output.trim() === "没有找到相关结果。" ? `（${searchDetails.results.length.toLocaleString("en-US")} 个结果）` : ""}` : undefined;
-	const safeArgs = browser && typeof args.text === "string" ? { ...args, text: "（填写内容已隐藏）" } : args;
+	const searchLabel = searchDetails ? i18n.t("tools:searchResults", { count: searchDetails.results.length }) : undefined;
+	const safeArgs = browser && typeof args.text === "string" ? { ...args, text: i18n.t("tools:inputHidden") } : args;
 	const input = Object.keys(safeArgs).length ? JSON.stringify(safeArgs, null, 2) : tool.argsText;
-	const status = !result ? <span className="tool-state running">{tool.done ? "等待结果…" : "准备中…"}</span>
+	const status = !result ? <span className="tool-state running">{tool.done ? i18n.t("tools:waiting") : i18n.t("tools:preparing")}</span>
 		: browser && result.browser ? <span className={`tool-state ${result.isError ? "failed" : ""}`}>{browserOutcomeLabel(result.browser.outcome)}</span>
-		: result.isError ? <span className="tool-state failed"><Icon name="alert" size={13} />失败</span>
-		: diff !== undefined || writeContent !== undefined ? <span className="tool-diff-count"><span className="tool-diff-added" aria-label={`新增 ${additions.toLocaleString("en-US")} 行`}>+{additions.toLocaleString("en-US")}</span><span className="tool-diff-removed" aria-label={`删除 ${removals.toLocaleString("en-US")} 行`}>-{removals.toLocaleString("en-US")}</span></span>
+		: result.isError ? <span className="tool-state failed"><Icon name="alert" size={13} />{i18n.t("tools:failed")}</span>
+		: diff !== undefined || writeContent !== undefined ? <span className="tool-diff-count"><span className="tool-diff-added" aria-label={i18n.t("tools:addedLines", { count: additions })}>+{additions.toLocaleString(i18n.language)}</span><span className="tool-diff-removed" aria-label={i18n.t("tools:removedLines", { count: removals })}>-{removals.toLocaleString(i18n.language)}</span></span>
 		: undefined;
-	return <ProcessDisclosure className={`tool ${result?.isError ? "err" : ""}`} icon={browser ? "monitor" : TOOL_ICONS[kind]} label={searchLabel ? <span className="tool-summary">{searchLabel}</span> : <ToolSummaryLabel label={commandTitle?.title ?? summary.label} plain={!!commandTitle || summary.plain} target={target} targetKind={commandTitle ? "command" : ["read", "write", "delete", "list"].includes(kind) ? "file" : undefined} />} status={status}>
+	return <ProcessDisclosure className={`tool ${result?.isError ? "err" : ""}`} icon={browser ? "monitor" : TOOL_ICONS[kind]} label={searchLabel ? <span className="tool-summary">{searchLabel}</span> : <ToolSummaryLabel actions={summary.actions} label={commandTitle?.title ?? summary.label} plain={!!commandTitle || summary.plain} target={target} targetKind={commandTitle ? "command" : ["read", "write", "delete", "list"].includes(kind) ? "file" : undefined} />} status={status}>
 		<div className={`tool-content${searchDetails ? " tool-search-content" : ""}`}>
-			{browser && result?.browser && <p className="tool-detail-meta">{browserOutcomeLabel(result.browser.outcome)}{result.browser.durationMs !== undefined ? ` · ${(result.browser.durationMs / 1000).toFixed(1)} 秒` : ""} · 操作 {result.browser.requestId}</p>}
-			{browser && result?.images?.map((image, index) => <ImagePreview key={index} src={`data:${image.mimeType};base64,${image.data}`} alt="浏览器页面截图" />)}
-			{command !== undefined && <ToolDetailSection title="命令" copy={{ text: command, label: "复制命令" }}>
-				{cwd && <p className="tool-detail-meta">工作目录 · <span className="tool-detail-path">{cwd}</span></p>}
+			{browser && result?.browser && <p className="tool-detail-meta">{browserOutcomeLabel(result.browser.outcome)}{result.browser.durationMs !== undefined ? ` · ${i18n.t("tools:seconds", { seconds: (result.browser.durationMs / 1000).toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}` : ""} · {i18n.t("tools:operation", { id: result.browser.requestId })}</p>}
+			{browser && result?.images?.map((image, index) => <ImagePreview key={index} src={`data:${image.mimeType};base64,${image.data}`} alt={i18n.t("tools:pageScreenshot")} />)}
+			{command !== undefined && <ToolDetailSection title={i18n.t("tools:commandInput")} copy={{ text: command, label: i18n.t("tools:copyCommand") }}>
+				{cwd && <p className="tool-detail-meta">{i18n.t("tools:workingDirectory")} · <span className="tool-detail-path">{cwd}</span></p>}
 				<ToolDetailText text={`$ ${command}`} />
 			</ToolDetailSection>}
-			{diff !== undefined && <ToolDetailSection title={!result || result.isError ? "拟议变更" : "文件变更"} copy={command === undefined ? { text: diff, label: "复制文件变更" } : undefined}><ToolDetailText text={diff} diff /></ToolDetailSection>}
-			{writeContent !== undefined && diff === undefined && <ToolDetailSection title="写入内容" copy={command === undefined ? { text: writeContent, label: "复制写入内容" } : undefined}><ToolDetailText text={writeContent} /></ToolDetailSection>}
-			{!primaryInput && !fileRead && !search && <ToolDetailSection title={task !== undefined ? "委派任务" : "输入"} copy={!result ? { text: task ?? input, label: "复制工具输入" } : undefined}>
-				{task !== undefined ? <>{typeof args.agent === "string" && <p className="tool-detail-meta">代理 · {args.agent}</p>}<ToolDetailText text={task} /></> : <ToolDetailText text={input || (tool.done ? "无需额外输入" : "正在接收调用内容…")} />}
+			{diff !== undefined && <ToolDetailSection title={!result || result.isError ? i18n.t("tools:proposedChanges") : i18n.t("tools:fileChanges")} copy={command === undefined ? { text: diff, label: i18n.t("tools:copyChanges") } : undefined}><ToolDetailText text={diff} diff /></ToolDetailSection>}
+			{writeContent !== undefined && diff === undefined && <ToolDetailSection title={i18n.t("tools:writtenContent")} copy={command === undefined ? { text: writeContent, label: i18n.t("tools:copyWritten") } : undefined}><ToolDetailText text={writeContent} /></ToolDetailSection>}
+			{!primaryInput && !fileRead && !search && <ToolDetailSection title={task !== undefined ? i18n.t("tools:delegatedTask") : i18n.t("tools:input")} copy={!result ? { text: task ?? input, label: i18n.t("tools:copyInput") } : undefined}>
+				{task !== undefined ? <>{typeof args.agent === "string" && <p className="tool-detail-meta">{i18n.t("tools:agent")} · {args.agent}</p>}<ToolDetailText text={task} /></> : <ToolDetailText text={input || (tool.done ? i18n.t("tools:noInput") : i18n.t("tools:receivingInput"))} />}
 			</ToolDetailSection>}
-			{searchDetails ? <ToolSearchResults text={output} details={searchDetails} /> : result ? <ToolDetailSection title={result.isError ? "错误信息" : fileRead ? "文件内容" : "执行输出"} copy={!primaryInput ? { text: output, label: fileRead ? "复制文件内容" : "复制工具输出" } : undefined}>
-				{fileRead && !result.isError && (typeof args.offset === "number" || typeof args.limit === "number") && <p className="tool-detail-meta">{[typeof args.offset === "number" ? `从第 ${args.offset} 行起` : "", typeof args.limit === "number" ? `最多 ${args.limit} 行` : ""].filter(Boolean).join(" · ")}</p>}
-				{kind === "command" && <p className="tool-detail-meta">退出状态 · {result.isError ? "失败" : "成功"}</p>}
-				<ToolDetailText text={output || "无输出"} tail={kind === "command"} />
-			</ToolDetailSection> : <p className="tool-detail-waiting">{fileRead ? "正在读取文件内容…" : search ? "正在检索相关网页…" : "等待工具执行结果…"}</p>}
+			{searchDetails ? <ToolSearchResults text={output} details={searchDetails} /> : result ? <ToolDetailSection title={result.isError ? i18n.t("tools:error") : fileRead ? i18n.t("tools:fileContent") : i18n.t("tools:output")} copy={!primaryInput ? { text: output, label: fileRead ? i18n.t("tools:copyFile") : i18n.t("tools:copyOutput") } : undefined}>
+				{fileRead && !result.isError && (typeof args.offset === "number" || typeof args.limit === "number") && <p className="tool-detail-meta">{[typeof args.offset === "number" ? i18n.t("tools:fromLine", { line: args.offset }) : "", typeof args.limit === "number" ? i18n.t("tools:limitLines", { count: args.limit }) : ""].filter(Boolean).join(" · ")}</p>}
+				{kind === "command" && <p className="tool-detail-meta">{i18n.t("tools:exitStatus")} · {result.isError ? i18n.t("tools:failed") : i18n.t("tools:success")}</p>}
+				<ToolDetailText text={output || i18n.t("tools:noOutput")} tail={kind === "command"} />
+			</ToolDetailSection> : <p className="tool-detail-waiting">{fileRead ? i18n.t("tools:readingFile") : search ? i18n.t("tools:searchingWeb") : i18n.t("tools:waitingTool")}</p>}
 		</div>
 	</ProcessDisclosure>;
 }

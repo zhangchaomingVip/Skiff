@@ -1,3 +1,7 @@
+import { message as productMessage } from "../i18n/message";
+import { renderMessage } from "../i18n/message";
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { revealFile } from "../workbench/projectWorkbench";
@@ -8,6 +12,7 @@ const FileContext = createContext<(event: MouseEvent<HTMLElement>, path: string)
 export const useFileContextMenu = () => useContext(FileContext);
 
 export function FileContextMenuProvider({ root, scope, children }: { root?: string; scope: string; children: ReactNode }) {
+	useTranslation("workspaceContent");
 	const [menu, setMenu] = useState<FileMenu>();
 	const [error, setError] = useState<string>();
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -55,13 +60,13 @@ export function FileContextMenuProvider({ root, scope, children }: { root?: stri
 		setMenu(undefined);
 		menu.trigger.focus();
 		try { await revealFile(root, menu.path); }
-		catch (reason) { if (generation.current === ticket) setError(`无法在资源管理器中显示：${String(reason)}`); }
+		catch (reason) { if (generation.current === ticket) setError(productMessage("details:revealFailed", { detail: String(reason) })); }
 	};
 	return <FileContext.Provider value={open}>
-		{error && <div className="workbench-banner error" role="alert">{error}</div>}
+		{error && <div className="workbench-banner error" role="alert">{renderMessage(error)}</div>}
 		{children}
 		{menu && createPortal(<div ref={menuRef} className="sidebar-menu" role="menu" aria-label={menu.path} style={{ left: menu.x, top: menu.y }} onContextMenu={(event) => event.preventDefault()}>
-			<button type="button" role="menuitem" onClick={() => void reveal()}><Icon name="folderOpen" size={14} />在资源管理器中显示</button>
+			<button type="button" role="menuitem" onClick={() => void reveal()}><Icon name="folderOpen" size={14} />{uiI18n.t("workspaceContent:showInFileExplorer")}</button>
 		</div>, document.body)}
 	</FileContext.Provider>;
 }

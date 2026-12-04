@@ -34,13 +34,13 @@ test("describes known and future section names and computes exact proportions", 
 		{ name: "constructor", text: "instruction!" },
 		{ name: "cwd", text: "" },
 	]);
-	assert.equal(known.label, "行为规则");
+	assert.equal(known.labelKey, "rules");
 	assert.equal(known.tone, "rules");
 	assert.equal(known.share, 2 / 14);
-	assert.equal(unknown.label, "constructor");
+	assert.equal(unknown.labelKey, undefined);
 	assert.equal(unknown.tone, "neutral");
 	assert.equal(empty.share, 0);
-	assert.equal(empty.label, "工作目录");
+	assert.equal(empty.labelKey, "cwd");
 	assert.equal(empty.tone, "neutral");
 	assert.equal(describePromptSections([{ name: "cwd", text: "" }])[0].share, 0);
 });

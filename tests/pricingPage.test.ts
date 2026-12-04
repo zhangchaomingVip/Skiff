@@ -1,3 +1,5 @@
+import { renderMessage } from "../src/i18n/message";
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { candidateApiUrls, catalogEntryToPriced, estimateVisionTokens, importPricedModels, parseHtmlTables, parseJsonModels, parsePricedTable, syncModelPrices, type FetchedPage } from "../src/chat/pricingPage.ts";
@@ -46,7 +48,8 @@ test("tokenrhythm-shaped JSON parses into priced models", () => {
 	assert.equal(glm.vision, false);
 	assert.equal(glm.reasoning, true);
 	assert.equal(glm.note, null);
-	assert.equal(models[1].note, "测试中");
+	assert.equal(renderMessage(models[1].note, "zh-CN"), "测试中");
+	assert.equal(renderMessage(models[1].note, "en"), "Testing");
 });
 
 test("per-token pricing (OpenRouter style) scales to per-1M costs", () => {
@@ -111,7 +114,7 @@ test("candidate API urls stay sane", () => {
 
 test("unparseable pages throw a friendly error", async () => {
 	const fetchPage = async (url: string): Promise<FetchedPage> => htmlPage(url, "<html><body>hello</body></html>");
-	await assert.rejects(() => importPricedModels("https://example.com/models", fetchPage), /未能从该页面识别/);
+	await assert.rejects(() => importPricedModels("https://example.com/models", fetchPage), matchesMessage(/未能从该页面识别/));
 });
 
 test("pasted TSV with Chinese headers maps columns and reports bad rows", () => {
@@ -124,7 +127,7 @@ test("pasted TSV with Chinese headers maps columns and reports bad rows", () => 
 	assert.equal(models[1].outputCost, 12);
 	assert.equal(errors.length, 2);
 	assert.equal(errors[0].line, 4);
-	assert.match(errors[1].reason, /模型 ID/);
+	assert.match(renderMessage(errors[1].reason, "zh-CN"), /模型 ID/);
 });
 
 test("pasted markdown tables skip the separator row", () => {
@@ -190,12 +193,12 @@ test("display names with spaces are slugged into id-shaped guesses", () => {
 	const tsv = ["模型ID\t输入单价\t输出单价\t币种\t上下文窗口", "DeepSeek V4 Flash 0731\t1.50\t4.50\tCNY\t384K", "DeepSeek V4 Pro 0813\t4.50\t13.50\tCNY\t384K", "Kimi-K2\t6.5\t27\tCNY\t256K", "通义千问\t1\t2\tCNY\t"].join("\n");
 	const { models, errors } = parsePricedTable(tsv);
 	assert.deepEqual(models.map((model) => model.modelId), ["deepseek-v4-flash-0731", "deepseek-v4-pro-0813", "Kimi-K2"]);
-	assert.equal(models[0].note, "ID 已格式化");
+	assert.equal(renderMessage(models[0].note, "zh-CN"), "ID 已格式化");
 	assert.equal(models[0].inputCost, 1.5);
 	assert.equal(models[0].contextWindow, 384000);
 	assert.equal(models[2].note, null);
 	assert.equal(errors.length, 1);
-	assert.match(errors[0].reason, /模型 ID/);
+	assert.match(renderMessage(errors[0].reason, "zh-CN"), /模型 ID/);
 });
 
 test("catalog entries convert to CNY at the configured rate", () => {
@@ -208,9 +211,9 @@ test("catalog entries convert to CNY at the configured rate", () => {
 	assert.equal(priced.contextWindow, 200000);
 	assert.equal(priced.maxTokens, 128000);
 	assert.equal(priced.reasoning, true);
-	assert.equal(priced.note, "官方牌价");
+	assert.equal(renderMessage(priced.note, "zh-CN"), "官方牌价");
 	const deprecated = catalogEntryToPriced({ ...entry, status: "deprecated" }, 7.2);
-	assert.equal(deprecated.note, "已弃用");
+	assert.equal(renderMessage(deprecated.note, "zh-CN"), "已弃用");
 });
 
 test("catalog cache prices follow the entry currency", () => {

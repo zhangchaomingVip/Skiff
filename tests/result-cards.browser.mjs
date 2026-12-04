@@ -56,8 +56,8 @@ try {
 		await page.getByRole("button", { name: "浏览项目：Other project", exact: true }).waitFor();
 		await showChat();
 		await card.getByRole("button", { name: "查看变更", exact: true }).click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).waitFor();
-		assert.equal(await page.getByRole("tab", { name: "Commit", exact: true }).getAttribute("aria-selected"), "true");
+		await page.getByRole("tab", { name: "提交", exact: true }).waitFor();
+		assert.equal(await page.getByRole("tab", { name: "提交", exact: true }).getAttribute("aria-selected"), "true");
 		await page.getByRole("button", { name: "浏览项目：Skiff", exact: true }).waitFor();
 		assert.equal(await card.locator(".result-card-item").count(), 3, "Navigation preserves the file list");
 		assert.equal(await page.locator(".composer-input").inputValue(), "保留这条草稿");
@@ -97,7 +97,7 @@ try {
 		await card.screenshot({ path: `dist/result-cards/${theme}-narrow.png` });
 		await card.getByRole("button", { name: "查看变更", exact: true }).click();
 		await dialog.waitFor();
-		assert.equal(await dialog.getByRole("tab", { name: "Commit", exact: true }).getAttribute("aria-selected"), "true");
+		assert.equal(await dialog.getByRole("tab", { name: "提交", exact: true }).getAttribute("aria-selected"), "true");
 
 		// Only a successful repository lookup enables the Commit shortcut.
 		// Refresh into a local-project state, including when Git was cached earlier.
@@ -106,7 +106,7 @@ try {
 			window.__TAURI_INTERNALS__.invoke = (command, args) => command === "get_project_git_status" ? Promise.reject(new Error("fatal: not a git repository")) : original(command, args);
 		});
 		await dialog.getByRole("button", { name: "刷新 Git 状态", exact: true }).click();
-		await dialog.getByText("Local project", { exact: true }).waitFor();
+		await dialog.getByText("本地项目", { exact: true }).waitFor();
 		await page.keyboard.press("Escape");
 		await dialog.waitFor({ state: "hidden" });
 		await showChat();
@@ -117,7 +117,7 @@ try {
 		await page.getByRole("button", { name: "浏览项目：Skiff", exact: true }).waitFor();
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await page.locator(".workbench-panel").waitFor();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await showChat();
 		await card.getByRole("button", { name: "查看文件", exact: true }).click();
 		assert.equal(await page.getByRole("tab", { name: "文件", exact: true }).getAttribute("aria-selected"), "true");

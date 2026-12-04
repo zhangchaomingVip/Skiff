@@ -3,15 +3,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type ThemePreference = "system" | "light" | "dark";
 export const themeColors = [
-	{ value: "purple", label: "薰衣草紫" },
-	{ value: "yellow", label: "暖杏米" },
-	{ value: "green", label: "鼠尾草绿" },
-	{ value: "blue", label: "晴空蓝" },
+	{ value: "purple" },
+	{ value: "yellow" },
+	{ value: "green" },
+	{ value: "blue" },
 ] as const;
 export type ThemeColor = (typeof themeColors)[number]["value"];
 export const darkThemeColors = [
-	{ value: "star-black", label: "星空黑" },
-	{ value: "star-blue", label: "星空蓝" },
+	{ value: "star-black" },
+	{ value: "star-blue" },
 ] as const;
 export type DarkThemeColor = (typeof darkThemeColors)[number]["value"];
 const subscribe = (notify: () => void) => {

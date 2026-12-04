@@ -44,7 +44,7 @@ try {
 			window.dispatchEvent(new Event("focus"));
 		});
 		await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-	await page.getByRole("tab", { name: "Commit", exact: true }).click();
+	await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await openDiff("src/App.tsx");
 		await page.getByText("正在读取…", { exact: true }).waitFor();
 		await openDiff("src/components/ProjectPreview.tsx");
@@ -101,7 +101,7 @@ try {
 		await page.getByRole("checkbox", { name: "选择 src/App.tsx", exact: true }).check();
 		await page.getByRole("textbox", { name: "提交信息", exact: true }).fill("Cache invalidation");
 		const beforeCommit = await calls();
-		await page.locator(".git-commit-box").getByRole("button", { name: "Commit", exact: true }).click();
+		await page.locator(".git-commit-box").getByRole("button", { name: "提交", exact: true }).click();
 		await page.waitForFunction((before) => window.skiffPreview.commands.filter((item) => item.command === "get_project_git_diff").length > before, beforeCommit);
 		await waitDiff("src/App.tsx", "2", "aiagent");
 	}

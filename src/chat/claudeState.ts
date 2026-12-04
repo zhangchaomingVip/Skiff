@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import type { ClaudeEvent } from "../rpc/ClaudeRpc";
 import type { ChatMessage, ContentBlock, ModelInfo, SessionState, Usage } from "./types";
 import type { ExtensionDialog } from "./interactions";
@@ -49,7 +50,7 @@ function blocks(content: unknown): ContentBlock[] {
 		if (part.type === "thinking") return [{ kind: "thinking", text: text(part.thinking) }];
 		if (part.type === "image" && part.source?.type === "base64") return [{ kind: "image", data: text(part.source.data), mimeType: text(part.source.media_type) }];
 		if (part.type === "tool_use") return [{ kind: "tool", id: text(part.id), name: text(part.name), argsText: describe(part.input), done: false }];
-		if (part.type === "tool_result") return [{ kind: "toolResult", id: text(part.tool_use_id), name: "Claude 工具", text: typeof part.content === "string" ? part.content : array(part.content).map(p => text(p.text) || describe(p)).join("\n"), isError: !!part.is_error }];
+		if (part.type === "tool_result") return [{ kind: "toolResult", id: text(part.tool_use_id), name: "Claude", text: typeof part.content === "string" ? part.content : array(part.content).map(p => text(p.text) || describe(p)).join("\n"), isError: !!part.is_error }];
 		return [];
 	});
 }
@@ -120,13 +121,13 @@ export function claudeSnapshot(state: SessionState, value: Record<string, unknow
 	const selection = object(value.selection) as ClaudeSelection;
 	const modelId = text(value.model) || "default";
 	const current = models.find(model => model.id === modelId) ?? { engine: "claude" as const, provider: "claude", id: modelId, name: modelId, input: modelInput(modelId), contextWindow: CLAUDE_CONTEXT_WINDOW };
-	const follow: ModelInfo = { ...current, id: "", name: "跟随 Claude 配置" };
+	const follow: ModelInfo = { ...current, id: "", name: "Claude" };
 	return { ...state, claudeSelection: selection, runtimeModel: current, model: selection.model ? current : follow, availableModels: [follow, ...models, ...(!models.some(model => model.id === modelId) && modelId !== "default" ? [current] : [])], thinkingLevel: text(value.effort) || undefined, thinkingLevels: current.thinkingLevels ?? [], modelCatalogError: undefined };
 }
 
 export function claudeDialog(value: Record<string, unknown>): ExtensionDialog {
 	const input = object(value.input);
-	return { id: text(value.id), receivedAt: Date.now(), method: "confirm", title: value.toolName === "AskUserQuestion" ? "Claude 需要补充信息" : `允许 Claude 使用 ${text(value.toolName)}？`,
+	return { id: text(value.id), receivedAt: Date.now(), method: "confirm", title: value.toolName === "AskUserQuestion" ? productMessage("runtimeContent:claudeNeedsMoreInformation") : productMessage("flow:claudePermission", { tool: text(value.toolName) }),
 		...(value.toolName === "AskUserQuestion" ? { questions: array(input.questions).map((q, index) => ({ id: String(index), question: text(q.question), options: array(q.options).map(option => text(option.label)) })) } : { message: describe(input) }),
 	};
 }
@@ -145,7 +146,7 @@ export function claudeReduce(state: SessionState, event: ClaudeEvent, now = Date
 		const result = object(p.message);
 		const reason = event.method === "disconnected" || result.is_error ? "error" : "stop";
 		const outcome = p.interrupted ? "manual" : reason;
-		const error = outcome === "error" ? event.method === "disconnected" ? text(p.message) : "Claude 执行失败，请检查认证、模型或服务配置。" : undefined;
+		const error = outcome === "error" ? event.method === "disconnected" ? text(p.message) : productMessage("runtimeContent:claudeExecutionFailedCheckAuthenticationModelOrService") : undefined;
 		const messages = state.messages.map(message => ({ ...message, streaming: false, blocks: message.blocks.map(block => block.kind === "tool" ? { ...block, done: true } : block) }));
 		const start = messages.findIndex(message => message.id === state.activeRun?.promptId);
 		let last = messages.length - 1; while (last > start && messages[last].role !== "assistant") last--;

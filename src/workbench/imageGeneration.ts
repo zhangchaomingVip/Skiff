@@ -1,4 +1,6 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { message as productMessage } from "../i18n/message";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 
 export interface ImageModel { id: string; sizes: string[] }
 export interface ImageService {
@@ -62,21 +64,21 @@ export const imageGenerationNative = {
 /** Preserve supported source bytes and transparency; GIF input uses its first frame. */
 export async function prepareImageReference(reference: { url: string; name: string }) {
 	const response = await fetch(reference.url);
-	if (!response.ok) throw new Error("无法读取参考图，请重新选择。");
+	if (!response.ok) throw new Error(productMessage("runtimeContent:couldNotReadTheReferenceImageChooseIt"));
 	let blob = await response.blob();
-	if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error("参考图为空或超过 20 MB。");
-	const bitmap = await createImageBitmap(blob).catch(() => { throw new Error("参考图无法解码，请选择有效图片。"); });
+	if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error(productMessage("runtimeContent:theReferenceImageIsEmptyOrExceeds20"));
+	const bitmap = await createImageBitmap(blob).catch(() => { throw new Error(productMessage("runtimeContent:couldNotDecodeTheReferenceImageChooseA")); });
 	try {
-		if (bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 16 * 1024 * 1024) throw new Error("参考图须不超过 1600 万像素，单边不超过 8192 像素。");
+		if (bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 16 * 1024 * 1024) throw new Error(productMessage("runtimeContent:referenceImagesMustBeAtMost16Megapixels"));
 		if (!["image/png", "image/jpeg", "image/webp"].includes(blob.type)) {
 			const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
-			const context = canvas.getContext("2d"); if (!context) throw new Error("无法读取参考图。");
+			const context = canvas.getContext("2d"); if (!context) throw new Error(productMessage("runtimeContent:couldNotReadTheReferenceImage"));
 			context.drawImage(bitmap, 0, 0);
-			blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("无法转换参考图。")), "image/png"));
-			if (blob.size > 20 * 1024 * 1024) throw new Error("参考图转换后超过 20 MB，请使用较小图片。");
+			blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error(productMessage("runtimeContent:couldNotConvertTheReferenceImage"))), "image/png"));
+			if (blob.size > 20 * 1024 * 1024) throw new Error(productMessage("runtimeContent:theConvertedReferenceImageExceeds20MbUse"));
 		}
 		const dataUrl = await new Promise<string>((resolve, reject) => {
-			const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("读取参考图失败。")); reader.readAsDataURL(blob);
+			const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error(productMessage("runtimeContent:failedToReadTheReferenceImage"))); reader.readAsDataURL(blob);
 		});
 		return { name: reference.name, dataUrl };
 	} finally { bitmap.close(); }

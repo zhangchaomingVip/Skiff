@@ -1,5 +1,6 @@
+import { message as productMessage } from "../i18n/message";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { readClaudeHistory } from "./claudeHistory";
 import { readCodexHistory } from "./codexHistory";
 import { historyReference, HistorySearch, locateMessage, runtimeHistory, type HistoryProjection, type MessageLocation, type SearchProgress } from "./historySearch";
@@ -19,12 +20,12 @@ export function useConversationSearch(chats: Conversation[], projects: Project[]
 	const engine = useMemo(() => new HistorySearch(async (chat, knownVersion) => {
 		if (chat.engine === "claude") {
 			const cwd = projectsRef.current.find(project => project.id === chat.projectId)?.path;
-			if (!cwd || !chat.claudeSessionId) throw new Error("Claude 对话引用缺失");
+			if (!cwd || !chat.claudeSessionId) throw new Error(productMessage("runtimeContent:missingClaudeChatReference"));
 			return readClaudeHistory(chat.claudeSessionId, cwd);
 		}
 		if (chat.engine === "codex") {
 			const cwd = projectsRef.current.find(project => project.id === chat.projectId)?.path;
-			if (!cwd || !chat.codexThreadId) throw new Error("Codex 对话引用缺失");
+			if (!cwd || !chat.codexThreadId) throw new Error(productMessage("runtimeContent:missingCodexChatReference"));
 			return readCodexHistory(chat.codexThreadId, cwd);
 		}
 		await registration.current;
@@ -53,20 +54,20 @@ export function useConversationSearch(chats: Conversation[], projects: Project[]
 		void (async () => {
 			const { location } = pending;
 			const chat = live.current.chats.find((chat) => chat.id === location.chatId);
-			if (!chat || historyReference(chat) !== location.sessionFile) { setNotice("对话文件已变化，请重新搜索。"); setPending(undefined); return; }
+			if (!chat || historyReference(chat) !== location.sessionFile) { setNotice(productMessage("runtimeContent:theChatFileChangedSearchAgain")); setPending(undefined); return; }
 			try {
 				const history = historyReference(chat) ? await engine.history(chat, true) : { version: "runtime", messages: [] };
 				if (cancelled) return;
-				if (location.version !== "runtime" && history.version !== location.version) { setNotice("历史分支或文件已变化，请重新搜索后定位。"); setProgress(undefined); setPending(undefined); engine.prune(live.current.chats); return; }
+				if (location.version !== "runtime" && history.version !== location.version) { setNotice(productMessage("runtimeContent:theHistoryBranchOrFileChangedSearchAgain")); setProgress(undefined); setPending(undefined); engine.prune(live.current.chats); return; }
 				const messages = live.current.runtime.get(chat.id) ?? [];
 				const index = locateMessage(runtimeHistory(messages), location);
 				if (index !== undefined) setReveal({ chatId: chat.id, messageId: messages[index].id, query: location.query, requestKey: pending.requestKey, location });
 				else {
 					const historical = locateMessage(history.messages, location);
-					if (historical === undefined) setNotice("命中消息无法唯一定位，请重新搜索。");
+					if (historical === undefined) setNotice(productMessage("runtimeContent:theMatchingMessageCouldNotBeUniquelyLocated"));
 					else setHistoryView({ chatId: chat.id, title: chat.title, messages: history.messages, index: historical, query: location.query });
 				}
-			} catch { if (!cancelled) setNotice("历史无法重新读取，未定位到任何近似消息。请重试搜索。"); }
+			} catch { if (!cancelled) setNotice(productMessage("runtimeContent:historyCouldNotBeRereadAndNoApproximate")); }
 			if (!cancelled) setPending(undefined);
 		})();
 		return () => { cancelled = true; };

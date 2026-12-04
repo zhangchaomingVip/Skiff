@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseMessages, parseModels } from "../src/chat/parse.ts";
@@ -28,10 +29,10 @@ test("image history preserves safe image formats and rejects unsupported content
 });
 
 test("attachments validate count, size and format before attempting reads", async () => {
-	await assert.rejects(readImages([new File(["png"], "a.png", { type: "image/png" })], 4), /最多/);
-	await assert.rejects(readImages([new File(["text"], "a.txt", { type: "text/plain" })], 0), /仅支持/);
-	await assert.rejects(readImages([new File([], "a.png", { type: "image/png" })], 0), /不能为空/);
-	await assert.rejects(readImages([new File([new Uint8Array(MAX_IMAGE_BYTES + 1)], "a.png", { type: "image/png" })], 0), /5 MiB/);
+	await assert.rejects(readImages([new File(["png"], "a.png", { type: "image/png" })], 4), matchesMessage(/最多/));
+	await assert.rejects(readImages([new File(["text"], "a.txt", { type: "text/plain" })], 0), matchesMessage(/仅支持/));
+	await assert.rejects(readImages([new File([], "a.png", { type: "image/png" })], 0), matchesMessage(/不能为空/));
+	await assert.rejects(readImages([new File([new Uint8Array(MAX_IMAGE_BYTES + 1)], "a.png", { type: "image/png" })], 0), matchesMessage(/5 MiB/));
 });
 
 test("attachments read file bytes in order and retain names for the draft", async () => {

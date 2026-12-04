@@ -12,13 +12,14 @@ export async function verifyFileContextMenu(page, root, artifacts) {
 		const errors = [];
 		for (const path of ["../outside.txt", root]) {
 			try { await window.__TAURI_INTERNALS__.invoke("reveal_project_file", { root, path }); }
-			catch (error) { errors.push(String(error)); }
+			catch (error) { errors.push(error); }
 		}
 		return errors;
 	}, root);
 	assert.equal(rejected.length, 2, "Native reveal must reject traversal and absolute paths");
-	assert.match(rejected[0], /路径不能离开项目目录/);
-	assert.match(rejected[1], /路径必须是项目内的相对路径/);
+	for (const error of rejected) assert.match(error.code, /^native:/);
+	assert.match(rejected[0].original, /路径不能离开项目目录/);
+	assert.match(rejected[1].original, /路径必须是项目内的相对路径/);
 	await page.getByRole("button", { name: "刷新 Git 状态", exact: true }).click();
 	const file = page.getByRole("button", { name: `查看 Diff：${path}`, exact: true });
 	await file.click({ button: "right" });

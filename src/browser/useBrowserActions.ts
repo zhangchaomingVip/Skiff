@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useRef, useState } from "react";
 import { browserNative, type BrowserStatus } from "./native";
 import type { BrowserPanelControls } from "./useBrowserPanel";
@@ -21,7 +22,7 @@ export function useBrowserActions(chatId: string | undefined, controls: BrowserP
 		let succeeded = false;
 		try {
 			if (kind === "continue") {
-				if (!await send(BROWSER_CONTINUE_PROMPT)) throw new Error("未能启动续跑，请在对话中重新发送任务");
+				if (!await send(BROWSER_CONTINUE_PROMPT)) throw new Error(productMessage("runtimeContent:couldNotResumeSendTheTaskAgainIn"));
 				succeeded = true;
 				return controls.status ?? undefined;
 			}
@@ -33,9 +34,9 @@ export function useBrowserActions(chatId: string | undefined, controls: BrowserP
 				let status = await browserNative.beginControl(target, "return");
 				if (current()) controls.updateStatus(status);
 				status = await browserNative.completeControl(target, "return", status.controlVersion);
-				if (!sameBrowser(target, status)) throw new Error("浏览器实例已改变，请重新读取状态");
+				if (!sameBrowser(target, status)) throw new Error(productMessage("runtimeContent:theBrowserInstanceChangedRefreshItsStatus"));
 				if (current()) controls.updateStatus(status);
-				if (!await send(BROWSER_READ_PROMPT)) throw new Error("未能把当前页面交给 AI，请稍后重试");
+				if (!await send(BROWSER_READ_PROMPT)) throw new Error(productMessage("runtimeContent:couldNotHandTheCurrentPageToAi"));
 				succeeded = true;
 				return status;
 			}
@@ -53,7 +54,7 @@ export function useBrowserActions(chatId: string | undefined, controls: BrowserP
 			if (current()) controls.updateStatus(status);
 			if (kind !== "return") await actions.abort({ browserManaged: true, strict: true });
 			status = await browserNative.completeControl(target, kind, status.controlVersion);
-			if (!sameBrowser(target, status)) throw new Error("浏览器实例已改变，请重新读取状态");
+			if (!sameBrowser(target, status)) throw new Error(productMessage("runtimeContent:theBrowserInstanceChangedRefreshItsStatus"));
 			if (current()) controls.updateStatus(status);
 			succeeded = true;
 			return status;

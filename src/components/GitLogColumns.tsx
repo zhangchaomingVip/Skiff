@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ResizeSeparator } from "./ResizeSeparator";
 
@@ -18,6 +20,7 @@ function readWidths(): ColumnWidths {
 }
 
 export function GitLogColumns({ children }: { children: ReactNode }) {
+	useTranslation("shellContent");
 	const container = useRef<HTMLDivElement>(null);
 	const [available, setAvailable] = useState(0);
 	const [widths, setWidths] = useState<ColumnWidths>(readWidths);
@@ -44,7 +47,7 @@ export function GitLogColumns({ children }: { children: ReactNode }) {
 	};
 	return <div ref={container} className="commit-log-grid" style={{ "--commit-summary-width": `${summary}px`, "--commit-author-width": `${author}px` } as CSSProperties}>
 		{children}
-		<div className="commit-column-handle commit-summary-handle"><ResizeSeparator label="调整提交信息列宽" value={summary} bounds={bounds.summary} onResize={(value) => resize("summary", value)} onCommit={(value) => resize("summary", value, true)} /></div>
-		<div className="commit-column-handle commit-author-handle"><ResizeSeparator label="调整作者列宽" value={author} bounds={bounds.author} onResize={(value) => resize("author", value)} onCommit={(value) => resize("author", value, true)} /></div>
+		<div className="commit-column-handle commit-summary-handle"><ResizeSeparator label={uiI18n.t("shellContent:resizeCommitMessageColumn")} value={summary} bounds={bounds.summary} onResize={(value) => resize("summary", value)} onCommit={(value) => resize("summary", value, true)} /></div>
+		<div className="commit-column-handle commit-author-handle"><ResizeSeparator label={uiI18n.t("shellContent:resizeAuthorColumn")} value={author} bounds={bounds.author} onResize={(value) => resize("author", value)} onCommit={(value) => resize("author", value, true)} /></div>
 	</div>;
 }

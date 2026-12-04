@@ -1,5 +1,6 @@
+import { useTranslation } from "../i18n/react";
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { appDataDir } from "@tauri-apps/api/path";
 import { BrandMark } from "./BrandMark";
@@ -13,6 +14,7 @@ const settle = <T,>(promise: Promise<T>): Promise<T | undefined> => promise.catc
 /** Version and on-disk locations, gathered for bug reports. Every value degrades to
  *  "—" in the browser preview, where the Tauri runtime is missing. */
 export function AboutSettings() {
+	const { t } = useTranslation("preferences");
 	const [info, setInfo] = useState<AboutInfo>({});
 	useEffect(() => {
 		let disposed = false;
@@ -28,24 +30,24 @@ export function AboutSettings() {
 		]).then(([version, tauriVersion, dataDir, piDir, logDir]) => { if (!disposed) setInfo({ version, tauriVersion, dataDir, piDir, logDir }); });
 		return () => { disposed = true; };
 	}, []);
-	const report = [`Skiff ${info.version ?? "未知版本"}`, info.tauriVersion && `Tauri ${info.tauriVersion}`, navigator.userAgent].filter(Boolean).join("\n");
+	const report = [`Skiff ${info.version ?? t("about.unknownVersion")}`, info.tauriVersion && `Tauri ${info.tauriVersion}`, navigator.userAgent].filter(Boolean).join("\n");
 	const path = (title: string, value: string | undefined, copyLabel: string) => <div className="settings-row">
 		<div className="settings-row-text"><span className="settings-row-title">{title}</span><span className="settings-row-hint about-path">{value ?? "—"}</span></div>
 		{value && <Tooltip text={copyLabel}><CopyButton text={value} label={copyLabel} iconOnly /></Tooltip>}
 	</div>;
 	return <section className="settings-page" aria-labelledby="about-title">
-		<h2 id="about-title">关于</h2>
+		<h2 id="about-title">{t("about.title")}</h2>
 		<div className="settings-group">
 			<div className="settings-row about-hero">
 				<BrandMark size={48} />
-				<div className="settings-row-text"><span className="settings-row-title">Skiff</span><span className="settings-row-hint">{info.version ? `版本 ${info.version}` : "版本未知"}{info.tauriVersion ? ` · Tauri ${info.tauriVersion}` : ""}</span></div>
-				<Tooltip text="复制版本信息"><CopyButton text={report} label="复制版本信息" iconOnly /></Tooltip>
+				<div className="settings-row-text"><span className="settings-row-title">Skiff</span><span className="settings-row-hint">{info.version ? t("about.version", { version: info.version }) : t("about.versionUnknown")}{info.tauriVersion ? ` · Tauri ${info.tauriVersion}` : ""}</span></div>
+				<Tooltip text={t("about.copyVersion")}><CopyButton text={report} label={t("about.copyVersion")} iconOnly /></Tooltip>
 			</div>
 		</div>
 		<div className="settings-group">
-			{path("应用数据", info.dataDir, "复制路径")}
-			{path("引擎数据", info.piDir, "复制路径")}
-			{path("日志目录（保留 30 天）", info.logDir, "复制路径")}
+			{path(t("about.appData"), info.dataDir, t("about.copyPath"))}
+			{path(t("about.engineData"), info.piDir, t("about.copyPath"))}
+			{path(t("about.logs"), info.logDir, t("about.copyPath"))}
 		</div>
 		<p className="about-license">MIT License · © 2026 zhangchaomingVip</p>
 	</section>;

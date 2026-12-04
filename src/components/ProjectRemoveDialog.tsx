@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useState } from "react";
 import { Dialog, IconButton, Button } from "./ui";
 import { Icon } from "./Icon";
@@ -15,22 +17,23 @@ export function ProjectRemoveDialog({ name, chatCount, sessionCount, onHide, onP
 	onPurge: () => void;
 	onClose: () => void;
 }) {
+	useTranslation("interactionContent");
 	const [confirming, setConfirming] = useState(false);
-	const title = confirming ? "永久删除项目" : "移除项目";
+	const title = confirming ? uiI18n.t("interactionContent:permanentlyDeleteProject") : uiI18n.t("interactionContent:removeProject");
 	return <Dialog onClose={onClose} className="project-dialog" aria-label={title}>
-		<div className="dialog-heading"><h2>{title}</h2><IconButton aria-label="关闭移除项目" onClick={onClose}><Icon name="close" /></IconButton></div>
+		<div className="dialog-heading"><h2>{title}</h2><IconButton aria-label={uiI18n.t("interactionContent:closeProjectRemoval")} onClick={onClose}><Icon name="close" /></IconButton></div>
 		{confirming
-			? <p>永久删除 {name} 及其 {chatCount} 个对话{sessionCount ? `，并删除会话目录中的 ${sessionCount} 个对话文件` : ""}，无法恢复。</p>
+			? <p>{uiI18n.t("interactionMessages:purgeProject", { name, count: chatCount, files: sessionCount ? uiI18n.t("interactionMessages:purgeFiles", { count: sessionCount }) : "" })}</p>
 			: <>
-				<p>隐藏 {name}：从侧栏收起，保留 {chatCount} 个对话及其文件；用同一路径重新添加项目即可整组恢复。</p>
-				<p>永久删除：移除项目及其对话，并删除会话目录中的对话文件，无法恢复。</p>
+				<p>{uiI18n.t("interactionMessages:hideProject", { name, count: chatCount })}</p>
+				<p>{uiI18n.t("interactionContent:permanentlyDeleteRemovesTheProjectAndItsChatsIncluding")}</p>
 			</>}
 		<div className="dialog-actions">
 			{/* Keys keep React from reusing a button across steps, which would
 			    animate a primary blue button into the red danger one. */}
 			{confirming
-				? <><Button key="back" onClick={() => setConfirming(false)}>返回</Button><Button key="purge" variant="danger" aria-label="确认永久删除" onClick={() => { onPurge(); onClose(); }}>确认永久删除</Button></>
-				: <><Button key="cancel" aria-label="取消移除项目" onClick={onClose}>取消</Button><Button key="hide" variant="primary" aria-label="隐藏项目" onClick={() => { onHide(); onClose(); }}>隐藏</Button><Button key="delete" variant="danger" aria-label="永久删除项目" onClick={() => setConfirming(true)}>永久删除</Button></>}
+				? <><Button key="back" onClick={() => setConfirming(false)}>{uiI18n.t("interactionContent:back")}</Button><Button key="purge" variant="danger" aria-label={uiI18n.t("interactionContent:confirmPermanentDeletion")} onClick={() => { onPurge(); onClose(); }}>{uiI18n.t("interactionContent:confirmPermanentDeletion")}</Button></>
+				: <><Button key="cancel" aria-label={uiI18n.t("interactionContent:cancelProjectRemoval")} onClick={onClose}>{uiI18n.t("interactionContent:cancel")}</Button><Button key="hide" variant="primary" aria-label={uiI18n.t("interactionContent:hideProject")} onClick={() => { onHide(); onClose(); }}>{uiI18n.t("interactionContent:hide")}</Button><Button key="delete" variant="danger" aria-label={uiI18n.t("interactionContent:permanentlyDeleteProject")} onClick={() => setConfirming(true)}>{uiI18n.t("interactionContent:permanentlyDelete")}</Button></>}
 		</div>
 	</Dialog>;
 }

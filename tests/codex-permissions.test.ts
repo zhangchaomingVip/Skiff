@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CodexRpcError, type CodexEvent } from "../src/rpc/CodexRpc";
@@ -56,6 +57,6 @@ test("settings ACK waits for this thread's effective permissions and cleans up i
 	await Promise.resolve(); assert.equal(done, false);
 	handler!({ method: "thread/settings/updated", params: { threadId: "thread-a", threadSettings: full } });
 	assert.equal(permissionMatches(await change, "full", "/p"), true); assert.equal(handler, undefined);
-	await assert.rejects(applyCodexPermissionMode(rpc, "thread-a", "full", 15), /未确认/); assert.equal(handler, undefined);
-	await assert.rejects(applyCodexPermissionMode({ ...rpc, request: async () => { throw new CodexRpcError("policy denied", -32600); } }, "thread-a", "full"), /policy denied/); assert.equal(handler, undefined);
+	await assert.rejects(applyCodexPermissionMode(rpc, "thread-a", "full", 15), matchesMessage(/未确认/)); assert.equal(handler, undefined);
+	await assert.rejects(applyCodexPermissionMode({ ...rpc, request: async () => { throw new CodexRpcError("policy denied", -32600); } }, "thread-a", "full"), matchesMessage(/policy denied/)); assert.equal(handler, undefined);
 });

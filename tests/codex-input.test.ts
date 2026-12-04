@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { codexInput } from "../src/chat/codexInput";
@@ -12,8 +13,8 @@ test("Codex steer captures the active turn without starting a new turn", () => {
 });
 
 test("A stale or unready steer cannot fall back to sending a new turn", () => {
-	assert.throws(() => codexInput("thread", "保留草稿", false, undefined, "steer"), /输入已保留/);
-	assert.throws(() => codexInput("thread", "保留草稿", true, undefined, "steer"), /尚未就绪/);
+	assert.throws(() => codexInput("thread", "保留草稿", false, undefined, "steer"), matchesMessage(/输入已保留/));
+	assert.throws(() => codexInput("thread", "保留草稿", true, undefined, "steer"), matchesMessage(/尚未就绪/));
 });
 
 test("Codex selection overrides are sent only when starting the next turn", () => {

@@ -27,7 +27,7 @@ export async function verifyGitCommit(page, temporaryRoot, artifacts) {
 	}, root);
 	await page.reload({ waitUntil: "domcontentloaded" });
 	await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-	await page.getByRole("tab", { name: "Commit", exact: true }).click();
+	await page.getByRole("tab", { name: "提交", exact: true }).click();
 	const preloadDeadline = Date.now() + 15000;
 	while (!await page.evaluate(async (root) => {
 		const cacheModule = performance.getEntriesByType("resource").find((entry) => entry.name.includes("/src/workbench/projectDiffCache.ts"))?.name;
@@ -52,7 +52,7 @@ export async function verifyGitCommit(page, temporaryRoot, artifacts) {
 	});
 	await panel.getByRole("checkbox", { name: "选择 selected.txt", exact: true }).check();
 	await message.fill("Local selected commit");
-	await panel.getByRole("button", { name: "Commit", exact: true }).click();
+	await panel.getByRole("button", { name: "提交", exact: true }).click();
 	await panel.getByRole("status").filter({ hasText: "已创建本地提交" }).waitFor();
 	assert.deepEqual(await page.evaluate(() => window.gitCommitProgress), ["正在校验…", `已提交 ${await git("rev-parse", "--short", "HEAD")}`]);
 	assert.equal(await remoteHead(), base);
@@ -66,16 +66,16 @@ export async function verifyGitCommit(page, temporaryRoot, artifacts) {
 	await writeFile(join(remote, "hooks", "pre-receive"), "#!/bin/sh\nsleep 2\n", { mode: 0o755 });
 	await page.evaluate(() => { window.gitCommitProgress = []; });
 	const beforeConfirmation = await git("rev-parse", "HEAD");
-	await panel.getByRole("button", { name: "Commit and Push", exact: true }).click();
-	const confirmation = page.getByRole("dialog", { name: "Push Commit", exact: true });
-	await confirmation.getByRole("heading", { name: "Push Commit", exact: true }).waitFor();
+	await panel.getByRole("button", { name: "提交并推送", exact: true }).click();
+	const confirmation = page.getByRole("dialog", { name: "推送提交", exact: true });
+	await confirmation.getByRole("heading", { name: "推送提交", exact: true }).waitFor();
 	assert.deepEqual(await confirmation.locator(".git-path-endpoint").allTextContents(), ["main", "origin/main"]);
 	assert.equal(await git("rev-parse", "HEAD"), beforeConfirmation, "Preview must not create a local commit");
 	assert.equal(await remoteHead(), base, "Preview must not push");
-	await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+	await confirmation.getByRole("button", { name: "取消", exact: true }).click();
 	assert.equal(await message.inputValue(), "Commit and push new file");
-	await panel.getByRole("button", { name: "Commit and Push", exact: true }).click();
-	await confirmation.getByRole("button", { name: "Push", exact: true }).click();
+	await panel.getByRole("button", { name: "提交并推送", exact: true }).click();
+	await confirmation.getByRole("button", { name: "推送", exact: true }).click();
 	await confirmation.waitFor({ state: "hidden" });
 	await panel.getByRole("status").filter({ hasText: "正在校验…" }).waitFor();
 	await panel.getByRole("status").filter({ hasText: /已提交 .+ → 正在推送…/ }).waitFor();
@@ -93,8 +93,8 @@ export async function verifyGitCommit(page, temporaryRoot, artifacts) {
 	await page.locator(".workbench-header").getByRole("button", { name: "刷新 Git 状态", exact: true }).click();
 	await panel.getByRole("checkbox", { name: "选择 rejected.txt", exact: true }).check();
 	await message.fill("Keep local commit after rejection");
-	await panel.getByRole("button", { name: "Commit and Push", exact: true }).click();
-	await confirmation.getByRole("button", { name: "Push", exact: true }).click();
+	await panel.getByRole("button", { name: "提交并推送", exact: true }).click();
+	await confirmation.getByRole("button", { name: "推送", exact: true }).click();
 	await panel.getByRole("alert").filter({ hasText: /本地提交 .+ 已创建并保留；推送失败/ }).waitFor();
 	assert.equal(await remoteHead(), remoteBeforeFailure);
 	assert.notEqual(await git("rev-parse", "HEAD"), remoteBeforeFailure);

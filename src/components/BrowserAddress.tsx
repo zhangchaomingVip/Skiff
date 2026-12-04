@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { browserHistoryEvent, browserHistoryKey, matchBrowserHistory, readBrowserHistory, removeBrowserVisit } from "../browser/history";
 import { Icon } from "./Icon";
@@ -9,6 +11,7 @@ export function BrowserAddress({ initialValue, onSubmit, onCancel, disabled, new
 	disabled: boolean;
 	newTab?: boolean;
 }) {
+	useTranslation("workspaceContent");
 	const [value, setValue] = useState(initialValue);
 	const [items, setItems] = useState(readBrowserHistory);
 	const [open, setOpen] = useState(false);
@@ -30,7 +33,7 @@ export function BrowserAddress({ initialValue, onSubmit, onCancel, disabled, new
 	}}>
 		<div className="browser-omnibox-field">
 			{newTab && <Icon name="search" size={20} />}
-			<input ref={input} className="browser-address-input" aria-label="地址栏" role="combobox" aria-autocomplete="list" aria-expanded={open && matches.length > 0} aria-controls={listId} aria-activedescendant={open && selected >= 0 && matches[selected] ? `${listId}-${selected}` : undefined} value={value} placeholder="搜索或输入网址" disabled={disabled} onFocus={() => setOpen(true)} onChange={(event) => { setValue(event.target.value); setSelected(-1); setOpen(true); }} onKeyDown={(event) => {
+			<input ref={input} className="browser-address-input" aria-label={uiI18n.t("workspaceContent:addressBar")} role="combobox" aria-autocomplete="list" aria-expanded={open && matches.length > 0} aria-controls={listId} aria-activedescendant={open && selected >= 0 && matches[selected] ? `${listId}-${selected}` : undefined} value={value} placeholder={uiI18n.t("workspaceContent:searchOrEnterAUrl")} disabled={disabled} onFocus={() => setOpen(true)} onChange={(event) => { setValue(event.target.value); setSelected(-1); setOpen(true); }} onKeyDown={(event) => {
 				if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 				if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 					event.preventDefault(); setOpen(true);
@@ -42,12 +45,12 @@ export function BrowserAddress({ initialValue, onSubmit, onCancel, disabled, new
 				}
 			}} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
 		</div>
-		{open && matches.length > 0 && <div className="browser-suggestions" id={listId} role="listbox" aria-label="浏览历史建议">
+		{open && matches.length > 0 && <div className="browser-suggestions" id={listId} role="listbox" aria-label={uiI18n.t("workspaceContent:historySuggestions")}>
 			{matches.map((item, index) => <div key={item.url} id={`${listId}-${index}`} role="option" aria-selected={selected === index} className={`browser-suggestion${selected === index ? " is-selected" : ""}`}>
 				<button className="browser-suggestion-open" type="button" tabIndex={-1} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => onSubmit(item.url)}>
 					<Icon name="globe" size={18} /><span className="browser-suggestion-title">{item.title}</span><span className="browser-suggestion-url">{item.url.replace(/^https?:\/\//, "")}</span>
 				</button>
-				<button className="browser-suggestion-remove" type="button" aria-label={`删除历史记录 ${item.title}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { removeBrowserVisit(item.url); setSelected(-1); input.current?.focus(); }}><Icon name="close" size={14} /></button>
+				<button className="browser-suggestion-remove" type="button" aria-label={uiI18n.t("details:deleteHistory", { name: item.title })} onMouseDown={(event) => event.preventDefault()} onClick={() => { removeBrowserVisit(item.url); setSelected(-1); input.current?.focus(); }}><Icon name="close" size={14} /></button>
 			</div>)}
 		</div>}
 	</div>;

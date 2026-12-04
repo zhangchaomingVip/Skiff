@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage, ModelInfo, SessionState } from "../chat/types";
 import { groupTurns, supersededReplyIds, turnContentTails } from "../chat/turns";
@@ -10,6 +12,7 @@ import { aggregateTurnProcess, turnDurationLabel } from "../chat/turnProcess";
 
 /** Scrolling transcript with an auto-follow anchor at the bottom. */
 export function MessageList({ runStartedAt, retryAttempts, messages, pendingPrompt, activeTurnId, projectName, running, onSuggestion, followSignal, onEdit, onContinue, continuing, lastOutcome, readOnly = false, revealTurn, revealMessage }: { runStartedAt?: number; retryAttempts?: SessionState["retryAttempts"]; onEdit?: (message: ChatMessage) => void; onContinue?: () => void; continuing?: boolean; lastOutcome?: SessionState["lastOutcome"]; revealMessage?: MessageReveal; revealTurn?: { turnId: string; requestKey: string }; messages: ChatMessage[]; pendingPrompt?: SessionState["pendingPrompt"]; activeTurnId?: string; projectName?: string; running: boolean; models: ModelInfo[]; model?: ModelInfo; onSuggestion: (text: string) => void; followSignal: number; readOnly?: boolean }) {
+	useTranslation("shellContent");
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const followingRef = useRef(true);
 	const [away, setAway] = useState(false);
@@ -85,21 +88,21 @@ export function MessageList({ runStartedAt, retryAttempts, messages, pendingProm
 	}, [revealMessage?.requestKey]);
 
 	if (displayMessages.length === 0 && !waitingForAssistant) {
-		if (readOnly) return <div className="messages archive-empty"><p>此归档没有消息</p></div>;
+		if (readOnly) return <div className="messages archive-empty"><p>{uiI18n.t("shellContent:thisArchiveHasNoMessages")}</p></div>;
 		return (
 			<div className="messages">
 				<div className="empty">
 					<div className="empty-symbol"><Icon name="spark" size={28} /></div>
-					<p className="empty-eyebrow">从一个想法开始</p>
-					<h1>今天想做点什么？</h1>
-					<p className="empty-description">一起写代码、理清思路，把想法变成现实。</p>
+					<p className="empty-eyebrow">{uiI18n.t("shellContent:startWithAnIdea")}</p>
+					<h1>{uiI18n.t("shellContent:whatWouldYouLikeToDoToday")}</h1>
+					<p className="empty-description">{uiI18n.t("shellContent:writeCodeExploreIdeasAndBringThemToLife")}</p>
 					{projectName && <span className="empty-project"><Icon name="folder" size={15} />{projectName}</span>}
 					<div className="suggestions">
-						<button onClick={() => onSuggestion("帮我了解这个项目的结构和核心模块。") }><Icon name="folder" /><strong>了解项目</strong><span>梳理结构与核心模块</span></button>
-						<button onClick={() => onSuggestion("帮我检查项目中的潜在问题，并给出改进建议。") }><Icon name="search" /><strong>检查代码</strong><span>发现问题，改进实现</span></button>
-						<button onClick={() => onSuggestion("帮我实现一个新功能：") }><Icon name="code" /><strong>实现功能</strong><span>从想法到可运行的代码</span></button>
+						<button onClick={() => onSuggestion(uiI18n.t("shellContent:helpMeUnderstandThisProjectsStructureAndCoreModules")) }><Icon name="folder" /><strong>{uiI18n.t("shellContent:exploreTheProject")}</strong><span>{uiI18n.t("shellContent:understandItsStructureAndCoreModules")}</span></button>
+						<button onClick={() => onSuggestion(uiI18n.t("shellContent:checkThisProjectForPotentialProblemsAndSuggestImprovements")) }><Icon name="search" /><strong>{uiI18n.t("shellContent:reviewCode")}</strong><span>{uiI18n.t("shellContent:findProblemsAndImproveTheImplementation")}</span></button>
+						<button onClick={() => onSuggestion(uiI18n.t("shellContent:helpMeImplementANewFeature")) }><Icon name="code" /><strong>{uiI18n.t("shellContent:buildAFeature")}</strong><span>{uiI18n.t("shellContent:turnAnIdeaIntoWorkingCode")}</span></button>
 					</div>
-					<p className="empty-tip">点击建议填入草稿，补充后按 Enter 发送</p>
+					<p className="empty-tip">{uiI18n.t("shellContent:chooseASuggestionAddDetailsThenPressEnterTo")}</p>
 				</div>
 			</div>
 		);
@@ -109,7 +112,7 @@ export function MessageList({ runStartedAt, retryAttempts, messages, pendingProm
 		<Fragment key={message.id}><MessageItem runStartedAt={runStartedAt} onEdit={onEdit} onContinue={onContinue} continuing={continuing} turnOutcome={(() => { const group = messagesByTurn.get(turns[index].turnId) ?? []; const final = [...group].reverse().find((entry) => entry.role === "assistant"); return group.find((entry) => entry.turnResult)?.turnResult ?? (lastOutcome?.turnId === turns[index].turnId ? lastOutcome.reason : final?.stopReason); })()} searchQuery={revealMessage?.messageId === message.id ? revealMessage.query : undefined} key={message.id} message={message} superseded={superseded.has(message.id)} processPresentation={process.presentation.get(message.id)} processDuration={turnDurationLabel(messagesByTurn.get(turns[index].turnId) ?? [])} expandedGroups={expandedGroups} onExpandedChange={setProcessExpanded} turnMessages={message.role === "assistant" && turnTails.get(turns[index].turnId) === index ? messagesByTurn.get(turns[index].turnId) : undefined} compact={message.role === "assistant" && displayMessages[index - 1]?.role === "assistant"} running={running} turnRunning={running && turns[index].turnId === processTurnId} turnHead={turns[index].head} isLast={message.role === "assistant" ? index === lastAssistant && displayMessages[displayMessages.length - 1]?.role === "assistant" : index === displayMessages.length - 1} readOnly={readOnly} />
 		{(() => {
 			const retries = retryAttempts?.filter((retry) => retry.afterMessageId === message.id) ?? [];
-			if (retries.length) return retries.map((retry) => <RequestFailure key={retry.id} error={retry.error || message.errorMessage || "未知错误"} retry={retry} onRetry={!readOnly && !running && index === displayMessages.length - 1 ? onContinue : undefined} disabled={continuing} />);
+			if (retries.length) return retries.map((retry) => <RequestFailure key={retry.id} error={retry.error || message.errorMessage || uiI18n.t("shellContent:unknownError")} retry={retry} onRetry={!readOnly && !running && index === displayMessages.length - 1 ? onContinue : undefined} disabled={continuing} />);
 			return message.errorMessage ? <RequestFailure error={message.errorMessage} onRetry={!readOnly && !running && index === displayMessages.length - 1 ? onContinue : undefined} disabled={continuing} /> : undefined;
 		})()}
 		</Fragment>
@@ -118,12 +121,12 @@ export function MessageList({ runStartedAt, retryAttempts, messages, pendingProm
 		<div className="transcript">
 		<div className="messages" ref={scrollRef} onScroll={() => { const el = scrollRef.current; if (el) { followingRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAway(!followingRef.current); if (followingRef.current) setUnread(false); } }}>
 			{replyRows.map((row) => row.assistant
-				? <article key={row.key} className="assistant-reply" data-turn-id={row.key} aria-label="Skiff 的消息">{row.indices.map((index) => messageItems[index])}</article>
+				? <article key={row.key} className="assistant-reply" data-turn-id={row.key} aria-label={uiI18n.t("shellContent:skiffsMessage")}>{row.indices.map((index) => messageItems[index])}</article>
 				: <Fragment key={row.key}>{row.indices.map((index) => messageItems[index])}</Fragment>)}
 			{waitingForAssistant && <WaitingReply turnId={activeTurnId} startedAt={runStartedAt} />}
 		</div>
-		{away && <button className={`back-bottom${unread ? " has-unread" : ""}`} aria-label="回到底部" title={unread ? "有新内容 · 回到底部" : "回到底部"} onClick={scrollBottom}><Icon name="down" size={20} /><span className="sr-only">{unread ? "有新内容 · 回到底部" : "回到底部"}</span></button>}
-		<span className="sr-only" role="status">{running ? "Skiff 正在生成回复" : "回复已就绪"}</span>
+		{away && <button className={`back-bottom${unread ? " has-unread" : ""}`} aria-label={uiI18n.t("shellContent:scrollToBottom")} title={unread ? uiI18n.t("shellContent:newContentScrollToBottom") : uiI18n.t("shellContent:scrollToBottom")} onClick={scrollBottom}><Icon name="down" size={20} /><span className="sr-only">{unread ? uiI18n.t("shellContent:newContentScrollToBottom") : uiI18n.t("shellContent:scrollToBottom")}</span></button>}
+		<span className="sr-only" role="status">{running ? uiI18n.t("shellContent:skiffIsGeneratingAResponse") : uiI18n.t("shellContent:responseReady")}</span>
 		</div>
 	);
 }

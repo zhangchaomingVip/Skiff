@@ -38,14 +38,14 @@ try {
 			};
 		});
 		await tool("文件").click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await refresh();
-		const changes = group("Changes");
-		const unversioned = group("Unversioned Files");
+		const changes = group("更改");
+		const unversioned = group("未跟踪文件");
 		assert.equal(await changes.locator(".git-change-row").count(), 4);
 		assert.equal(await unversioned.locator(".git-change-row").count(), 2);
-		assert.equal(await changes.locator("summary small").innerText(), "4 files");
-		assert.equal(await unversioned.locator("summary small").innerText(), "2 files");
+		assert.equal(await changes.locator("summary small").innerText(), "4 个文件");
+		assert.equal(await unversioned.locator("summary small").innerText(), "2 个文件");
 		for (const section of [changes, unversioned]) {
 			const offsets = await section.evaluate((element) => {
 				const center = (input) => { const box = input.getBoundingClientRect(); return box.x + box.width / 2; };
@@ -61,24 +61,24 @@ try {
 		assert.equal(await nested.locator("small").innerText(), "src/workbench");
 		assert.equal(await nested.locator("small").getAttribute("title"), "src/workbench");
 
-		await all("Changes").check();
+		await all("更改").check();
 		assert.match(await selectedCount(), /3 个文件/);
 		assert.equal(await changes.getAttribute("open"), "", "Selecting a group must not collapse it");
-		assert.equal(await all("Unversioned Files").isChecked(), false);
+		assert.equal(await all("未跟踪文件").isChecked(), false);
 		await changes.getByRole("checkbox", { name: "选择 src/App.tsx", exact: true }).uncheck();
-		assert.equal(await all("Changes").evaluate((node) => node.indeterminate), true);
-		assert.equal(await all("Changes").getAttribute("aria-checked"), "mixed");
-		await all("Unversioned Files").check();
+		assert.equal(await all("更改").evaluate((node) => node.indeterminate), true);
+		assert.equal(await all("更改").getAttribute("aria-checked"), "mixed");
+		await all("未跟踪文件").check();
 		assert.match(await selectedCount(), /4 个文件/);
 		await page.screenshot({ path: fileURLToPath(new URL(`${theme}-expanded.png`, output)), animations: "disabled" });
 
 		await changes.locator("summary").click({ position: { x: 100, y: 14 } });
 		await page.waitForFunction(() => !document.querySelector("details.git-change-group").open);
 		assert.equal(await changes.getByRole("button", { name: "查看 Diff：src/App.tsx", exact: true }).isVisible(), false);
-		await all("Changes").check();
+		await all("更改").check();
 		assert.equal(await changes.getAttribute("open"), null, "Group selection works while collapsed");
 		assert.match(await selectedCount(), /5 个文件/);
-		await all("Changes").uncheck();
+		await all("更改").uncheck();
 		assert.match(await selectedCount(), /2 个文件/, "Clearing one group preserves the other group");
 		await page.screenshot({ path: fileURLToPath(new URL(`${theme}-collapsed.png`, output)), animations: "disabled" });
 
@@ -91,12 +91,12 @@ try {
 		assert.equal(await changes.getAttribute("open"), null);
 		await tool("对话").click();
 		await tool("文件").click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		assert.equal(await changes.getAttribute("open"), null);
-		await page.waitForFunction(() => document.querySelector('input[aria-label="选择全部 Unversioned Files"]')?.checked);
-		assert.equal(await all("Unversioned Files").isChecked(), true);
+		await page.waitForFunction(() => document.querySelector('input[aria-label="选择全部 未跟踪文件"]')?.checked);
+		assert.equal(await all("未跟踪文件").isChecked(), true);
 		await page.getByRole("textbox", { name: "提交信息" }).fill("Grouped selection");
-		await page.locator(".git-commit-box").getByRole("button", { name: "Commit", exact: true }).click();
+		await page.locator(".git-commit-box").getByRole("button", { name: "提交", exact: true }).click();
 		await page.waitForFunction(() => window.skiffPreview.commands.some((item) => item.command === "commit_project_files"));
 		assert.deepEqual(await page.evaluate(() => window.skiffPreview.commands.findLast((item) => item.command === "commit_project_files").args.paths), ["src/workbench/newFile.ts", "notes/计划.md"]);
 		await page.getByRole("button", { name: "查看 Diff：src/workbench/newFile.ts", exact: true }).click();
@@ -104,16 +104,16 @@ try {
 		assert.equal(await page.locator(".preview-tab.active").getAttribute("title"), "Skiff · src/workbench/newFile.ts", "Opening a prefetched Diff still selects the requested file");
 		assert.equal(await page.evaluate(() => window.skiffPreview.commands.some((item) => item.command === "get_project_git_diff" && item.args.path === "src/workbench/newFile.ts")), true);
 
-		await all("Unversioned Files").check();
+		await all("未跟踪文件").check();
 		await refresh();
-		assert.equal(await all("Unversioned Files").isChecked(), false, "A new status version invalidates old selections");
+		assert.equal(await all("未跟踪文件").isChecked(), false, "A new status version invalidates old selections");
 		assert.equal(await changes.getAttribute("open"), null, "Refresh preserves collapsed groups");
 		await refresh([{ path: "new.txt", kind: "untracked", selectable: true, rollbackable: false }]);
 		assert.equal(await page.locator(".git-change-group").count(), 1);
-		assert.equal(await unversioned.locator("summary small").innerText(), "1 file");
+		assert.equal(await unversioned.locator("summary small").innerText(), "1 个文件");
 		assert.equal(await unversioned.locator(".git-file small").innerText(), ".", "Root files also show their project-relative directory");
 		await refresh([{ path: "conflict.txt", kind: "conflict", selectable: false, rollbackable: false }]);
-		assert.equal(await all("Changes").isDisabled(), true);
+		assert.equal(await all("更改").isDisabled(), true);
 		await refresh([]);
 		await page.getByText("工作区没有变更", { exact: true }).waitFor();
 		assert.equal(await page.locator(".git-change-group").count(), 0);
@@ -121,8 +121,8 @@ try {
 	await page.setViewportSize({ width: 600, height: 680 });
 	await page.goto(`${origin}/tests/preview.html?fixture=sidebar&theme=dark`);
 	await tool("文件").click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
-	await all("Unversioned Files").check();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
+	await all("未跟踪文件").check();
 	await page.screenshot({ path: fileURLToPath(new URL("narrow.png", output)), animations: "disabled" });
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 	assert.deepEqual(errors, []);

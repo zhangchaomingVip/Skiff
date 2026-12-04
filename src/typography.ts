@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 export const FONT_FAMILIES = [
-	{ value: "system", label: "系统默认" },
-	{ value: "sans", label: "微软雅黑" },
-	{ value: "serif", label: "宋体" },
-	{ value: "mono", label: "等宽字体" },
+	{ value: "system" },
+	{ value: "sans" },
+	{ value: "serif" },
+	{ value: "mono" },
 ] as const;
 export type TypographyPreference = { size: number; family: typeof FONT_FAMILIES[number]["value"] };
 export const DEFAULT_TYPOGRAPHY: TypographyPreference = { size: 15, family: "system" };

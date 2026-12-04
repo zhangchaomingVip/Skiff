@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { message as productMessage } from "../i18n/message";
+import { invoke } from "./invoke";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { harnessPath } from "../chat/harnessConfig";
 
@@ -29,10 +30,10 @@ export class CodexRpc {
 		} catch (error) { await this.stop(); throw error; }
 	}
 	request<T = unknown>(method: string, params: Record<string, unknown> = {}, timeout = 35_000): Promise<T> {
-		if (!this.live) return Promise.reject(new Error("Codex 未连接"));
+		if (!this.live) return Promise.reject(new Error(productMessage("runtimeContent:codexIsNotConnected")));
 		const id = ++this.seq;
 		return new Promise<T>((resolve, reject) => {
-			const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`Codex 请求超时：${method}。结果不明，请重连核对，勿重复发送。`)); }, timeout);
+			const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(productMessage("flow:codexTimeout", { method }))); }, timeout);
 			this.pending.set(id, { resolve: (value) => resolve(value as T), reject, timer });
 			void this.write({ id, method, params }).catch((error) => { const pending = this.pending.get(id); if (pending) { clearTimeout(pending.timer); this.pending.delete(id); pending.reject(error); } });
 		});
@@ -40,9 +41,9 @@ export class CodexRpc {
 	async respond(id: string | number, result: unknown) { await this.write({ id, result }); }
 	async reject(id: string | number) { await this.write({ id, error: { code: -32601, message: "This interaction is not supported by Skiff" } }); }
 	private async write(message: unknown) {
-		if (!this.live) throw new Error("Codex 未连接");
+		if (!this.live) throw new Error(productMessage("runtimeContent:codexIsNotConnected"));
 		let timer: ReturnType<typeof setTimeout> | undefined;
-		try { await Promise.race([invoke("rpc_send", { instanceId: this.instanceId, message: JSON.stringify(message) }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Codex 写入结果不明，请重连核对")), 10_000); })]); }
+		try { await Promise.race([invoke("rpc_send", { instanceId: this.instanceId, message: JSON.stringify(message) }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(productMessage("runtimeContent:theCodexWriteOutcomeIsUnknownReconnectTo"))), 10_000); })]); }
 		finally { clearTimeout(timer); }
 	}
 	private fail(message: string) { for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error(message)); } this.pending.clear(); }
@@ -50,17 +51,17 @@ export class CodexRpc {
 		if (!this.live) return;
 		let value: Record<string, unknown>;
 		try { const parsed: unknown = JSON.parse(line); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return; value = parsed as Record<string, unknown>; } catch { return; }
-		if (value.type === "bridge_exit") { this.live = false; this.fail("Codex 连接已断开"); this.handlers.forEach((handler) => handler({ method: "bridge/exit", params: {} })); return; }
+		if (value.type === "bridge_exit") { this.live = false; this.fail(productMessage("runtimeContent:codexDisconnected")); this.handlers.forEach((handler) => handler({ method: "bridge/exit", params: {} })); return; }
 		if (typeof value.method === "string") { this.handlers.forEach((handler) => handler({ method: value.method as string, params: value.params && typeof value.params === "object" && !Array.isArray(value.params) ? value.params as Record<string, unknown> : {}, ...(typeof value.id === "string" || typeof value.id === "number" ? { id: value.id } : {}) })); return; }
 		if (typeof value.id !== "number") return;
 		const pending = this.pending.get(value.id);
 		if (!pending) return;
 		clearTimeout(pending.timer); this.pending.delete(value.id);
-		if (value.error) { const error = value.error as Record<string, unknown>; pending.reject(new CodexRpcError(String(error.message ?? "Codex 请求失败"), typeof error.code === "number" ? error.code : -32603)); }
+		if (value.error) { const error = value.error as Record<string, unknown>; pending.reject(new CodexRpcError(String(error.message ?? productMessage("runtimeContent:codexRequestFailed")), typeof error.code === "number" ? error.code : -32603)); }
 		else pending.resolve(value.result);
 	}
 	async stop() {
-		this.live = false; this.unlisten?.(); this.unlisten = undefined; this.fail("Codex 连接已关闭");
+		this.live = false; this.unlisten?.(); this.unlisten = undefined; this.fail(productMessage("runtimeContent:codexConnectionClosed"));
 		await invoke("rpc_stop", { instanceId: this.instanceId });
 	}
 }

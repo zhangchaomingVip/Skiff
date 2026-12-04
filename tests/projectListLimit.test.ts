@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import { MAX_PROJECTS, addWorkspaceProject, hideProject, projectPathKey, visibleProjects, type Workspace } from "../src/chat/workspace";
 
 const workspace = (): Workspace => ({ version: 1, projects: Array.from({ length: MAX_PROJECTS }, (_, index) => ({ id: String(index), name: `Project ${index}`, path: `D:\\project-${index}` })), chats: [{ id: "chat", projectId: "0", title: "Keep", updatedAt: 1, hasMessages: true, sessionFile: "keep.jsonl", hasDraft: true }], activeId: "chat" });
 const incoming = { id: "new", name: "New", path: "D:\\new" };
 const draft = (projectId: string) => ({ id: "draft", projectId, title: "New chat", updatedAt: 2, hasMessages: false });
-const overLimit = new RegExp(`最多保留 ${MAX_PROJECTS}`);
+const overLimit = matchesMessage(new RegExp(`最多保留 ${MAX_PROJECTS}`));
 
 test("a project beyond the limit requires a deliberate replacement and retains chats and drafts", () => {
 	const before = workspace();

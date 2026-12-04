@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { fingerprint, locateMessage, runtimeHistory, type MessageLocation } from "./historySearch";
 import { DialogRuntime, emptyQueue, extensionDialog, queueSize, queueSnapshot, type Delivery, type DialogReply, type QueueSnapshot } from "./interactions";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
@@ -345,7 +346,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				if (!current()) return;
 				if (selected.sessionFile) {
 					const result = await rpc.request<{ cancelled?: boolean }>({ type: "switch_session", sessionPath: selected.sessionFile });
-					if (result.cancelled) throw new Error("后台扩展取消了对话切换，未载入该对话。");
+					if (result.cancelled) throw new Error(productMessage("runtimeContent:aBackgroundExtensionCancelledTheChatSwitchThe"));
 				}
 				if (!current()) return;
 				const requested = preferredModel.current?.chatId === selected.id ? preferredModel.current.model ?? selected.model : selected.model;
@@ -466,11 +467,11 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				let accepted: boolean;
 				if (expected) {
 					const data = await rpc.request<{ entries: Parameters<typeof forkEntry>[2]; leafId: string | null }>({ type: "get_entries" });
-					if (!ownsRpc(rpc) || JSON.stringify([sessionFile, data.leafId]) !== expected.branchVersion || expected.target.entryId !== forkEntry(stateRef.current.messages, id, data.entries, data.leafId)) throw new Error("对话分支已变化，未执行编辑重发。");
+					if (!ownsRpc(rpc) || JSON.stringify([sessionFile, data.leafId]) !== expected.branchVersion || expected.target.entryId !== forkEntry(stateRef.current.messages, id, data.entries, data.leafId)) throw new Error(productMessage("runtimeContent:theChatBranchChangedEditAndResendWas"));
 					accepted = !(await rpc.request<{ cancelled?: boolean }>({ type: "fork", entryId: expected.target.entryId })).cancelled;
 				} else accepted = await forkTurn(rpc, stateRef.current.messages, id);
 				if (!ownsRpc(rpc)) return false;
-				if (!accepted) { fail("后台扩展取消了消息操作。"); return false; }
+				if (!accepted) { fail(productMessage("runtimeContent:aBackgroundExtensionCancelledTheMessageOperation")); return false; }
 				forked = true;
 				const [transcript, data, entries] = await Promise.all([rpc.request<{ messages: unknown }>({ type: "get_messages" }), rpc.request<Record<string, unknown>>({ type: "get_state" }), rpc.request<SessionEntries>({ type: "get_entries" }).catch(() => undefined)]);
 				if (!ownsRpc(rpc)) return false;
@@ -532,7 +533,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				}
 				if (result?.disposition === "handled") {
 					if (!running) { runStarted.current = undefined; streamingRef.current = false; }
-					setState((s) => ({ ...(running ? s : reduce(s, { type: "prompt_cancel", promptId: prompt.id })), notices: [...s.notices, { id: prompt.id, kind: "info", text: "输入已由扩展处理。" }] }));
+					setState((s) => ({ ...(running ? s : reduce(s, { type: "prompt_cancel", promptId: prompt.id })), notices: [...s.notices, { id: prompt.id, kind: "info", text: productMessage("runtimeContent:inputWasHandledByAnExtension") }] }));
 				}
 				// Old pi may omit disposition. Its events and verified state remain authoritative.
 				try {
@@ -549,7 +550,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 			} catch (error) {
 				if (ownsRpc(rpc)) {
 					if (!running && promptRef.current === prompt && startsRef.current === startVersion) { runStarted.current = undefined; streamingRef.current = false; setState((s) => reduce(s, { type: "prompt_cancel", promptId: prompt.id })); }
-					fail(`发送未被确认（后台引擎可能不支持当前投递方式）：${error instanceof Error ? error.message : String(error)}`);
+					fail(productMessage("flow:sendUnknown", { detail: error instanceof Error ? error.message : String(error) }));
 				}
 				return false;
 			} finally { if (ownsRpc(rpc)) { submissionsRef.current--; setPending(submissionsRef.current > 0); } }
@@ -608,12 +609,12 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 					}
 				}
 				if (actualIndex < 0) {
-					fail("排队消息已经变化，已保留服务端当前队列，请重试。");
+					fail(productMessage("runtimeContent:queuedMessagesChangedTheCurrentServerQueueWas"));
 					return false;
 				}
 				return true;
 			} catch (error) {
-				if (ownsRpc(rpc)) fail(`无法更新排队消息：${error instanceof Error ? error.message : String(error)}`);
+				if (ownsRpc(rpc)) fail(productMessage("flow:queueFailed", { detail: error instanceof Error ? error.message : String(error) }));
 				return false;
 			} finally {
 				if (ownsRpc(rpc)) {
@@ -625,7 +626,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 		replyDialog: async (id, reply) => await dialogsRef.current?.reply(id, reply) ?? false,
 		abort: async (options) => {
 			const rpc = rpcRef.current;
-			if (!connected || !ownsRpc(rpc) || !rpc || stoppingRef.current) { if (options?.strict) throw new Error("尚未确认引擎已停止，请重新连接后再试"); return; }
+			if (!connected || !ownsRpc(rpc) || !rpc || stoppingRef.current) { if (options?.strict) throw new Error(productMessage("runtimeContent:theEngineHasNotConfirmedItStoppedReconnect")); return; }
 			if (!options?.strict && !streamingRef.current && runStarted.current === undefined && !queueSize(queueRef.current)) return;
 			stoppingRef.current = true;
 			const turnId = stateRef.current.activeRun?.turnId;
@@ -639,14 +640,14 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 					try {
 						const browser = await browserNative.find(owner.id);
 						if (browser && ["starting", "ai", "human", "stopping"].includes(browser.control)) browserTransition = await browserNative.beginControl(browser, "stop");
-					} catch (error) { browserStopFailed = true; if (ownsRpc(rpc)) fail(`浏览器停止尚未确认：${String(error)}`); }
+					} catch (error) { browserStopFailed = true; if (ownsRpc(rpc)) fail(productMessage("flow:browserStopUnknown", { detail: String(error) })); }
 				}
 				const before = await rpc.request<Record<string, unknown>>({ type: "get_state" }).catch(() => undefined);
 				wasRunning = !before || !!before.isStreaming || !!before.isCompacting || Number(before.pendingMessageCount) > 0 || !!stateRef.current.dialogs?.length || !!stateRef.current.retrying;
 				if (!ownsRpc(rpc)) return;
 				if (!wasRunning) { stopped = true; return; }
 				try { const result = await rpc.request<Record<string, unknown>>({ type: "clear_queue" }); if (ownsRpc(rpc)) setState((s) => reduce(s, { type: "queue_withdrawn", ...result })); }
-				catch { cleared = false; if (ownsRpc(rpc)) fail("未能确认队列已清空，仍将尝试中止运行。"); }
+				catch { cleared = false; if (ownsRpc(rpc)) fail(productMessage("runtimeContent:couldNotConfirmTheQueueWasClearedStill")); }
 				await dialogsRef.current?.cancelAll();
 				if (!ownsRpc(rpc)) return;
 				await rpc.request({ type: "abort" });
@@ -654,7 +655,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				while (ownsRpc(rpc)) {
 					const data = await rpc.request<Record<string, unknown>>({ type: "get_state" });
 					if (!data.isStreaming && !data.isCompacting && !Number(data.pendingMessageCount)) { stopped = true; break; }
-					if (Date.now() >= deadline) throw new Error("尚未确认运行收束，请稍后再试。");
+					if (Date.now() >= deadline) throw new Error(productMessage("runtimeContent:theRunHasNotConfirmedCompletionTryAgain"));
 					await new Promise((resolve) => setTimeout(resolve, 100));
 				}
 				if (ownsRpc(rpc) && stopped) {
@@ -671,9 +672,9 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 				}
 				if (ownsRpc(rpc)) {
 				stoppingRef.current = false;
-					setState((s) => ({ ...reduce(s, { type: "stop_finished", success: stopped && cleared && wasRunning && !browserStopFailed, turnId }), ...(!cleared ? { notices: [...s.notices, { id: crypto.randomUUID(), kind: "warning" as const, text: "未能确认队列已清空；本次停止未获完整确认。" }] } : {}) }));
+					setState((s) => ({ ...reduce(s, { type: "stop_finished", success: stopped && cleared && wasRunning && !browserStopFailed, turnId }), ...(!cleared ? { notices: [...s.notices, { id: crypto.randomUUID(), kind: "warning" as const, text: productMessage("runtimeContent:couldNotConfirmTheQueueWasClearedThis") }] } : {}) }));
 			} }
-			if (options?.strict && (!stopped || !cleared)) throw new Error("未能确认引擎运行与队列已停止，请重试停止");
+			if (options?.strict && (!stopped || !cleared)) throw new Error(productMessage("runtimeContent:couldNotConfirmTheEngineAndQueueStopped"));
 		},
 		setModel: async (model) => {
 			const rpc = rpcRef.current;
@@ -712,7 +713,7 @@ export function usePiSession(target?: SessionTarget, runtimeOffers: readonly Run
 					...s, thinkingLevel: applied,
 					// pi clamps a level the model does not declare instead of
 					// failing; say so rather than showing a silently changed value.
-					notices: applied === level || level === "off" ? s.notices : [...s.notices, { id: crypto.randomUUID(), kind: "warning" as const, text: `该模型不支持 ${level}，已改用 ${applied === "off" ? "关闭推理" : applied}。` }],
+					notices: applied === level || level === "off" ? s.notices : [...s.notices, { id: crypto.randomUUID(), kind: "warning" as const, text: productMessage("flow:thinkingFallback", { level, applied: applied === "off" ? productMessage("flow:reasoningOff") : applied }) }],
 				}));
 			} catch (error) { if (ownsRpc(rpc)) fail(error); } finally { if (ownsRpc(rpc)) { busyRef.current = false; setPending(false); } }
 		},

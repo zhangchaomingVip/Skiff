@@ -25,7 +25,7 @@ test("Codex tools retain failure, diff and unknown item details", () => {
 
 test("Codex approval replies preserve numeric ids, deny unselected permissions and collect all questions", () => {
 	const event = { id: 7, method: "item/commandExecution/requestApproval", params: { availableDecisions: ["decline", "cancel"] } };
-	assert.deepEqual(codexDialog(event)?.options, ["拒绝", "取消本轮"]);
+	assert.deepEqual(codexDialog(event)?.options, ["decline", "cancel"]);
 	assert.equal(codexDialog(event)?.id, "7");
 	assert.deepEqual(codexReply(event, { cancelled: true }), { decision: "cancel" });
 	assert.deepEqual(codexReply({ ...event, method: "item/permissions/requestApproval" }, { confirmed: false }), { permissions: {}, scope: "turn" });

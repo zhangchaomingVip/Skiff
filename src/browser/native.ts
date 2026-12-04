@@ -1,5 +1,5 @@
 // Native browser contracts shared by capability settings and the live browser panel.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 
 export type BrowserControl = "starting" | "ai" | "takingOver" | "human" | "stopping" | "stopped" | "returning" | "closing" | "closed" | "disconnected" | "faulted";
 export interface BrowserTarget { chatId: string; generation: string }

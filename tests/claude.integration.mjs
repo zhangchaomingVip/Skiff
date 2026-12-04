@@ -75,6 +75,11 @@ try {
 	after = client.events.length;
 	console.log("Testing interrupt");
 	await client.request("prompt", { text: "CLAUDE_WAIT" });
+	// Interrupt an active provider request, after the SDK has started consuming
+	// the prompt. The prompt RPC acknowledges enqueueing before that point.
+	const interruptDeadline = Date.now() + 30000;
+	while (!fixture.requests.some(request => JSON.stringify(request.body.messages).includes("CLAUDE_WAIT")) && Date.now() < interruptDeadline) await new Promise(resolve => setTimeout(resolve, 20));
+	assert.ok(fixture.requests.some(request => JSON.stringify(request.body.messages).includes("CLAUDE_WAIT")), "The interrupt fixture reached the provider");
 	await client.request("interrupt");
 	assert.equal((await client.wait("result", after)).params.interrupted, true);
 	await send("CLAUDE_AFTER_STOP");

@@ -267,6 +267,7 @@ try {
 	};
 	if (statisticsOnly) await seedSessionStatistics(root, agentDir, seed);
 	await page.evaluate(({ value, retiredPromptMarker }) => {
+		localStorage.setItem("skiff.language.v1", "zh-CN");
 		localStorage.setItem("skiff.workspace.v1", JSON.stringify(value));
 		localStorage.setItem("skiff.prompt.append", retiredPromptMarker);
 	}, { value: seed, retiredPromptMarker });
@@ -378,6 +379,27 @@ try {
 	if (!requests.length) throw new Error("UI 渲染了回复，但本地 mock 没有收到请求，链路不完整。");
 	if (requests[0].model !== MODEL_ID) throw new Error(`pi 请求了错误的模型：${requests[0].model}`);
 	assert.ok(requests[0].systemText.includes(SKIFF_PREAMBLE), "Built-in identity must reach the provider while retired preferences are ignored");
+	if (process.argv.includes("--i18n")) {
+		const requestCount = requests.length;
+		await page.fill(".composer-input", "保留输入 / keep draft");
+		await page.waitForFunction(() => JSON.parse(localStorage.getItem("skiff.workspace.v1")).chats.find(chat => chat.id === "c-cdp").hasDraft === true);
+		const catalogue = await page.evaluate(() => localStorage.getItem("skiff.workspace.v1"));
+		await page.evaluate(async () => (await import("/src/i18n/runtime.ts")).setLanguagePreference("en"));
+		await page.getByRole("button", { name: "Choose model", exact: true }).waitFor();
+		assert.equal(await page.locator(".composer-input").inputValue(), "保留输入 / keep draft");
+		assert.equal(await page.evaluate(() => localStorage.getItem("skiff.workspace.v1")), catalogue);
+		const diagnostic = await page.evaluate(async () => {
+			try { await window.__TAURI_INTERNALS__.invoke("validate_project_directory", { path: "relative-invalid" }); }
+			catch (error) { return { error, rendered: (await import("/src/i18n/message.ts")).renderMessage(error) }; }
+		});
+		assert.match(diagnostic.error.code, /^native:/);
+		assert.doesNotMatch(diagnostic.rendered, /[\u3400-\u9fff]|native:/);
+		assert.equal(requests.length, requestCount, "Language switching must not call the model");
+		await page.screenshot({ path: join(artifacts, "cdp-i18n-en.png") });
+		await page.evaluate(async () => (await import("/src/i18n/runtime.ts")).setLanguagePreference("zh-CN"));
+		await page.fill(".composer-input", "");
+		console.log("双语原生验证通过：真实回复与草稿保留、工作区未改变、未新增模型调用、结构化原生错误可显示英文。");
+	}
 
 	if (statisticsOnly) {
 		await verifySessionStatistics(page, root, artifacts);

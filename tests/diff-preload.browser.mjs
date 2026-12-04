@@ -28,7 +28,7 @@ try {
 		await warm();
 		assert.equal(await calls(), 6, "Startup warms changes before the Commit tab is opened");
 		await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.getByRole("button", { name: "查看 Diff：src/App.tsx", exact: true }).click();
 		await page.locator(".diff-preview").waitFor();
 		assert.equal(await calls(), 6, "First click uses startup cache without another RPC");

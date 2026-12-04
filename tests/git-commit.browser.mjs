@@ -11,17 +11,17 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
 const panel = () => page.locator(".git-panel");
 const message = () => panel().getByRole("textbox", { name: "提交信息" });
-const commit = () => panel().getByRole("button", { name: "Commit", exact: true });
-const push = () => panel().getByRole("button", { name: "Commit and Push", exact: true });
-const confirmation = () => page.getByRole("dialog", { name: "Push Commit", exact: true });
+const commit = () => panel().getByRole("button", { name: "提交", exact: true });
+const push = () => panel().getByRole("button", { name: "提交并推送", exact: true });
+const confirmation = () => page.getByRole("dialog", { name: "推送提交", exact: true });
 const confirmPush = async () => {
 	await push().click();
-	await confirmation().getByRole("button", { name: "Push", exact: true }).click();
+	await confirmation().getByRole("button", { name: "推送", exact: true }).click();
 	await confirmation().waitFor({ state: "hidden" });
 };
 const selectAll = async () => {
-	await panel().getByRole("checkbox", { name: "选择全部 Changes", exact: true }).check();
-	await panel().getByRole("checkbox", { name: "选择全部 Unversioned Files", exact: true }).check();
+	await panel().getByRole("checkbox", { name: "选择全部 更改", exact: true }).check();
+	await panel().getByRole("checkbox", { name: "选择全部 未跟踪文件", exact: true }).check();
 };
 
 try {
@@ -48,7 +48,7 @@ try {
 			};
 		});
 		await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.locator(".workbench-header").getByRole("button", { name: "刷新 Git 状态" }).click();
 		await panel().locator('.git-file[data-kind="added"]').waitFor();
 		assert.equal(await commit().isDisabled(), true);
@@ -63,17 +63,17 @@ try {
 		}
 		await selectAll();
 		assert.equal(await panel().locator(".git-selected-count").innerText(), "已选 5 个文件");
-		assert.deepEqual(await panel().locator(".git-change-counts span").allTextContents(), ["2 added", "1 modified", "1 deleted", "1 renamed"]);
+		assert.deepEqual(await panel().locator(".git-change-counts span").allTextContents(), ["2 已新增", "1 已修改", "1 已删除", "1 已重命名"]);
 		await message().fill("feat: update selected files");
 		await page.mouse.move(1100, 700);
 		await page.screenshot({ path: `dist/git-commit/${theme}.png`, animations: "disabled" });
 		await push().click();
-		await confirmation().getByRole("heading", { name: "Push Commit", exact: true }).waitFor();
+		await confirmation().getByRole("heading", { name: "推送提交", exact: true }).waitFor();
 		assert.deepEqual(await confirmation().locator(".git-path-endpoint").allTextContents(), ["codex/project-workbench", "origin/main"]);
 		assert.match(await confirmation().innerText(), /所选 5 个文件/);
 		assert.equal(await page.evaluate(() => window.commitAttempts), 0, "Opening confirmation must not commit or push");
 		await page.screenshot({ path: `dist/git-commit/${theme}-confirmation.png`, animations: "disabled" });
-		await confirmation().getByRole("button", { name: "Cancel", exact: true }).click();
+		await confirmation().getByRole("button", { name: "取消", exact: true }).click();
 		await confirmation().waitFor({ state: "hidden" });
 		assert.equal(await message().inputValue(), "feat: update selected files");
 		assert.equal(await panel().locator(".git-selected-count").innerText(), "已选 5 个文件");
@@ -119,7 +119,7 @@ try {
 	await page.setViewportSize({ width: 600, height: 680 });
 	await page.goto(`${origin}/tests/preview.html?fixture=sidebar&theme=light`);
 	await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-	await page.getByRole("tab", { name: "Commit", exact: true }).click();
+	await page.getByRole("tab", { name: "提交", exact: true }).click();
 	await selectAll(); await message().fill("narrow layout");
 	assert.equal(await panel().evaluate((element) => element.scrollWidth <= element.clientWidth), true);
 	await page.screenshot({ path: "dist/git-commit/narrow.png", animations: "disabled" });
@@ -128,7 +128,7 @@ try {
 	const bounds = await confirmation().boundingBox();
 	assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 600 && bounds.y >= 0 && bounds.y + bounds.height <= 680);
 	await page.screenshot({ path: "dist/git-commit/narrow-confirmation.png", animations: "disabled" });
-	await confirmation().getByRole("button", { name: "Cancel", exact: true }).click();
+	await confirmation().getByRole("button", { name: "取消", exact: true }).click();
 	assert.deepEqual(errors, []);
 	console.log("Commit UI: light/dark, Push confirmation/cancel/Escape, pending progress, local/push success, partial failure, draft retention and narrow layout passed.");
 } finally { await browser.close(); }

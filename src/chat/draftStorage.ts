@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { allDraftAttachments, hasDraft, mapDraftAttachments, persistedAttachmentBytes, prepareDraft, sameAttachmentContent, type DraftAttachment, type DraftLimits, type DraftRecord } from "./draftContent";
 
 interface StoredAttachment extends DraftAttachment { contentId?: string }
@@ -35,7 +36,7 @@ export class DraftDatabase {
 	open(): Promise<IDBDatabase> {
 		if (this.opening) return this.opening;
 		this.opening = new Promise<IDBDatabase>((resolve, reject) => {
-			if (!globalThis.indexedDB) { reject(new Error("草稿存储不可用")); return; }
+			if (!globalThis.indexedDB) { reject(new Error(productMessage("runtimeContent:draftStorageIsUnavailable"))); return; }
 			const request = indexedDB.open("skiff-drafts", 2);
 			let blocked = false;
 			request.onupgradeneeded = () => {
@@ -60,7 +61,7 @@ export class DraftDatabase {
 				resolve(request.result);
 			};
 			request.onerror = () => reject(request.error);
-			request.onblocked = () => { blocked = true; reject(new Error("草稿存储被其他窗口占用，请关闭旧窗口后重试")); };
+			request.onblocked = () => { blocked = true; reject(new Error(productMessage("runtimeContent:draftStorageIsBlockedByAnotherWindowClose"))); };
 		}).catch((error) => { this.opening = undefined; throw error; });
 		return this.opening;
 	}

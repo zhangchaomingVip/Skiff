@@ -22,7 +22,7 @@ const reader = page.locator("dialog.prompt-reader");
 const body = reader.locator(".prompt-reader-content");
 const openReader = overview.getByRole("button", { name: "查看完整指令" });
 const shareBar = overview.getByRole("group", { name: "系统提示词分段比例" });
-const segments = shareBar.getByRole("button");
+const segments = shareBar.getByRole("img");
 const rows = overview.locator(".prompt-breakdown-row");
 const sorting = overview.getByRole("group", { name: "段落排序" });
 const sectionNames = (items) => items.evaluateAll((nodes) => nodes.map((node) => node.dataset.section));
@@ -80,10 +80,22 @@ try {
 		assert.match(await overview.locator(".prompt-card-title").innerText(), /共 9 段 · [\d,]+ 字 · 约 [\d.]+K? token/);
 		assert.equal(await rows.first().getAttribute("data-section"), "rules");
 		assert.deepEqual(await sectionNames(segments), await sectionNames(rows));
-		assert.equal(await shareBar.evaluate((node) => node.clientHeight), 8);
-		assert.equal(await segments.last().evaluate((node) => node.offsetWidth), 4);
-		assert.equal(await rows.first().locator(".prompt-share-track > span").evaluate((node) => node.style.width), "100%");
-		assert.equal(await rows.last().locator(".prompt-share-track > span").evaluate((node) => node.offsetWidth), 2);
+		assert.equal(await shareBar.evaluate((node) => node.clientHeight), 6);
+		assert.equal(await overview.locator(".prompt-share-track").count(), 0);
+		const barBox = await shareBar.boundingBox();
+		const headingBox = await overview.locator(".prompt-card-heading").boundingBox();
+		assert.equal(barBox.width, headingBox.width, "The proportion strip spans the full heading width");
+		assert.ok(barBox.y >= headingBox.y + headingBox.height);
+		const totalCharacters = snapshot.sections.reduce((sum, { text }) => sum + [...text].length, 0);
+		for (const section of snapshot.sections) {
+			const sectionSegment = shareBar.locator(`[data-section="${section.name}"]`);
+			const box = await sectionSegment.boundingBox();
+			assert.ok(Math.abs(box.width / barBox.width - [...section.text].length / totalCharacters) < 0.001, "Segment widths reflect actual proportions, including tiny sections");
+			assert.equal(await rows.locator(`:scope[data-section="${section.name}"] .prompt-dot`).evaluate((node) => getComputedStyle(node).backgroundColor),
+				await sectionSegment.evaluate((node) => getComputedStyle(node).backgroundColor));
+		}
+		const valueEdges = await rows.evaluateAll((nodes) => nodes.map((node) => [node.getBoundingClientRect().left, ...[".prompt-breakdown-share", ".prompt-breakdown-size"].map((selector) => node.querySelector(selector).getBoundingClientRect().right)]));
+		assert.ok(valueEdges.every(([left, share, size]) => valueEdges.filter(([column]) => column === left).every(([, otherShare, otherSize]) => share === otherShare && size === otherSize)), "Numeric columns align across rows");
 		assert.match(await rows.first().innerText(), /\d+\.\d%/);
 		assert.match(await rows.last().innerText(), /<0\.1%/);
 		const modelBoxes = await modelFields.evaluateAll((fields) => fields.map(({ offsetLeft, offsetWidth }) => [offsetLeft, offsetWidth]));
@@ -96,17 +108,16 @@ try {
 		console.log(`${theme}: prompt card height ${(await overview.boundingBox()).height.toFixed(1)}px at 1100 × 750`);
 
 
-		const ruleSegment = shareBar.getByRole("button", { name: /行为规则 \(rules\) · [\d,]+ 字 · \d+\.\d%/ });
+		const ruleSegment = shareBar.getByRole("img", { name: /行为规则 \(rules\) · [\d,]+ 字 · \d+\.\d%/ });
 		const ruleRow = rows.filter({ hasText: "行为规则" });
 		const smallSegment = segments.last();
 		await ruleSegment.hover();
 		assert.equal(await ruleRow.getAttribute("data-highlighted"), "true");
 		assert.equal(await ruleSegment.getAttribute("data-dimmed"), null);
 		assert.equal(await smallSegment.getAttribute("data-dimmed"), "true");
-		assert.deepEqual(await ruleRow.evaluate((node) => [
-			getComputedStyle(node.querySelector(".prompt-dot")).backgroundColor,
-			getComputedStyle(node.querySelector(".prompt-share-track > span")).backgroundColor,
-		]), Array(2).fill(await ruleSegment.evaluate((node) => getComputedStyle(node).backgroundColor)));
+		const ruleTooltip = overview.locator(".prompt-share-overview").getByRole("tooltip", { name: /行为规则 \(rules\)/ });
+		await page.waitForFunction(() => [...document.querySelectorAll(".prompt-share-overview [role=tooltip]")].some((node) => node.textContent.includes("行为规则") && getComputedStyle(node).opacity === "1"));
+		assert.match(await ruleTooltip.innerText(), /[\d,]+ 字 · \d+\.\d%/);
 		await ruleRow.hover();
 		assert.equal(await ruleSegment.getAttribute("data-dimmed"), null);
 		assert.equal(await smallSegment.getAttribute("data-dimmed"), "true");
@@ -122,7 +133,9 @@ try {
 		assert.equal(await rows.locator(".prompt-breakdown-number").count(), 0);
 		await ruleSegment.focus();
 		assert.equal(await ruleRow.getAttribute("data-highlighted"), "true");
-		await ruleSegment.click();
+		await ruleSegment.press("Escape");
+		assert.equal(await ruleTooltip.isHidden(), true);
+		await ruleRow.click();
 		assert.equal(await reader.getByRole("button", { name: "行为规则", exact: true }).getAttribute("aria-pressed"), "true");
 		assert.equal(await body.textContent(), snapshot.sections.find(({ name }) => name === "rules").text);
 		await reader.getByRole("button", { name: "复制行为规则" }).click();
@@ -138,7 +151,7 @@ try {
 		await page.screenshot({ path: join(output, `prompt-reader-${theme}.png`), animations: "disabled" });
 		await page.keyboard.press("Escape");
 		await reader.waitFor({ state: "detached" });
-		await page.waitForFunction(() => document.activeElement?.matches('.prompt-share-segment[data-section="rules"]'));
+		await page.waitForFunction(() => document.activeElement?.matches('.prompt-breakdown-row[data-section="rules"]'));
 		await ruleRow.click();
 		assert.equal(await reader.getByRole("button", { name: "行为规则", exact: true }).getAttribute("aria-pressed"), "true");
 		await reader.getByRole("button", { name: "关闭" }).click();

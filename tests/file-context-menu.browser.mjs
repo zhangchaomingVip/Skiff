@@ -51,7 +51,7 @@ try {
 		await row("src").click({ button: "right" });
 		await reveal().click();
 		assert.equal((await page.evaluate(() => window.revealedFiles[1])).path, "src");
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.getByRole("button", { name: "刷新 Git 状态", exact: true }).click();
 		const gitFile = page.getByRole("button", { name: "查看 Diff：src/图片 folder/星空,蓝.png", exact: true });
 		await gitFile.click({ button: "right" });

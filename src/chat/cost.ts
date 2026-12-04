@@ -1,3 +1,4 @@
+import { i18n as uiI18n } from "../i18n/core";
 import type { ChatMessage, Currency, ModelInfo } from "./types";
 import { summarizeUsage } from "./usage";
 
@@ -90,6 +91,6 @@ export function formatCosts(summary?: CostSummary, fractionDigits?: number): str
 }
 
 export function costTooltip(summary?: CostSummary): string {
-	if (summary?.unconfigured) return "未配置单价";
-	return summary && Object.keys(summary.totals).length ? summary.direct ? "由 CLI 直接上报；不同币种分别累计，不做汇率换算" : "按模型单价本地计算；不同币种分别累计，不做汇率换算" : "暂无费用数据";
+	if (summary?.unconfigured) return uiI18n.t("telemetryContent:pricesNotConfigured");
+	return summary && Object.keys(summary.totals).length ? summary.direct ? uiI18n.t("telemetryContent:reportedDirectlyByTheCliCurrenciesAreTotaledSeparately") : uiI18n.t("telemetryContent:calculatedLocallyFromModelPricesCurrenciesAreTotaledSeparately") : uiI18n.t("telemetryContent:noCostData");
 }

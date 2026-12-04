@@ -14,6 +14,8 @@ import type { SettingsEditorHandle } from "./settingsEditor";
 import type { WebSearchControls } from "../chat/webSearch";
 import { WebSearchSettings } from "./WebSearchSettings";
 import { FontSettings } from "./FontSettings";
+import { LanguageSettings } from "./LanguageSettings";
+import { useTranslation } from "../i18n/react";
 import { BrowserSettings } from "./BrowserSettings";
 import { ImageGenerationSettings } from "./ImageGenerationSettings";
 import { VideoGenerationSettings } from "./VideoGenerationSettings";
@@ -38,6 +40,7 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 	/** Lets the shell reopen preferences on the tab the user left. */
 	onCategoryChange?: (category: SettingsCategory) => void;
 }) {
+	const { t } = useTranslation(["settings", "common"]);
 	const [category, setCategoryRaw] = useState(initialCategory);
 	const [navigationHost, setNavigationHost] = useState<HTMLElement | null>(null);
 	const [narrow, setNarrow] = useState(() => window.innerWidth <= 760);
@@ -97,23 +100,23 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 			queueMicrotask(() => document.querySelector<HTMLElement>(".settings-trigger")?.focus());
 		};
 	}, []);
-	const noteLabel = (id: string) => settingsCategories.find((item) => item.id === id)?.label;
+	const noteLabel = (id: string) => { const item = settingsCategories.find((item) => item.id === id); return item ? t(item.labelKey) : id; };
 	const section = settingsSectionFor(category);
 	const connectionUsage = Object.fromEntries(providers.relays.map((relay) => [relay.id, [
-		...(images.config?.services.filter((service) => service.relayId === relay.id).map((service) => `图片：${service.name}`) ?? []),
-		...(videos.config?.services.filter((service) => service.relayId === relay.id).map((service) => `视频：${service.name}`) ?? []),
+		...(images.config?.services.filter((service) => service.relayId === relay.id).map((service) => t("imageService", { name: service.name })) ?? []),
+		...(videos.config?.services.filter((service) => service.relayId === relay.id).map((service) => t("videoService", { name: service.name })) ?? []),
 	]]));
-	const navigation = <nav className="settings-nav" aria-label="设置分类"><Button className="settings-back" variant="ghost" onClick={close} disabled={pending}><Icon name="arrowLeft" size={16} />返回工作区</Button><h1 className="settings-nav-title" id="settings-title">设置</h1>{([
-				["通用", ["appearance", "chat"]],
-				["模型与能力", ["harness", "providers", "websearch", "images"]],
-				["数据", ["statistics", "archives"]],
+	const navigation = <nav className="settings-nav" aria-label={t("navigation")}><Button className="settings-back" variant="ghost" onClick={close} disabled={pending}><Icon name="arrowLeft" size={16} />{t("back")}</Button><h1 className="settings-nav-title" id="settings-title">{t("common:settings")}</h1>{([
+				["general", ["appearance", "chat"]],
+				["capabilities", ["harness", "providers", "websearch", "images"]],
+				["data", ["statistics", "archives"]],
 				// An untitled trailing group: one entry needs no heading of its own.
 				["", ["about"]],
-			] as const).map(([group, ids]) => <div className="settings-nav-group" key={group}>{group && <span>{group}</span>}{settingsCategories.filter(({ id }) => (ids as readonly string[]).includes(id)).map(({ id, label, icon }) => {
+			] as const).map(([group, ids]) => <div className="settings-nav-group" key={group}>{group && <span>{t(`groups.${group}`)}</span>}{settingsCategories.filter(({ id }) => (ids as readonly string[]).includes(id)).map(({ id, labelKey, icon }) => {
 				const parent = settingsSectionFor(id);
 				const active = category === id || !!parent && parent === section;
 				const destination = active ? category : parent?.categories.find((child) => !restrictions[child]) ?? id;
-				return <Button key={id} variant="ghost" aria-pressed={active} disabled={navigationLocked || !!restrictions[destination]} title={navigationLocked ? "请先返回列表或等待保存完成" : restrictions[destination]} onClick={() => switchCategory(destination)}><Icon name={icon} size={16} />{parent?.label ?? label}</Button>;
+				return <Button key={id} variant="ghost" aria-pressed={active} disabled={navigationLocked || !!restrictions[destination]} title={navigationLocked ? t("locked") : restrictions[destination]} onClick={() => switchCategory(destination)}><Icon name={icon} size={16} />{t(parent?.labelKey ?? labelKey)}</Button>;
 			})}</div>)}
 			</nav>;
 	return <div className="settings-workspace" aria-labelledby="settings-title" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); escape(); } }}>
@@ -122,58 +125,59 @@ export function SettingsWorkspace({ initialCategory, restrictions, deferred, pro
 
 			<div className={`settings-content${section ? " settings-with-subpages" : ""}`}>
 				{section && <header className="settings-section-header">
-					<h2>{section.label}</h2>
-					<div className="ui-segmented settings-subpages" role="group" aria-label={section.label}>
+					<h2>{t(section.labelKey)}</h2>
+					<div className="ui-segmented settings-subpages" role="group" aria-label={t(section.labelKey)}>
 						{section.categories.map((id) => <Button key={id} variant="ghost" size="compact" aria-pressed={category === id} disabled={navigationLocked || !!restrictions[id]} title={restrictions[id]} onClick={() => switchCategory(id)}>{noteLabel(id)}</Button>)}
 					</div>
 				</header>}
 				{category === "statistics" && <SessionStatistics {...statistics} />}
 				{category === "images" && <ImageGenerationSettings images={images} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
 				{category === "videos" && <VideoGenerationSettings videos={videos} relays={providers.relays} ref={editor} onLockChange={updateInteraction} />}
-				{category === "appearance" && <section className="settings-page" aria-labelledby="appearance-title"><h2 id="appearance-title">外观</h2>
+				{category === "appearance" && <section className="settings-page settings-appearance" aria-labelledby="appearance-title"><h2 id="appearance-title">{t("categories.appearance")}</h2>
+					<LanguageSettings />
 					<div className="settings-group">
 						<div className="settings-row">
-							<div className="settings-row-text"><span className="settings-row-title">主题模式</span></div>
-							<SegmentedControl label="应用主题" value={theme} onChange={(value) => setThemePreference(value)} options={[{ value: "system", label: "跟随系统" }, { value: "light", label: "浅色" }, { value: "dark", label: "深色" }]} />
+							<div className="settings-row-text"><span className="settings-row-title">{t("appearance.theme")}</span></div>
+							<SegmentedControl label={t("appearance.appTheme")} value={theme} onChange={(value) => setThemePreference(value)} options={[{ value: "system", label: t("appearance.system") }, { value: "light", label: t("appearance.light") }, { value: "dark", label: t("appearance.dark") }]} />
 						</div>
 						<div className="settings-row is-stacked">
-							<div className="settings-row-text"><span className="settings-row-title">主题色</span></div>
-							<div className="settings-swatches" role="group" aria-label="浅色配色">{themeColors.map(({ value, label }) => <Button key={value} variant="setting" className="settings-theme-color" data-theme-color-option={value} aria-pressed={themeColor === value} onClick={() => setThemeColor(value)}>
-								<span className="settings-swatch-art" aria-hidden="true">{themeColor === value && <span className="settings-swatch-check"><Icon name="check" size={12} /></span>}</span><span className="settings-swatch-label">{label}</span>
+							<div className="settings-row-text"><span className="settings-row-title">{t("appearance.color")}</span></div>
+							<div className="settings-swatches" role="group" aria-label={t("appearance.lightColors")}>{themeColors.map(({ value }) => <Button key={value} variant="setting" className="settings-theme-color" data-theme-color-option={value} aria-pressed={themeColor === value} onClick={() => setThemeColor(value)}>
+								<span className="settings-swatch-art" aria-hidden="true">{themeColor === value && <span className="settings-swatch-check"><Icon name="check" size={12} /></span>}</span><span className="settings-swatch-label">{t(`appearance.colors.${value}`)}</span>
 							</Button>)}</div>
 						</div>
 					</div>
 					{/* The stars belong to the dark backdrop, so both live in one card. */}
 					<div className="settings-group">
 						<div className="settings-row is-stacked">
-							<div className="settings-row-text"><span className="settings-row-title">深色背景</span>{!darkActive && <span className="settings-row-hint">仅在深色模式下生效。</span>}</div>
-							<div className="settings-swatches" role="group" aria-label="深色背景">{darkThemeColors.map(({ value, label }) => <Button key={value} variant="setting" className="settings-theme-color" data-dark-theme-color-option={value} aria-pressed={darkThemeColor === value} onClick={() => setDarkThemeColor(value)}>
-								<span className="settings-swatch-art" aria-hidden="true">{darkThemeColor === value && <span className="settings-swatch-check"><Icon name="check" size={12} /></span>}</span><span className="settings-swatch-label">{label}</span>
+							<div className="settings-row-text"><span className="settings-row-title">{t("appearance.darkBackground")}</span>{!darkActive && <span className="settings-row-hint">{t("appearance.darkOnly")}</span>}</div>
+							<div className="settings-swatches" role="group" aria-label={t("appearance.darkBackground")}>{darkThemeColors.map(({ value }) => <Button key={value} variant="setting" className="settings-theme-color" data-dark-theme-color-option={value} aria-pressed={darkThemeColor === value} onClick={() => setDarkThemeColor(value)}>
+								<span className="settings-swatch-art" aria-hidden="true">{darkThemeColor === value && <span className="settings-swatch-check"><Icon name="check" size={12} /></span>}</span><span className="settings-swatch-label">{t(`appearance.colors.${value}`)}</span>
 							</Button>)}</div>
 						</div>
 						<div className="settings-row">
-							<div className="settings-row-text"><label className="settings-row-title" htmlFor="settings-theme-stars">显示星星</label></div>
+							<div className="settings-row-text"><label className="settings-row-title" htmlFor="settings-theme-stars">{t("appearance.stars")}</label></div>
 							<label className="switch"><input id="settings-theme-stars" type="checkbox" checked={themeStars} onChange={(event) => setThemeStars(event.target.checked)} /><span className="slider" /></label>
 						</div>
 					</div>
 					<FontSettings />
 				</section>}
-				{category === "websearch" && <section className="settings-page web-browser-settings" aria-labelledby="web-browser-title"><h2 id="web-browser-title">联网与浏览器</h2><WebSearchSettings search={search} /><fieldset className="settings-config" disabled={!!restrictions.websearch}><BrowserSettings onSaved={onBrowserSaved} /></fieldset></section>}
-				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">对话</h2><p className="muted">提示词和标题模型仅用于 pi 对话。Codex 使用自己的配置目录与指令。</p><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
+				{category === "websearch" && <section className="settings-page web-browser-settings" aria-labelledby="web-browser-title"><h2 id="web-browser-title">{t("categories.websearch")}</h2><WebSearchSettings search={search} /><fieldset className="settings-config" disabled={!!restrictions.websearch}><BrowserSettings onSaved={onBrowserSaved} /></fieldset></section>}
+				{category === "chat" && <section className="settings-page" aria-labelledby="chat-settings-title"><h2 id="chat-settings-title">{t("categories.chat")}</h2><p className="muted">{t("piOnly")}</p><PromptSettings {...prompt} /><TitleModelSettings onManage={() => setCategory("providers")} /></section>}
 				{category === "harness" && <HarnessSettings ref={editor} onLockChange={updateInteraction} onManageProviders={() => switchCategory("providers")} />}
-				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>重新读取配置</Button>}</>}
+				{category === "providers" && <><fieldset className="settings-config" disabled={!!restrictions.providers}><ProvidersSettingsContent {...providers} connectionUsage={connectionUsage} ref={editor} onLockChange={updateInteraction} /></fieldset>{providers.configError && !locked && <Button disabled={!!restrictions.providers} onClick={onRetryModels}>{t("reload")}</Button>}</>}
 				{category === "about" && <AboutSettings />}
-				{category === "archives" && <section className="settings-page" aria-labelledby="archives-title"><h2 id="archives-title">已归档对话</h2><ArchivedSessions {...archives} busy={archives.busy || !!restrictions.archives} /></section>}
-				{Object.entries(restrictions).map(([id, reason]) => reason && <p className="settings-restriction" key={id}>{noteLabel(id)}：{reason}</p>)}
-				{Object.entries(deferred).map(([id, reason]) => reason && !(restrictions as Record<string, string | undefined>)[id] && <p className="settings-deferred" key={id}>{noteLabel(id)}：{reason}</p>)}
+				{category === "archives" && <section className="settings-page" aria-labelledby="archives-title"><h2 id="archives-title">{t("categories.archives")}</h2><ArchivedSessions {...archives} busy={archives.busy || !!restrictions.archives} /></section>}
+				{Object.entries(restrictions).map(([id, reason]) => reason && <p className="settings-restriction" key={id}>{t("common:note", { label: noteLabel(id), message: reason })}</p>)}
+				{Object.entries(deferred).map(([id, reason]) => reason && !(restrictions as Record<string, string | undefined>)[id] && <p className="settings-deferred" key={id}>{t("common:note", { label: noteLabel(id), message: reason })}</p>)}
 			</div>
 		</div>
 		{switchTarget && <Dialog className="project-dialog" aria-labelledby="settings-discard-title" initialFocus={switchCancel} onClose={() => setSwitchTarget(undefined)}>
-			<div className="dialog-heading"><h2 id="settings-discard-title">放弃更改并切换？</h2></div>
-			<p>当前设置有未保存的更改，切换分类将放弃这些更改。</p>
+			<div className="dialog-heading"><h2 id="settings-discard-title">{t("discardTitle")}</h2></div>
+			<p>{t("discardDescription")}</p>
 			<div className="dialog-actions">
-				<Button ref={switchCancel} variant="secondary" onClick={() => setSwitchTarget(undefined)}>继续编辑</Button>
-				<Button variant="primary" onClick={() => { setCategory(switchTarget); setSwitchTarget(undefined); }}>放弃更改并切换</Button>
+				<Button ref={switchCancel} variant="secondary" onClick={() => setSwitchTarget(undefined)}>{t("keepEditing")}</Button>
+				<Button variant="primary" onClick={() => { setCategory(switchTarget); setSwitchTarget(undefined); }}>{t("discard")}</Button>
 			</div>
 		</Dialog>}
 	</div>;

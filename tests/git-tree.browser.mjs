@@ -11,13 +11,13 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
 const openHistory = async () => {
 	await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).waitFor();
-	if (!await page.getByRole("tab", { name: "Git Tree", exact: true }).isVisible()) await tool("文件").click();
-	await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+	if (!await page.getByRole("tab", { name: "提交历史", exact: true }).isVisible()) await tool("文件").click();
+	await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 };
 const tool = (name) => page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name, exact: true });
-const update = () => page.getByRole("button", { name: "Update Project", exact: true });
+const update = () => page.getByRole("button", { name: "更新项目", exact: true });
 const assertUpdateLocation = async (selector) => {
-	await page.locator(selector).getByRole("button", { name: "Update Project", exact: true }).waitFor();
+	await page.locator(selector).getByRole("button", { name: "更新项目", exact: true }).waitFor();
 	assert.equal(await update().count(), 1);
 };
 try {
@@ -47,8 +47,8 @@ try {
 		const reads = await page.evaluate(() => window.skiffPreview.commands.filter((item) => ["get_project_git_history", "get_project_git_commit"].includes(item.command)).length);
 		await page.locator(".commit-log-list, .commit-details").evaluateAll((elements) => elements.forEach((element) => { element.dataset.retained = "yes"; }));
 		await page.getByRole("textbox", { name: "搜索已加载提交" }).fill("主题");
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
-		await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
+		await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 		await page.locator(".commit-metadata h2").waitFor();
 		assert.equal(await page.getByRole("textbox", { name: "搜索已加载提交" }).inputValue(), "主题");
 		assert.equal(await page.locator(".commit-log-list, .commit-details").evaluateAll((elements) => elements.every((element) => element.dataset.retained === "yes")), true);
@@ -76,7 +76,7 @@ try {
 		await page.waitForFunction(() => document.querySelector(".git-tree-scope")?.textContent.includes("aiagent"));
 		assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("skiff.workspace.v1")).activeId), chat);
 		await page.getByRole("tab", { name: "文件", exact: true }).click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.getByRole("textbox", { name: "提交信息", exact: true }).waitFor();
 		await openHistory();
 		await page.locator(".commit-metadata h2").waitFor();

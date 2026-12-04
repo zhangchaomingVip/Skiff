@@ -1,6 +1,9 @@
+import { i18n } from "../i18n/core";
 import type { ModelInfo } from "./types";
 
-export const pickerModelName = (model: ModelInfo) => model.alias || model.modelId || model.name || model.id;
+export const pickerModelName = (model: ModelInfo) => model.engine === "claude" && model.id === "" && !model.alias
+	? i18n.t("runtimeContent:followClaudeConfiguration")
+	: model.alias || model.modelId || model.name || model.id;
 
 /** UI-only shortening: keep wire IDs and user aliases intact. */
 export function modelChipName(model: ModelInfo): string {
@@ -16,6 +19,7 @@ export const modelFavoriteKey = (model: ModelInfo) => model.engine && model.engi
 const providerKey = (model: ModelInfo) => model.relayId ?? model.provider;
 
 export const FAVORITES_GROUP_KEY = "quick-favorites";
+export const OTHER_MODEL_FAMILY = "other";
 
 const matchesQuery = (model: ModelInfo, needle: string) => !needle || [model.id, model.name, model.alias, model.provider, model.providerName].join(" ").toLocaleLowerCase().includes(needle);
 
@@ -41,7 +45,7 @@ export function modelFamily(model: ModelInfo): string {
 	for (const [pattern, name] of [[/deepseek/, "DeepSeek"], [/kimi|moonshot/, "Kimi"], [/glm|zhipu/, "GLM"], [/qwen/, "Qwen"], [/gpt|(?:^|[\s/])o[134](?:\b|-)/, "GPT"], [/claude/, "Claude"], [/gemini/, "Gemini"], [/llama/, "Llama"], [/grok/, "Grok"]] as const) {
 		if (pattern.test(identity)) return name;
 	}
-	return "其他";
+	return OTHER_MODEL_FAMILY;
 }
 
 export function catalogGroups(models: ModelInfo[], query: string) {
@@ -66,7 +70,7 @@ export function quickPickerGroups(models: ModelInfo[], current: ModelInfo | unde
 	const favorite = (model: ModelInfo) => favorites.includes(modelFavoriteKey(model));
 	const groups: { key: string; name: string; models: ModelInfo[] }[] = [];
 	const outside = models.filter((model) => favorite(model) && providerKey(model) !== active);
-	if (outside.length) groups.push({ key: FAVORITES_GROUP_KEY, name: "收藏", models: outside });
+	if (outside.length) groups.push({ key: FAVORITES_GROUP_KEY, name: i18n.t("flow:favorites"), models: outside });
 	const inside = models.filter((model) => active !== undefined && providerKey(model) === active);
 	if (current && !inside.some((model) => modelFavoriteKey(model) === modelFavoriteKey(current))) inside.unshift(current);
 	return [...groups, ...pickerGroups(inside, "")];

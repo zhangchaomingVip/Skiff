@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
@@ -30,6 +31,7 @@ export function GenerationPicker({ id, label, icon, prefix, value, options, disa
 	placeholder: string;
 	onChange: (value: string) => void;
 }) {
+	const { t } = useTranslation("media");
 	const [open, setOpen] = useState(false);
 	// A mouse-opened menu moves focus for keyboard continuity but must not paint the keyboard ring.
 	const [pointer, setPointer] = useState(false);
@@ -53,13 +55,13 @@ export function GenerationPicker({ id, label, icon, prefix, value, options, disa
 		items[next]?.focus();
 	};
 	return <div className="generation-picker">
-		<button type="button" id={id} ref={trigger} className="generation-picker-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={current ? `${label}：${current.display ?? current.label}` : label} onClick={(event) => { setPointer(event.detail > 0); setOpen((value) => !value); }} onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setPointer(false); if (!open && !disabled) setOpen(true); } }}>
+		<button type="button" id={id} ref={trigger} className="generation-picker-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={current ? t("picker.current", { label, value: current.display ?? current.label }) : label} onClick={(event) => { setPointer(event.detail > 0); setOpen((value) => !value); }} onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setPointer(false); if (!open && !disabled) setOpen(true); } }}>
 			{icon && <Icon name={icon} size={13} />}
 			{prefix && <span className="generation-picker-prefix" aria-hidden="true">{prefix}</span>}
 			<span className="generation-picker-value">{current ? current.display ?? current.label : placeholder}</span>
 			<span className="chev-caret" aria-hidden="true"><Icon name="chevron" size={11} /></span>
 		</button>
-		{open && createPortal(<Popover anchor={trigger} className="generation-picker-menu" aria-label={`选择${label}`} onClose={() => setOpen(false)} onKeyDown={navigate}>
+		{open && createPortal(<Popover anchor={trigger} className="generation-picker-menu" aria-label={t("picker.choose", { label })} onClose={() => setOpen(false)} onKeyDown={navigate}>
 			{!grouped && <p className="generation-picker-title">{label}</p>}
 			<div className="generation-picker-options" role="listbox" aria-label={label} ref={list} data-pointer={pointer || undefined} onKeyDown={() => setPointer(false)}>
 				{options.map((option, index) => {
@@ -78,15 +80,15 @@ export function GenerationPicker({ id, label, icon, prefix, value, options, disa
 /** Service and model travel together through one picker. */
 export const modelKey = (serviceId: string, modelId: string) => `${serviceId}\u0000${modelId}`;
 export const splitModelKey = (value: string) => value.split("\u0000") as [string, string];
-/** The canvas new work lands in, named only inside a canvas route; home has no target until it sends. */
-export function canvasTarget(studio: GenerationStudio) {
-	if (studio.view !== "canvas") return undefined;
-	return studio.canvases.find((canvas) => canvas.id === studio.canvasId)?.name ?? "早期作品";
+/** Whether this composer continues a conversation; home creates one only on submit. */
+export function hasCanvasTarget(studio: GenerationStudio) {
+	return studio.view === "canvas";
 }
 
 /** The composer's single entry for a reference: upload from disk or reuse a past work.
  *  Drag and paste still work; this only makes the option discoverable. */
 export function ReferenceAddMenu({ label, onUpload, onHistory }: { label: string; onUpload: () => void; onHistory?: () => void }) {
+	const { t } = useTranslation("media");
 	const [open, setOpen] = useState(false);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const list = useRef<HTMLDivElement>(null);
@@ -96,8 +98,8 @@ export function ReferenceAddMenu({ label, onUpload, onHistory }: { label: string
 		<button type="button" ref={trigger} className="generation-picker-trigger generation-reference-add-trigger" aria-label={label} title={label} aria-haspopup={onHistory ? "menu" : undefined} aria-expanded={onHistory ? open : undefined} onClick={() => { if (onHistory) setOpen((value) => !value); else onUpload(); }}><Icon name="plus" size={15} /></button>
 		{open && onHistory && createPortal(<Popover anchor={trigger} className="generation-picker-menu" role="menu" aria-label={label} onClose={() => setOpen(false)}>
 			<div className="generation-picker-options" ref={list}>
-				<button type="button" role="menuitem" className="generation-picker-option" onClick={() => pick(onUpload)}><span className="generation-picker-check" aria-hidden="true"><Icon name="upload" size={14} /></span><span className="generation-picker-copy"><strong>上传本地图片</strong><small>也可以直接拖入或粘贴</small></span></button>
-				<button type="button" role="menuitem" className="generation-picker-option" onClick={() => pick(onHistory)}><span className="generation-picker-check" aria-hidden="true"><Icon name="clock" size={14} /></span><span className="generation-picker-copy"><strong>从历史作品中选</strong><small>用生成过的图片做参考</small></span></button>
+				<button type="button" role="menuitem" className="generation-picker-option" onClick={() => pick(onUpload)}><span className="generation-picker-check" aria-hidden="true"><Icon name="upload" size={14} /></span><span className="generation-picker-copy"><strong>{t("picker.upload")}</strong><small>{t("picker.dropHint")}</small></span></button>
+				<button type="button" role="menuitem" className="generation-picker-option" onClick={() => pick(onHistory)}><span className="generation-picker-check" aria-hidden="true"><Icon name="clock" size={14} /></span><span className="generation-picker-copy"><strong>{t("picker.history")}</strong><small>{t("picker.historyHint")}</small></span></button>
 			</div>
 		</Popover>, trigger.current?.closest("dialog") ?? document.body)}
 	</div>;
@@ -105,7 +107,7 @@ export function ReferenceAddMenu({ label, onUpload, onHistory }: { label: string
 
 /** One entry per model across services. A model id offered by two services names its
  *  service on the closed chip, so the toolbar never shows two identical choices. */
-export function modelOptions(services: Array<{ id: string; name: string; configured: boolean; connectionError?: string | null; models: Array<{ id: string }> }>) {
+export function modelOptions(services: Array<{ id: string; name: string; configured: boolean; connectionError?: string | null; models: Array<{ id: string }> }>, missingKey: string) {
 	const seen = new Map<string, number>();
 	for (const service of services) for (const model of service.models) seen.set(model.id, (seen.get(model.id) ?? 0) + 1);
 	return services.flatMap((service) => service.models.map((model) => ({
@@ -113,6 +115,6 @@ export function modelOptions(services: Array<{ id: string; name: string; configu
 		label: model.id,
 		group: service.name,
 		display: (seen.get(model.id) ?? 0) > 1 ? `${model.id} · ${service.name}` : undefined,
-		hint: service.configured ? undefined : service.connectionError ?? "未配置密钥",
+		hint: service.configured ? undefined : service.connectionError ?? missingKey,
 	})));
 }

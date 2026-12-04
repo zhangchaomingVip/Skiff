@@ -1,3 +1,4 @@
+import { i18n as uiI18n } from "../i18n/core";
 import type { VoyageActivity, VoyagePhase } from "./sailing";
 import type { ToolStatus, VoyageTool } from "./voyageTimeline";
 
@@ -45,9 +46,9 @@ export function companionPose({ streaming, phase, activity, ratio, activeTools, 
 }
 
 export const POSE_MOOD: Record<CompanionPose, string> = {
-	idle: "待机 · 顺风巡航",
-	happy: "开心 · 顺风巡航",
-	eat: "专注 · 吞噬数据",
-	sleep: "打盹 · 等待响应",
-	angry: "生气 · 急需补给",
+	get idle() { return uiI18n.t("runtimeContent:idleSmoothSailing"); },
+	get happy() { return uiI18n.t("runtimeContent:happySmoothSailing"); },
+	get eat() { return uiI18n.t("runtimeContent:focusedProcessingData"); },
+	get sleep() { return uiI18n.t("runtimeContent:nappingWaitingForAResponse"); },
+	get angry() { return uiI18n.t("runtimeContent:angryNeedsSupplies"); },
 };

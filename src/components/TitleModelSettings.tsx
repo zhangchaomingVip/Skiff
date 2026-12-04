@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import { useState } from "react";
 import { useModelContext } from "../chat/modelContext";
 import { useModelFavorites } from "../chat/useModelFavorites";
@@ -21,6 +22,7 @@ const matchesRef = (model: ModelInfo, ref: TitleModelRef | undefined) =>
 
 /** Primary and backup models for AI conversation titles; saved per selection. */
 export function TitleModelSettings({ onManage }: { onManage: () => void }) {
+	const { t } = useTranslation("preferences");
 	const { models } = useModelContext();
 	const { favorites, toggleFavorite } = useModelFavorites();
 	const [selection, setSelection] = useState(loadTitleModelSelection);
@@ -43,22 +45,22 @@ export function TitleModelSettings({ onManage }: { onManage: () => void }) {
 		return <div className="settings-row">
 			<div className="settings-row-text"><span className="settings-row-title">{label}</span><span className="settings-row-hint">{hint}</span></div>
 			<div className={`title-model-actions${model ? " has-value" : ""}`}>
-				<Button variant="ghost" className="title-model-trigger" aria-label={`选择${label}`} title={modelName} disabled={!catalog.length} onClick={() => setPicking(slot)}>
-					<span className="title-model-name">{modelName ?? (catalog.length ? "未设置" : "暂无可用模型")}</span>
+				<Button variant="ghost" className="title-model-trigger" aria-label={t("titleModel.choose", { label })} title={modelName} disabled={!catalog.length} onClick={() => setPicking(slot)}>
+					<span className="title-model-name">{modelName ?? (catalog.length ? t("titleModel.unset") : t("titleModel.noModels"))}</span>
 				</Button>
-				{model && <IconButton variant="ghost" size="compact" className="title-model-clear" aria-label={`清除${label}`} title="不用于标题生成" onClick={() => clear(slot)}><Icon name="close" size={12} /></IconButton>}
+				{model && <IconButton variant="ghost" size="compact" className="title-model-clear" aria-label={t("titleModel.clear", { label })} title={t("titleModel.exclude")} onClick={() => clear(slot)}><Icon name="close" size={12} /></IconButton>}
 			</div>
 		</div>;
 	};
 	const fallback = catalog.find((item) => matchesRef(item, selection.fallback));
 	return <section className="settings-group title-model-settings" aria-labelledby="title-generation-heading">
-		<div className="settings-row"><h3 id="title-generation-heading" className="settings-row-title">自动生成标题</h3></div>
-		{row("primary", "标题模型", "新对话首轮回复后生成标题；未设置时使用首条消息。")}
+		<div className="settings-row"><h3 id="title-generation-heading" className="settings-row-title">{t("titleModel.automatic")}</h3></div>
+		{row("primary", t("titleModel.primary"), t("titleModel.primaryHint"))}
 		<details className="settings-disclosure title-model-backup">
-			<summary className="process-disclosure"><DisclosureLabel status={fallback ? pickerModelName(fallback) : selection.fallback ? "模型不可用" : "未设置"}>备用标题模型</DisclosureLabel></summary>
-			{row("fallback", "备用标题模型", "标题模型不可用或生成失败时使用。")}
+			<summary className="process-disclosure"><DisclosureLabel status={fallback ? pickerModelName(fallback) : selection.fallback ? t("titleModel.unavailable") : t("titleModel.unset")}>{t("titleModel.fallback")}</DisclosureLabel></summary>
+			{row("fallback", t("titleModel.fallback"), t("titleModel.fallbackHint"))}
 		</details>
-		{picking && <Dialog className="model-catalog-dialog" aria-label="选择标题模型" onClose={() => setPicking(undefined)}>
+		{picking && <Dialog className="model-catalog-dialog" aria-label={t("titleModel.dialog")} onClose={() => setPicking(undefined)}>
 			<ModelPicker
 				models={catalog}
 				current={catalog.find((item) => matchesRef(item, selection[picking]))}

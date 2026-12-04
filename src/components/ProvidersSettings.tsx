@@ -1,5 +1,8 @@
+import { renderMessage } from "../i18n/message";
+import { useConnectionText, connectionMessage as message, type ConnectionText, type ConnectionMessage } from "../i18n/connectionMessages";
+import { formatLocale } from "../i18n/format";
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { latestSettingsTest, settingsTestSummary, sortSettingsProviders, providerBatchImpact, PROVIDER_GROUPS, type BatchOperation, type RelayBatchPreview } from "../chat/settingsManagement";
 import { useSettingsMetadata } from "../chat/useSettingsMetadata";
 import { ProviderBatchDialog } from "./ProviderBatchDialog";
@@ -13,7 +16,7 @@ import { filterPresets, hostOf, matchPreset, PRESET_KINDS, type ProviderPreset }
 import { fetchPublicCatalog } from "../rpc/pricingPage";
 import { formatContextWindow } from "../chat/modelOffers";
 import { blankModel, blankRelay, maskKey, RELAY_PROTOCOLS, validateModels, type ModelSpec, type RelayProtocol, type ProviderModel, providerModel, type RelaySpec, type TestResult } from "../chat/useProviders";
-import { filterSettingsProviders, providerSourceLabel, settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../chat/settingsModels";
+import { filterSettingsProviders, providerSourceKind, settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../chat/settingsModels";
 import type { SettingsLocation } from "./settingsNavigation";
 import { DisclosureLabel } from "./Disclosure";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -59,12 +62,12 @@ function ProviderEditorSection({ id, title, status, open, onToggle, children }: 
 }
 
 type ProviderSourceTabId = "all" | "official" | "custom" | "local";
-type ProviderSourceTab = { id: ProviderSourceTabId; label: string; sources?: readonly string[] };
+type ProviderSourceTab = { id: ProviderSourceTabId; labelKey: "provider.all" | "source.vendor" | "source.custom" | "source.local"; sources?: readonly string[] };
 const PROVIDER_SOURCE_TABS: readonly ProviderSourceTab[] = [
-	{ id: "all", label: "全部", sources: undefined },
-	{ id: "official", label: "官方直连", sources: [PROVIDER_GROUPS[0]] },
-	{ id: "custom", label: "自定义", sources: [PROVIDER_GROUPS[1], PROVIDER_GROUPS[3]] },
-	{ id: "local", label: "本机", sources: [PROVIDER_GROUPS[2]] },
+	{ id: "all", labelKey: "provider.all", sources: undefined },
+	{ id: "official", labelKey: "source.vendor", sources: [PROVIDER_GROUPS[0]] },
+	{ id: "custom", labelKey: "source.custom", sources: [PROVIDER_GROUPS[1], PROVIDER_GROUPS[3]] },
+	{ id: "local", labelKey: "source.local", sources: [PROVIDER_GROUPS[2]] },
 ];
 
 /**
@@ -92,6 +95,15 @@ export type ProvidersSettingsProps = {
 };
 
 export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, ProvidersSettingsProps>(function ProvidersSettingsContent({ relays, connectionUsage = {}, usdCnyRate, configError, onPreviewBatch, onBatch, onSaveRelay, onDeleteRelay, onSetRelayEnabled, onTest, onCancelTest, onDiscover, focusLocation, onLockChange }, ref) {
+	const { t, i18n, renderText } = useConnectionText();
+	const language = i18n.resolvedLanguage === "en" ? "en" : "zh-CN";
+	const locale = formatLocale(language);
+	const joinNames = (names: string[]) => names.join(language === "en" ? ", " : "、");
+	const presetName = (preset: ProviderPreset, lng?: "en" | "zh-CN") => {
+		const id = preset.id;
+		return id === "kimi" || id === "kimi-global" || id === "glm" || id === "bailian" || id === "siliconflow" || id === "modelscope" ? t(`presetNames.${id}`, { lng }) : preset.name;
+	};
+	const presetSearchNames = (preset: ProviderPreset) => `${presetName(preset, "en")} ${presetName(preset, "zh-CN")}`;
 	const [syncingPrices, setSyncingPrices] = useState(false);
 	const [query, setQuery] = useState("");
 	const [listQuery, setListQuery] = useState("");
@@ -109,13 +121,13 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 	const completedTests = useRef(new Set<string>());
 	const matchedRelays = filterSettingsProviders(relays, listQuery);
 	const currentSourceTab = PROVIDER_SOURCE_TABS.find((tab) => tab.id === sourceFilter)!;
-	const sourceRelays = matchedRelays.filter((relay) => !currentSourceTab.sources || currentSourceTab.sources.includes(providerSourceLabel(relay.baseUrl)));
+	const sourceRelays = matchedRelays.filter((relay) => !currentSourceTab.sources || currentSourceTab.sources.includes(providerSourceKind(relay.baseUrl)));
 	const shownRelays = sortSettingsProviders(sourceRelays.filter((relay) => statusFilter === "all" || relay.enabled === (statusFilter === "enabled")), "config", metadata.usage, true);
 	const hasActiveProviderFilters = !!listQuery.trim() || statusFilter !== "all";
-	const [notice, setNotice] = useState<string>();
+	const [notice, setNotice] = useState<ConnectionText>();
 	const [reveal, setReveal] = useState(false);
 	const [rowTestingRelayId, setRowTestingRelayId] = useState<string>();
-	const [rowTestErrors, setRowTestErrors] = useState<Record<string, string>>({});
+	const [rowTestErrors, setRowTestErrors] = useState<Record<string, ConnectionText>>({});
 	const [rowTestResults, setRowTestResults] = useState<Record<string, TestResult>>({});
 	const rowTestRequest = useRef<string>();
 	const [copyStatus, setCopyStatus] = useState<{ relayId: string; state: "copied" | "failed" }>();
@@ -124,15 +136,15 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 	const [editingModelIndex, setEditingModelIndex] = useState<number | null>(null);
 	const editingModel = editingModelIndex === null ? undefined : providerModels[editingModelIndex];
 	const openModelConfig = (index: number) => setEditingModelIndex(index);
-	const [priceSyncNotice, setPriceSyncNotice] = useState<string>();
+	const [priceSyncNotice, setPriceSyncNotice] = useState<{ matched: number; missing: number; stale: boolean }>();
 	const originalEditorState = useRef<string>();
 	const [discoveringModels, setDiscoveringModels] = useState(false);
-	const [modelListNotice, setModelListNotice] = useState<string>();
+	const [modelListNotice, setModelListNotice] = useState<ConnectionText>();
 	const [testing, setTesting] = useState(false);
 	const [probingEndpoint, setProbingEndpoint] = useState(false);
 	const [endpointResult, setEndpointResult] = useState<TestResult>();
 	const endpointProbeRequest = useRef(0);
-	const [connectionTestError, setConnectionTestError] = useState<string>();
+	const [connectionTestError, setConnectionTestError] = useState<ConnectionText>();
 	const [testResults, setTestResults] = useState<(TestResult & { modelId: string })[]>([]);
 	const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[]>([]);
 	const testModels = useMemo(() => discoveredModels.map((model) => model.id), [discoveredModels]);
@@ -171,7 +183,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		setCompletedTestModels([]); setTestStopped(false);
 		setRunningTestModels([]); setStoppedTestModels([]);
 	};
-	const { draft, dirty, setDraft, pending, setPending, error, setError, removing, setRemoving, contentRef, closeDraft, mutate, rememberEditorTrigger } = useSettingsEditor<Draft>({ ref, onLockChange, onClose: resetConnectionTest, isDirty: (current) => current.kind === "relay" && providerEditorSnapshot(current.relay, providerModels) !== originalEditorState.current });
+	const { draft, dirty, setDraft, pending, setPending, error, setError, removing, setRemoving, contentRef, closeDraft, mutate, rememberEditorTrigger } = useSettingsEditor<Draft, ConnectionMessage>({ ref, onLockChange, onClose: resetConnectionTest, isDirty: (current) => current.kind === "relay" && providerEditorSnapshot(current.relay, providerModels) !== originalEditorState.current });
 	useSettingsListFocus(contentRef, !!draft);
 	// Sync feedback belongs to the provider being edited; drop it when switching.
 	const editingRelayId = draft?.kind === "relay" ? draft.relay.id : "";
@@ -240,7 +252,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			setDraft({ kind: "relay", relay: { ...relay }, isNew: false, preset: preset ?? matchPreset(relay.baseUrl) });
 		} else if (preset) {
 			setProviderModels([]); originalModelIds.current = new Set();
-			const relay = { ...blankRelay(), name: preset.name, baseUrl: preset.baseUrl, protocol: preset.protocol ?? "openai" };
+			const relay = { ...blankRelay(), name: presetName(preset), baseUrl: preset.baseUrl, protocol: preset.protocol ?? "openai" };
 			originalEditorState.current = providerEditorSnapshot(relay, []);
 			setDraft({ kind: "relay", relay, isNew: true, preset });
 		} else {
@@ -290,9 +302,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 				const { models: prices, stale } = await fetchPublicCatalog(true);
 				const { entries, matched, missing } = syncModelPrices(providerModels, prices, usdCnyRate);
 				setProviderModels(entries);
-				const skipped = missing.length ? `；${missing.length} 个模型未匹配，保留原价` : "";
-				const cached = stale ? "（使用缓存的参考价格）" : "";
-				setPriceSyncNotice(matched.length ? `已同步 ${matched.length} 个模型的参考价格${skipped}${cached}` : `未找到可匹配的参考价格，已保留原价${cached}`);
+				setPriceSyncNotice({ matched: matched.length, missing: missing.length, stale });
 				return true;
 			});
 		} finally { setSyncingPrices(false); }
@@ -313,7 +323,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			}
 			return merged;
 		});
-		setModelListNotice(`获取到 ${models.length} 个模型，新增 ${fresh.length} 个。`);
+		setModelListNotice(message("provider.discovered", { total: models.length, added: fresh.length }));
 	};
 
 	const discoverProviderModels = async () => {
@@ -324,7 +334,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		try {
 			const models = await onDiscover(current.relay.baseUrl, current.relay.apiKey, current.relay.protocol);
 			if (request !== modelDiscoveryRequest.current) return;
-			if (!models.length) { setError("接口未返回模型"); return; }
+			if (!models.length) { setError(message("provider.noModels")); return; }
 			setDiscoveredModels(models);
 			mergeDiscoveredModels(models, current.relay);
 		} catch (e) {
@@ -369,13 +379,13 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		try {
 			const models = discoveredModels.length && !all ? discoveredModels : await onDiscover(relay.baseUrl, relay.apiKey, relay.protocol);
 			if (request !== testRequest.current) return;
-			if (!models.length) { setConnectionTestError("接口未返回模型，无法测试连接"); return; }
+			if (!models.length) { setConnectionTestError(message("provider.noTestModels")); return; }
 			setDiscoveredModels(models);
 			mergeDiscoveredModels(models, relay);
 			const available = models.filter((model) => !excludedTestModels.includes(model.id));
 			const preferred = testModel && available.some((m) => m.id === testModel) ? testModel : available[0]?.id;
 			const batch = all ? available.map((m) => m.id) : selected ? available.filter((m) => selected.includes(m.id)).map((m) => m.id) : [preferred].filter((id): id is string => !!id);
-			if (!batch.length) { setConnectionTestError("请至少选择一个模型"); return; }
+			if (!batch.length) { setConnectionTestError(message("provider.chooseModel")); return; }
 			setTestBatch(batch);
 			await testModelsConcurrently(batch, {
 				concurrency: 5,
@@ -438,39 +448,39 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		const modelId = entry.model.modelId.trim();
 		const running = runningTestModels.includes(modelId) || testBatch.includes(modelId) && testing && !completedTestModels.includes(modelId);
 		const tested = testResults.find((item) => item.modelId === modelId);
-		const text = running ? "正在测试…" : tested ? `${tested.ok ? "成功" : "失败"} · ${tested.latencyMs} ms${!tested.ok && tested.status ? ` · HTTP ${tested.status}` : ""}${tested.error ? ` · ${tested.error}` : ""}` : "";
+		const text = running ? t("provider.testing") : tested ? `${tested.ok ? t("provider.success") : t("provider.failure")} · ${tested.latencyMs} ms${!tested.ok && tested.status ? ` · HTTP ${tested.status}` : ""}${tested.error ? ` · ${tested.error}` : ""}` : "";
 		return <>
 			<div className="provider-model-test">
 				{tested && <span className={`test-result ${running ? "muted" : tested.ok ? "ok" : "bad"}`} role="status" title={`${modelId} · ${text}`}>{text}</span>}
 				{running
-					? <Button type="button" variant="secondary" size="compact" onClick={() => stopProviderModelTest(modelId)}>停止</Button>
-					: <Button type="button" variant="secondary" size="compact" disabled={pending || !modelId || !relay.baseUrl.trim() || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void testProviderModel(modelId)}>测试</Button>}
+					? <Button type="button" variant="secondary" size="compact" onClick={() => stopProviderModelTest(modelId)}>{t("provider.stop")}</Button>
+					: <Button type="button" variant="secondary" size="compact" disabled={pending || !modelId || !relay.baseUrl.trim() || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void testProviderModel(modelId)}>{t("provider.test")}</Button>}
 			</div>
-			{tested && !tested.ok && tested.error && <div className={`test-result provider-model-test-error ${running ? "muted" : "bad"}`} aria-hidden="true">{tested.error}</div>}
+			{tested && !tested.ok && tested.error && <div className={`test-result provider-model-test-error ${running ? "muted" : "bad"}`} aria-hidden="true">{renderMessage(tested.error)}</div>}
 		</>;
 	};
 
 	const submitRelay = async (event: FormEvent) => {
 		event.preventDefault();
 		if (!draft || draft.kind !== "relay" || pending || testing) return;
-		if (providerModels.some((entry) => entry.contextWindowText !== undefined && parseContextWindow(entry.contextWindowText) === undefined)) { setError("上下文请输入正整数 token 或带 k / M 的数值，例如 128k、1M"); return; }
+		if (providerModels.some((entry) => entry.contextWindowText !== undefined && parseContextWindow(entry.contextWindowText) === undefined)) { setError(message("provider.invalidContext")); return; }
 		const models = providerModels.map(resolvedProviderModel);
 		const relay = draft.relay;
-		if (!relay.name.trim()) { setError("请填写名称"); return; }
-		if (relay.priceMultiplier !== undefined && (!Number.isFinite(relay.priceMultiplier) || relay.priceMultiplier < 0)) { setError("价格倍率必须为非负数"); return; }
-		if (!/^https?:\/\//i.test(relay.baseUrl.trim())) { setError("接口地址必须以 http:// 或 https:// 开头"); return; }
-		if (relays.some((item) => item.id !== relay.id && item.name.trim().toLowerCase() === relay.name.trim().toLowerCase())) { setError("名称不能重复"); return; }
+		if (!relay.name.trim()) { setError(message("provider.nameRequired")); return; }
+		if (relay.priceMultiplier !== undefined && (!Number.isFinite(relay.priceMultiplier) || relay.priceMultiplier < 0)) { setError(message("provider.invalidMultiplier")); return; }
+		if (!/^https?:\/\//i.test(relay.baseUrl.trim())) { setError(message("provider.invalidUrl")); return; }
+		if (relays.some((item) => item.id !== relay.id && item.name.trim().toLowerCase() === relay.name.trim().toLowerCase())) { setError(message("provider.duplicateName")); return; }
 		const modelError = models.length ? validateModels(models.map((entry) => entry.model)) : undefined;
-		if (modelError) { setError(modelError); return; }
+		if (modelError) { setError(message(`validation.${modelError}`)); return; }
 		setPending(true); setError(undefined);
 		try {
 			const saved = await onSaveRelay({ ...relay, excludedModelIds: [], unassignedModels: [], models: models.map((entry) => providerModel(entry.model)) }, [...completedTests.current]);
 			if (saved) {
-				setNotice(`已保存「${saved.name}」及 ${models.length} 个模型。`);
+				setNotice(message("provider.saved", { name: saved.name, count: models.length }));
 
 				setDraft(undefined);
 			} else {
-				setError("保存失败，请检查填写内容");
+				setError(message("provider.saveFailed"));
 			}
 		} finally { setPending(false); }
 	};
@@ -490,7 +500,7 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 			const discovered = relayTestModels.has(relay.id) ? undefined : await onDiscover(relay.baseUrl, relay.apiKey, relay.protocol);
 			if (rowTestRequest.current !== requestId) return;
 			const modelId = relayTestModels.get(relay.id) ?? discovered?.map((model) => model.id.trim()).find((id) => id && !excluded.has(id));
-			if (!modelId) throw new Error("接口未返回可测试模型");
+			if (!modelId) { setRowTestErrors((previous) => ({ ...previous, [relay.id]: message("provider.noRunnableModels") })); return; }
 			activeTests.current.set(requestId, modelId);
 			const result = await onTest(relay.baseUrl, relay.apiKey, modelId, relay.timeoutSeconds, requestId, relay.protocol, relay, false);
 			if (rowTestRequest.current === requestId) setRowTestResults((previous) => ({ ...previous, [relay.id]: result }));
@@ -520,33 +530,33 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		{draft?.kind === "pick" ? (
 			<div className="provider-sheet">
 				<div className="dialog-heading provider-sheet-head">
-					<h2 id="providers-title">{relays.length ? "添加供应商" : "添加第一个供应商"}</h2>
-					<span className="provider-sheet-search"><Icon name="search" size={15} /><Input appearance="plain" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索供应商…" aria-label="搜索供应商" autoFocus /></span>
-					<IconButton type="button"  onClick={closeDraft} aria-label="返回列表"><Icon name="close" /></IconButton>
+					<h2 id="providers-title">{relays.length ? t("provider.addProvider") : t("provider.addFirst")}</h2>
+					<span className="provider-sheet-search"><Icon name="search" size={15} /><Input appearance="plain" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("provider.searchPlaceholder")} aria-label={t("provider.search")} autoFocus /></span>
+					<IconButton type="button"  onClick={closeDraft} aria-label={t("provider.back")}><Icon name="close" /></IconButton>
 				</div>
 				<div className="provider-sheet-body">
-					{PRESET_KINDS.map(({ kind, title, hint }) => {
-						const list = filterPresets(query).filter((preset) => preset.kind === kind);
+					{PRESET_KINDS.map(({ kind }) => {
+						const list = filterPresets(query, presetSearchNames).filter((preset) => preset.kind === kind);
 						if (!list.length) return null;
 						return <section key={kind}>
-							<h3 className="preset-kind-title">{title}<span>{hint}</span></h3>
+							<h3 className="preset-kind-title">{t(`presetTitles.${kind}`)}<span>{t(`presetHints.${kind}`)}</span></h3>
 							<div className="preset-grid">
 								{list.map((preset) => {
 									const addedPreset = relays.some((relay) => matchPreset(relay.baseUrl)?.id === preset.id);
 									return <button key={preset.id} type="button" className="preset-tile" onClick={() => openRelay(undefined, preset)}>
 										<ProviderIcon id={preset.id} name={preset.name} size={18} />
-										<span className="preset-tile-name">{preset.name}</span>
-										{addedPreset && <span className="preset-tile-added">已添加</span>}
+										<span className="preset-tile-name">{presetName(preset)}</span>
+										{addedPreset && <span className="preset-tile-added">{t("provider.added")}</span>}
 									</button>;
 								})}
 							</div>
 						</section>;
 					})}
-					{filterPresets(query).length === 0 && <p className="family-empty">没有叫「{query.trim()}」的供应商，可以添加为自定义供应商。</p>}
+					{filterPresets(query, presetSearchNames).length === 0 && <p className="family-empty">{t("provider.unknownPreset", { query: query.trim() })}</p>}
 					<button type="button" className="preset-custom" onClick={() => openRelay()}>
 						<Icon name="plus" size={14} />
-						<span>自定义供应商</span>
-						<small>任意 OpenAI / Anthropic / Google 兼容地址</small>
+						<span>{t("provider.customProvider")}</span>
+						<small>{t("provider.customHint")}</small>
 					</button>
 				</div>
 			</div>
@@ -568,253 +578,254 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 					<div className="provider-editor-scroll">
 						<div className="editor-head">
 							<ProviderIcon id={preset?.id ?? ""} name={relay.name} size={20} />
-							<h2 id="providers-title">{draft.isNew ? (preset ? preset.name : "自定义供应商") : relay.name}</h2>
+							<h2 id="providers-title">{draft.isNew ? (preset ? presetName(preset) : t("provider.customProvider")) : relay.name}</h2>
 							<span className="grow" />
 							{site && <button type="button" className="editor-site" onClick={() => openLink(site)} title={site}>{hostOf(site)} ↗</button>}
-							<IconButton type="button"  onClick={closeDraft} disabled={pending} aria-label="返回列表"><Icon name="close" /></IconButton>
+							<IconButton type="button"  onClick={closeDraft} disabled={pending} aria-label={t("provider.back")}><Icon name="close" /></IconButton>
 						</div>
 						<div className="provider-editor-toolbar">
-							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: true, models: true, pricing: true, advanced: true })}>全部展开</Button>
-							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: false, models: false, pricing: false, advanced: false })}>全部收起</Button>
+							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: true, models: true, pricing: true, advanced: true })}>{t("provider.expand")}</Button>
+							<Button type="button" variant="ghost" size="compact" onClick={() => setEditorSections({ connection: false, models: false, pricing: false, advanced: false })}>{t("provider.collapse")}</Button>
 						</div>
-						{!!connectionUsage[relay.id]?.length && <p className="muted">共用连接：{connectionUsage[relay.id].join("、")}。修改地址或密钥后对新任务生效；停用供应商也会停用这些服务。解除引用后才可删除供应商。</p>}
-						<ProviderEditorSection id="connection" title="连接信息" status={`${RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.label} · ${relay.baseUrl || "未设置端点"}`} open={editorSections.connection} onToggle={(open) => setEditorSection("connection", open)}>
+						{!!connectionUsage[relay.id]?.length && <p className="muted">{t("provider.shared", { services: joinNames(connectionUsage[relay.id]) })}</p>}
+						<ProviderEditorSection id="connection" title={t("provider.connection")} status={`${RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.label} · ${relay.baseUrl || t("provider.noEndpoint")}`} open={editorSections.connection} onToggle={(open) => setEditorSection("connection", open)}>
 							<div className="editor-field">
-								<label htmlFor="relay-name">名称</label>
+								<label htmlFor="relay-name">{t("provider.name")}</label>
 								<div className="editor-control">
-									<Input id="relay-name" required maxLength={32} placeholder="官方直连 / 硅基低价 / 中转站 A" value={relay.name} onChange={(event) => patchRelay({ name: event.target.value })} disabled={pending} />
+									<Input id="relay-name" required maxLength={32} placeholder={t("provider.namePlaceholder")} value={relay.name} onChange={(event) => patchRelay({ name: event.target.value })} disabled={pending} />
 								</div>
 							</div>
 							<div className="editor-field">
-								<label htmlFor="relay-protocol">API协议</label>
+								<label htmlFor="relay-protocol">{t("provider.protocol")}</label>
 								<div className="editor-control">
 									<Select id="relay-protocol" required value={relay.protocol ?? "openai"} onChange={(event) => patchRelay({ protocol: event.target.value as RelayProtocol })} disabled={pending}>
 										{RELAY_PROTOCOLS.map((protocol) => <option key={protocol.id} value={protocol.id}>{protocol.label}</option>)}
 									</Select>
-									<small>{RELAY_PROTOCOLS.find((protocol) => protocol.id === (relay.protocol ?? "openai"))?.hint}。须与端点实现一致。</small>
+									<small>{t("provider.protocolHint", { hint: t(`protocolHints.${relay.protocol ?? "openai"}`) })}</small>
 								</div>
 							</div>
 							<div className="editor-field">
-								<label htmlFor="relay-key">API 密钥</label>
+								<label htmlFor="relay-key">{t("provider.apiKey")}</label>
 								<div className="editor-control">
 									<span className="editor-key-row">
-										<Input id="relay-key" type={reveal ? "text" : "password"} autoComplete="off" placeholder={draft.isNew ? (preset?.keyOptional ? "可选，本地服务可留空" : "粘贴 API 密钥") : "留空则保留原密钥"} value={relay.apiKey} onChange={(event) => patchRelay({ apiKey: event.target.value })} disabled={pending} />
-										<Tooltip text={reveal ? "隐藏密钥" : "显示密钥"}>
-											<IconButton type="button" variant="ghost" size="compact" aria-label={reveal ? "隐藏密钥" : "显示密钥"} aria-controls="relay-key" aria-pressed={reveal} onClick={() => setReveal((value) => !value)} disabled={pending}><Icon name={reveal ? "eye-off" : "eye"} /></IconButton>
+										<Input id="relay-key" type={reveal ? "text" : "password"} autoComplete="off" placeholder={draft.isNew ? (preset?.keyOptional ? t("provider.optionalKey") : t("provider.pasteKey")) : t("provider.keepKey")} value={relay.apiKey} onChange={(event) => patchRelay({ apiKey: event.target.value })} disabled={pending} />
+										<Tooltip text={reveal ? t("provider.hideKey") : t("provider.showKey")}>
+											<IconButton type="button" variant="ghost" size="compact" aria-label={reveal ? t("provider.hideKey") : t("provider.showKey")} aria-controls="relay-key" aria-pressed={reveal} onClick={() => setReveal((value) => !value)} disabled={pending}><Icon name={reveal ? "eye-off" : "eye"} /></IconButton>
 										</Tooltip>
 									</span>
-									<small>密钥在本机加密保存{savedKey ? `；已保存指纹 ${keyHint(savedKey)}` : ""}。</small>
-									{preset?.keysUrl && <Button type="button" variant="ghost" size="compact" className="editor-key-link" onClick={() => openLink(preset.keysUrl)}>获取密钥 ↗</Button>}
+									<small>{savedKey ? t("provider.keyStoredFingerprint", { fingerprint: keyHint(savedKey) }) : t("provider.keyStored")}</small>
+									{preset?.keysUrl && <Button type="button" variant="ghost" size="compact" className="editor-key-link" onClick={() => openLink(preset.keysUrl)}>{t("provider.getKey")}</Button>}
 								</div>
 							</div>
 							<div className="editor-field">
-								<label htmlFor="relay-base">端点</label>
+								<label htmlFor="relay-base">{t("provider.endpoint")}</label>
 								<div className="editor-control">
 									<Input id="relay-base" required placeholder={relay.protocol === "anthropic" ? "https://api.anthropic.com/v1" : relay.protocol === "google-genai" ? "https://generativelanguage.googleapis.com/v1beta" : relay.protocol === "vertex" ? "https://{region}-aiplatform.googleapis.com/v1/projects/{project}/locations/{region}" : relay.protocol === "openai-responses" ? "https://api.openai.com/v1" : "https://api.example.com/v1"} value={relay.baseUrl} onChange={(event) => patchRelay({ baseUrl: event.target.value })} disabled={pending} />
 									<div className="provider-connection-check">
-										<Button type="button" variant="secondary" title="检测端点可达性与密钥有效性，不消耗模型额度；显示本机到端点的耗时" onClick={() => void testEndpointLatency()} disabled={pending || probingEndpoint || !relay.baseUrl.trim()}>{probingEndpoint ? "正在检测…" : "测试延迟"}</Button>
-										{endpointResult && <span className={`test-result provider-endpoint-result ${endpointResult.ok ? "ok" : "bad"}`} role="status">{endpointResult.ok ? `✓ 延迟 ${endpointResult.latencyMs}ms · ${relay.apiKey.trim() ? "密钥有效" : "端点可达"}` : `✗ ${endpointResult.status ? `${endpointResult.status} · ` : ""}${endpointResult.error ?? "连接失败"}`}</span>}
+										<Button type="button" variant="secondary" title={t("provider.probeHint")} onClick={() => void testEndpointLatency()} disabled={pending || probingEndpoint || !relay.baseUrl.trim()}>{probingEndpoint ? t("provider.probing") : t("provider.latency")}</Button>
+										{endpointResult && <span className={`test-result provider-endpoint-result ${endpointResult.ok ? "ok" : "bad"}`} role="status">{endpointResult.ok ? t("provider.latencyResult", { latency: endpointResult.latencyMs, status: t(relay.apiKey.trim() ? "provider.keyValid" : "provider.reachable") }) : `✗ ${endpointResult.status ? `${endpointResult.status} · ` : ""}${endpointResult.error ?? t("provider.connectionFailed")}`}</span>}
 									</div>
-									<small>{relay.protocol === "anthropic" ? "Anthropic 兼容根地址（含或不含 /v1 均可），以 http:// 或 https:// 开头。" : relay.protocol === "google-genai" ? "Google 生成式接口根地址，通常以 /v1beta 结尾。" : relay.protocol === "vertex" ? "Vertex AI 接口根地址；连接测试与模型列表需要 API Key，也可使用含项目与区域的完整地址。" : "OpenAI 兼容根地址，以 http:// 或 https:// 开头，包含 /v1 等前缀。"}</small>
+									<small>{relay.protocol === "anthropic" ? t("provider.anthropicHint") : relay.protocol === "google-genai" ? t("provider.googleHint") : relay.protocol === "vertex" ? t("provider.vertexHint") : t("provider.openaiHint")}</small>
 								</div>
 							</div>
 
 						</ProviderEditorSection>
-						<ProviderEditorSection id="models" title="模型" status={`${providerModels.length} 个模型${relay.excludedModelIds?.length ? ` · 已剔除 ${relay.excludedModelIds.length} 个` : ""}`} open={editorSections.models} onToggle={(open) => setEditorSection("models", open)}>
+						<ProviderEditorSection id="models" title={t("provider.models")} status={`${t("provider.modelCount", { count: providerModels.length })}${relay.excludedModelIds?.length ? t("provider.excludedCount", { count: relay.excludedModelIds.length }) : ""}`} open={editorSections.models} onToggle={(open) => setEditorSection("models", open)}>
 							<div className="provider-model-editor">
 								<div className="provider-model-editor-heading">
-									<small className="muted">测试会发送短回复请求，可能产生少量 token 费用。{draft.isNew && !connectionPassed ? "可先保存连接，稍后测试。仅供图片或视频使用时，可不添加对话模型。" : ""}</small>
+									<small className="muted">{t("provider.testCost")}{draft.isNew && !connectionPassed ? t("provider.saveBeforeTest") : ""}</small>
 									<div className="provider-section-actions">
-										<Button type="button" variant="secondary" size="compact" onClick={() => void testRelay(undefined, true)} disabled={pending || testing || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)}>测试所有模型（5 并发）</Button>
-										<Button type="button" variant="secondary" size="compact" disabled={pending || testing || discoveringModels || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void discoverProviderModels()}><Icon name="refresh" size={14} />{discoveringModels ? "获取中…" : "获取模型列表"}</Button>
+										<Button type="button" variant="secondary" size="compact" onClick={() => void testRelay(undefined, true)} disabled={pending || testing || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)}>{t("provider.testAll")}</Button>
+										<Button type="button" variant="secondary" size="compact" disabled={pending || testing || discoveringModels || !relay.baseUrl || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void discoverProviderModels()}><Icon name="refresh" size={14} />{discoveringModels ? t("provider.fetching") : t("provider.fetchModels")}</Button>
 									</div>
 								</div>
-								{testing && <span className="test-result" role="status">{runningTestModels.length ? `正在测试 ${runningTestModels.length} 个模型 · 已完成 ${completedTestModels.length}/${testBatch.length}` : "正在获取模型列表…"}</span>}
-								{testStopped && <span className="test-result" role="status">已停止测试，已完成的结果已保留。</span>}
-								{connectionTestError && <span className="test-result bad" role="alert">模型测试失败 · {connectionTestError}</span>}
+								{testing && <span className="test-result" role="status">{runningTestModels.length ? t("provider.runningTests", { running: runningTestModels.length, completed: completedTestModels.length, total: testBatch.length }) : t("provider.fetchingModels")}</span>}
+								{testStopped && <span className="test-result" role="status">{t("provider.stoppedNotice")}</span>}
+								{connectionTestError && <span className="test-result bad" role="alert">{t("provider.modelTestError", { error: renderText(connectionTestError)! })}</span>}
 								<div className="provider-model-table">
-									<div className="provider-model-editor-columns" aria-hidden="true"><span>模型 ID / 能力</span><span>上下文</span><span>显示名</span><span>测试</span><span>启用</span><span>配置</span><span>删除</span></div>
+									<div className="provider-model-editor-columns" aria-hidden="true"><span>{t("provider.modelColumn")}</span><span>{t("provider.context")}</span><span>{t("provider.alias")}</span><span>{t("provider.test")}</span><span>{t("provider.enabled")}</span><span>{t("provider.configure")}</span><span>{t("provider.delete")}</span></div>
 								{providerModels.map((entry, index) => <div className="provider-model-editor-row" data-model-id={entry.model.modelId} key={index}>
 									<div className="provider-model-id-cell">
-										<Input aria-label={`模型 ID ${index + 1}`} value={entry.model.modelId} maxLength={256} placeholder="模型 ID" onChange={(event) => patchProviderModel(index, { modelId: event.target.value })} disabled={pending || testing} />
-										<div className="provider-model-meta">{([["vision", "视觉"], ["reasoning", "推理"], ["tools", "工具"]] as const).map(([key, label]) => (entry.model[key] ?? true) && <span className="provider-model-capability-badge" key={key}>{label}</span>)}</div>
+										<Input aria-label={t("provider.modelIdLabel", { index: index + 1 })} value={entry.model.modelId} maxLength={256} placeholder={t("provider.modelId")} onChange={(event) => patchProviderModel(index, { modelId: event.target.value })} disabled={pending || testing} />
+										<div className="provider-model-meta">{([["vision", t("provider.vision")], ["reasoning", t("provider.reasoning")], ["tools", t("provider.tools")]] as const).map(([key, label]) => (entry.model[key] ?? true) && <span className="provider-model-capability-badge" key={key}>{label}</span>)}</div>
 									</div>
-									<Input aria-label={`模型 ${index + 1} 上下文窗口`} title="例如 128k、1M；1k = 1000 token，1M = 1000000 token；不带单位时按 token 计算" type="text" required pattern={"\\s*(?:\\d+(?:\\.\\d+)?|\\.\\d+)\\s*[kKmM]?\\s*"} placeholder="128k / 1M" value={entry.contextWindowText ?? formatContextWindow(entry.model.contextWindow)} onChange={(event) => {
+									<Input aria-label={t("provider.modelContext", { index: index + 1 })} title={t("provider.contextHint")} type="text" required pattern={"\\s*(?:\\d+(?:\\.\\d+)?|\\.\\d+)\\s*[kKmM]?\\s*"} placeholder="128k / 1M" value={entry.contextWindowText ?? formatContextWindow(entry.model.contextWindow)} onChange={(event) => {
 										const text = event.target.value;
 										setProviderModels((previous) => previous.map((item, row) => row === index ? { ...item, contextWindowText: text } : item));
 									}} onBlur={() => setProviderModels((previous) => previous.map((item, row) => row === index ? resolvedProviderModel(item) : item))} disabled={pending || testing} />
-									<Input aria-label={`模型 ${index + 1} 显示名`} value={entry.model.alias} maxLength={64} placeholder="可选" onChange={(event) => patchProviderModel(index, { alias: event.target.value })} disabled={pending || testing} />
+									<Input aria-label={t("provider.modelAlias", { index: index + 1 })} value={entry.model.alias} maxLength={64} placeholder={t("provider.optional")} onChange={(event) => patchProviderModel(index, { alias: event.target.value })} disabled={pending || testing} />
 									{providerModelTest(entry, relay, preset)}
-									<label className="switch"><input type="checkbox" aria-label={`启用模型 ${entry.model.modelId}`} checked={entry.model.enabled !== false} disabled={pending || testing} onChange={(event) => patchProviderModel(index, { enabled: event.target.checked } as Partial<ProviderModel>)} /><span className="slider" /></label>
-									<IconButton title="高级配置" aria-label={`配置模型 ${entry.model.modelId}`} variant="ghost" size="compact" onClick={() => openModelConfig(index)} disabled={pending || testing}><Icon name="sliders" size={14} /></IconButton>
-									<IconButton type="button" variant="ghost" size="compact" aria-label={`删除模型 ${index + 1}`} title="从供应商模型列表中移除" onClick={() => removeProviderModel(index)} disabled={pending || testing}><Icon name="trash" size={14} /></IconButton>
+									<label className="switch"><input type="checkbox" aria-label={t("provider.enableModel", { model: entry.model.modelId })} checked={entry.model.enabled !== false} disabled={pending || testing} onChange={(event) => patchProviderModel(index, { enabled: event.target.checked } as Partial<ProviderModel>)} /><span className="slider" /></label>
+									<IconButton title={t("provider.advancedModel")} aria-label={t("provider.configureModel", { model: entry.model.modelId })} variant="ghost" size="compact" onClick={() => openModelConfig(index)} disabled={pending || testing}><Icon name="sliders" size={14} /></IconButton>
+									<IconButton type="button" variant="ghost" size="compact" aria-label={t("provider.deleteModel", { index: index + 1 })} title={t("provider.removeModel")} onClick={() => removeProviderModel(index)} disabled={pending || testing}><Icon name="trash" size={14} /></IconButton>
 									</div>)}
 									</div>
-									{modelListNotice && <small className="provider-model-list-notice" role="status">{modelListNotice}</small>}
-								<Button type="button" variant="ghost" size="compact" className="provider-model-add" disabled={pending || testing} onClick={() => setProviderModels((previous) => [...previous, { model: blankModel() }])}><Icon name="plus" size={14} />添加模型</Button>
+									{modelListNotice && <small className="provider-model-list-notice" role="status">{renderText(modelListNotice)}</small>}
+								<Button type="button" variant="ghost" size="compact" className="provider-model-add" disabled={pending || testing} onClick={() => setProviderModels((previous) => [...previous, { model: blankModel() }])}><Icon name="plus" size={14} />{t("provider.addModel")}</Button>
 							</div>
-							{!!relay.excludedModelIds?.length && <div className="connection-exclusions"><span>已剔除 {relay.excludedModelIds.length} 个模型（保存后生效）</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions(relay.excludedModelIds ?? [], false)}>恢复全部</Button><details><summary>查看剔除名单</summary>{relay.excludedModelIds.map((model) => <div key={model}><span>{model}</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions([model], false)}>恢复</Button></div>)}</details></div>}
-							{showTestModels && <section className="connection-models" aria-label="选择测试模型">
+							{!!relay.excludedModelIds?.length && <div className="connection-exclusions"><span>{t("provider.excludedNotice", { count: relay.excludedModelIds.length })}</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions(relay.excludedModelIds ?? [], false)}>{t("provider.restoreAll")}</Button><details><summary>{t("provider.excludedList")}</summary>{relay.excludedModelIds.map((model) => <div key={model}><span>{model}</span><Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions([model], false)}>{t("provider.restore")}</Button></div>)}</details></div>}
+							{showTestModels && <section className="connection-models" aria-label={t("provider.selectTest")}>
 								<div className="connection-models-heading">
-									<strong>模型连接测速</strong>
-									<span className="muted">已选 {selectedTestModels.length} / {testModels.length}</span>
-								<Button type="button" variant="ghost" size="compact" disabled={pending || testing || !selectableTestModels.length} onClick={() => setSelectedTestModels(allTestModelsSelected ? [] : [...selectableTestModels])}>{allTestModelsSelected ? "取消全选" : "全选"}</Button>
+									<strong>{t("provider.connectionSpeed")}</strong>
+									<span className="muted">{t("provider.selectedTests", { selected: selectedTestModels.length, total: testModels.length })}</span>
+								<Button type="button" variant="ghost" size="compact" disabled={pending || testing || !selectableTestModels.length} onClick={() => setSelectedTestModels(allTestModelsSelected ? [] : [...selectableTestModels])}>{allTestModelsSelected ? t("provider.deselect") : t("provider.selectAll")}</Button>
 								</div>
 								<div className="connection-models-actions connection-speed-controls">
-									<label>慢响应阈值（秒）<Input type="number" min={1} max={600} value={slowThreshold} onChange={(event) => setSlowThreshold(Math.max(1, Math.min(600, Number(event.target.value) || 1)))} /></label>
-									<Button type="button" variant="ghost" size="compact" disabled={pending || testing || !slowOrFailedModels(testResults, slowThreshold * 1000).some((model) => !excludedTestModels.includes(model))} onClick={() => setModelExclusions(slowOrFailedModels(testResults, slowThreshold * 1000), true)}>剔除慢/失败模型</Button>
-									<Select aria-label="测速结果排序" value={testSort} onChange={(event) => setTestSort(event.target.value as "latency" | "name")}><option value="latency">耗时从快到慢</option><option value="name">按模型名称排序</option></Select>
+									<label>{t("provider.slowThreshold")}<Input type="number" min={1} max={600} value={slowThreshold} onChange={(event) => setSlowThreshold(Math.max(1, Math.min(600, Number(event.target.value) || 1)))} /></label>
+									<Button type="button" variant="ghost" size="compact" disabled={pending || testing || !slowOrFailedModels(testResults, slowThreshold * 1000).some((model) => !excludedTestModels.includes(model))} onClick={() => setModelExclusions(slowOrFailedModels(testResults, slowThreshold * 1000), true)}>{t("provider.excludeSlow")}</Button>
+									<Select aria-label={t("provider.sortTests")} value={testSort} onChange={(event) => setTestSort(event.target.value as "latency" | "name")}><option value="latency">{t("provider.byLatency")}</option><option value="name">{t("provider.byName")}</option></Select>
 								</div>
-								{testModels.length > 10 && <Input type="search" aria-label="搜索测试模型" placeholder="搜索模型…" value={testModelQuery} onChange={(event) => setTestModelQuery(event.target.value)} />}
+								{testModels.length > 10 && <Input type="search" aria-label={t("provider.searchTests")} placeholder={t("provider.searchModels")} value={testModelQuery} onChange={(event) => setTestModelQuery(event.target.value)} />}
 								<div className="connection-models-list">
 									{filteredTestModels.map((model) => {
 										const tested = testResults.find((item) => item.modelId === model);
 										const waiting = testing && testBatch.includes(model) && !completedTestModels.includes(model);
 										const stopped = stoppedTestModels.includes(model);
-										const status = waiting ? runningTestModels.includes(model) ? "正在测试…" : "等待测试" : stopped ? "已停止" : tested ? `${tested.ok ? "成功" : "失败"} · ${tested.latencyMs} ms${!tested.ok && tested.status ? ` · HTTP ${tested.status}` : ""}${tested.error ? ` · ${tested.error}` : ""}` : "未测试";
+										const status = waiting ? runningTestModels.includes(model) ? t("provider.testing") : t("provider.waiting") : stopped ? t("provider.stopped") : tested ? `${tested.ok ? t("provider.success") : t("provider.failure")} · ${tested.latencyMs} ms${!tested.ok && tested.status ? ` · HTTP ${tested.status}` : ""}${tested.error ? ` · ${tested.error}` : ""}` : t("provider.untested");
 										return <div className="connection-model" key={model}>
-											<label><input type="checkbox" checked={selectedTestModels.includes(model)} disabled={pending || testing} onChange={(event) => setSelectedTestModels((previous) => event.target.checked ? [...previous, model] : previous.filter((item) => item !== model))} /><span>{model}{excludedTestModels.includes(model) ? "（已剔除）" : ""}</span></label>
+											<label><input type="checkbox" checked={selectedTestModels.includes(model)} disabled={pending || testing} onChange={(event) => setSelectedTestModels((previous) => event.target.checked ? [...previous, model] : previous.filter((item) => item !== model))} /><span>{model}{excludedTestModels.includes(model) ? t("provider.excludedSuffix") : ""}</span></label>
 											<span className={`test-result ${waiting || stopped ? "muted" : tested ? tested.ok ? "ok" : "bad" : "muted"}`}>{status}</span>
-											<Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions([model], !excludedTestModels.includes(model))}>{excludedTestModels.includes(model) ? "恢复" : "剔除"}</Button>
+											<Button type="button" variant="ghost" size="compact" disabled={pending || testing} onClick={() => setModelExclusions([model], !excludedTestModels.includes(model))}>{excludedTestModels.includes(model) ? t("provider.restore") : t("provider.exclude")}</Button>
 										</div>;
 									})}
-									{!filteredTestModels.length && <p className="muted">没有匹配的模型</p>}
+									{!filteredTestModels.length && <p className="muted">{t("provider.noMatch")}</p>}
 								</div>
 								<div className="connection-models-actions">
-									<Button type="button" variant="ghost" disabled={pending || testing || !selectedTestModels.length} onClick={() => void testRelay(selectedTestModels)}>测试选中的 {selectedTestModels.length} 个模型</Button>
-									<Button type="button" variant="ghost" disabled={pending || testing || !selectedTestModels.some((model) => !excludedTestModels.includes(model))} onClick={() => setModelExclusions(selectedTestModels, true)}>剔除选中的模型</Button>
-									{testing && <Button type="button" variant="ghost" onClick={stopConnectionTest}>停止测试</Button>}
-									{testBatch.length > 1 && <span className="muted" role="status">本轮已完成 {completedTestModels.length} / {testBatch.length}，成功 {testResults.filter((item) => completedTestModels.includes(item.modelId) && item.ok).length} 个</span>}
+									<Button type="button" variant="ghost" disabled={pending || testing || !selectedTestModels.length} onClick={() => void testRelay(selectedTestModels)}>{t("provider.testSelected", { count: selectedTestModels.length })}</Button>
+									<Button type="button" variant="ghost" disabled={pending || testing || !selectedTestModels.some((model) => !excludedTestModels.includes(model))} onClick={() => setModelExclusions(selectedTestModels, true)}>{t("provider.excludeSelected")}</Button>
+									{testing && <Button type="button" variant="ghost" onClick={stopConnectionTest}>{t("provider.stopTests")}</Button>}
+									{testBatch.length > 1 && <span className="muted" role="status">{t("provider.roundProgress", { completed: completedTestModels.length, total: testBatch.length, passed: testResults.filter((item) => completedTestModels.includes(item.modelId) && item.ok).length })}</span>}
 								</div>
-								<small className="muted">全选会跳过已失败的模型；可手动勾选重试。</small>
+								<small className="muted">{t("provider.selectHint")}</small>
 							</section>}
 						</ProviderEditorSection>
-						<ProviderEditorSection id="pricing" title="价格与计费" status={`${relay.priceMultiplier === undefined ? "未设置倍率" : `倍率 ${relay.priceMultiplier}×`} · ${providerModels.length} 个模型`} open={editorSections.pricing} onToggle={(open) => setEditorSection("pricing", open)}>
+						<ProviderEditorSection id="pricing" title={t("provider.pricing")} status={`${relay.priceMultiplier === undefined ? t("provider.noMultiplier") : t("provider.multiplierValue", { value: relay.priceMultiplier })} · ${t("provider.modelCount", { count: providerModels.length })}`} open={editorSections.pricing} onToggle={(open) => setEditorSection("pricing", open)}>
 							<div className="provider-price-toolbar">
 								<div className="provider-price-multiplier">
-									<label htmlFor="relay-price-multiplier">全局倍率</label>
-									<Input id="relay-price-multiplier" type="number" min={0} step="any" placeholder="默认 1" value={relay.priceMultiplier ?? ""} onChange={(event) => patchRelay({ priceMultiplier: event.target.value === "" ? undefined : Number(event.target.value) })} disabled={pending} aria-describedby="relay-price-multiplier-hint" />
+									<label htmlFor="relay-price-multiplier">{t("provider.multiplier")}</label>
+									<Input id="relay-price-multiplier" type="number" min={0} step="any" placeholder={t("provider.defaultOne")} value={relay.priceMultiplier ?? ""} onChange={(event) => patchRelay({ priceMultiplier: event.target.value === "" ? undefined : Number(event.target.value) })} disabled={pending} aria-describedby="relay-price-multiplier-hint" />
 								</div>
-								<Button type="button" variant="secondary" size="compact" onClick={() => void syncCatalogPrices()} disabled={pending || testing || syncingPrices || !providerModels.length}>{syncingPrices ? "同步中…" : "同步参考价格"}</Button>
+								<Button type="button" variant="secondary" size="compact" onClick={() => void syncCatalogPrices()} disabled={pending || testing || syncingPrices || !providerModels.length}>{syncingPrices ? t("provider.syncing") : t("provider.syncPrices")}</Button>
 							</div>
-							<p className="provider-price-note" id="relay-price-multiplier-hint">0.5 为五折；留空按已配置价格计费。</p>
-							{priceSyncNotice && <small className="provider-price-sync-notice" role="status">{priceSyncNotice}</small>}
-							{providerModels.length > 0 ? priceCurrencies.map((currency) => <div className="provider-price-table-wrap" key={currency}><table className="provider-price-table"><caption><span>价格预览 · 已含倍率</span><span>{currency} / 百万 token</span></caption><thead><tr><th>模型</th><th>输入</th><th>输出</th><th>缓存（写入 / 读取）</th></tr></thead><tbody>{providerModels.filter(({ model }) => model.currency === currency).map(({ model }, index) => {
+							<p className="provider-price-note" id="relay-price-multiplier-hint">{t("provider.multiplierHint")}</p>
+							{priceSyncNotice && <small className="provider-price-sync-notice" role="status">{priceSyncNotice.matched ? t("provider.synced", { count: priceSyncNotice.matched, skipped: priceSyncNotice.missing ? t("provider.skippedPrices", { count: priceSyncNotice.missing }) : "", cached: priceSyncNotice.stale ? t("provider.cachedPrices") : "" }) : t("provider.unmatchedPrices", { cached: priceSyncNotice.stale ? t("provider.cachedPrices") : "" })}</small>}
+							{providerModels.length > 0 ? priceCurrencies.map((currency) => <div className="provider-price-table-wrap" key={currency}><table className="provider-price-table"><caption><span>{t("provider.pricePreview")}</span><span>{t("provider.perMillion", { currency })}</span></caption><thead><tr><th>{t("provider.models")}</th><th>{t("provider.input")}</th><th>{t("provider.output")}</th><th>{t("provider.cache")}</th></tr></thead><tbody>{providerModels.filter(({ model }) => model.currency === currency).map(({ model }, index) => {
 								const multiplier = relay.priceMultiplier ?? 1;
 								const hasPrice = [model.inputCost, model.outputCost, model.cacheWriteCost, model.cacheReadCost].some((value) => value > 0);
-								const price = (value: number) => hasPrice ? (value * multiplier).toLocaleString(undefined, { maximumFractionDigits: 4 }) : "—";
-								return <tr key={`${model.modelId}:${index}`}><th scope="row" title={model.modelId}>{model.alias || model.modelId || "未命名模型"}{!hasPrice && <small className="provider-price-missing">未配置</small>}</th><td>{price(model.inputCost)}</td><td>{price(model.outputCost)}</td><td>{price(model.cacheWriteCost)} / {price(model.cacheReadCost)}</td></tr>;
-							})}</tbody></table></div>) : <p className="family-empty">添加模型后会显示价格预览。</p>}
+								const price = (value: number) => hasPrice ? (value * multiplier).toLocaleString(locale, { maximumFractionDigits: 4 }) : "—";
+								return <tr key={`${model.modelId}:${index}`}><th scope="row" title={model.modelId}>{model.alias || model.modelId || t("provider.unnamedModel")}{!hasPrice && <small className="provider-price-missing">{t("provider.unconfigured")}</small>}</th><td>{price(model.inputCost)}</td><td>{price(model.outputCost)}</td><td>{price(model.cacheWriteCost)} / {price(model.cacheReadCost)}</td></tr>;
+							})}</tbody></table></div>) : <p className="family-empty">{t("provider.noPrices")}</p>}
 							<details className="provider-price-help">
-								<summary>计费说明</summary>
-								<p>预览单价 = 已配置单价 × 倍率；「—」表示未配置价格。</p>
-								<p>仅在主动同步时查询参考价格，用于输入、输出与缓存单价（美元按汇率折算）。参考价可能与实际收费不同，可手动修改；未匹配的模型保留原价与其余设置。</p>
+								<summary>{t("provider.billingHelp")}</summary>
+								<p>{t("provider.priceFormula")}</p>
+								<p>{t("provider.priceHelp")}</p>
 							</details>
 						</ProviderEditorSection>
-						<ProviderEditorSection id="advanced" title="高级选项" status={[relay.billingAccountId ? "已设置账户" : "", `超时 ${relay.timeoutSeconds} 秒`].filter(Boolean).join(" · ")} open={editorSections.advanced} onToggle={(open) => setEditorSection("advanced", open)}>
+						<ProviderEditorSection id="advanced" title={t("provider.advanced")} status={[relay.billingAccountId ? t("provider.accountSet") : "", t("provider.timeoutValue", { seconds: relay.timeoutSeconds })].filter(Boolean).join(" · ")} open={editorSections.advanced} onToggle={(open) => setEditorSection("advanced", open)}>
 							<div className="editor-field">
-								<label htmlFor="relay-account">扣费账户</label>
+								<label htmlFor="relay-account">{t("provider.account")}</label>
 								<div className="editor-control">
-									<Input id="relay-account" maxLength={128} placeholder="wallet-a（同一账户使用同一标识）" value={relay.billingAccountId} onChange={(event) => patchRelay({ billingAccountId: event.target.value })} disabled={pending} />
-									<small>留空按未知账户处理；自动切换到不同或未知账户时需确认。</small>
+									<Input id="relay-account" maxLength={128} placeholder={t("provider.accountPlaceholder")} value={relay.billingAccountId} onChange={(event) => patchRelay({ billingAccountId: event.target.value })} disabled={pending} />
+									<small>{t("provider.accountHint")}</small>
 								</div>
 							</div>
 							<div className="editor-field">
-								<label htmlFor="relay-timeout">超时</label>
+								<label htmlFor="relay-timeout">{t("provider.timeout")}</label>
 								<div className="editor-control">
 									<Input id="relay-timeout" type="number" min={5} max={600} value={relay.timeoutSeconds} onChange={(event) => patchRelay({ timeoutSeconds: Number(event.target.value) })} disabled={pending} />
-									<small>对话请求连续此时间无输出才会超时；连接测试按总时长计时。</small>
+									<small>{t("provider.timeoutHint")}</small>
 								</div>
 							</div>
 						</ProviderEditorSection>
-						{(configError || error) && <p className="form-error" role="alert">{configError || error}</p>}
+						{(configError || error) && <p className="form-error" role="alert">{configError || renderText(error)}</p>}
 					</div>
 					<div className="dialog-actions editor-actions">
-						{!draft.isNew && <Button type="button" variant="danger" title={connectionUsage[relay.id]?.length ? "请先解除图片与视频服务的引用" : undefined} onClick={() => setRemoving({ title: "删除供应商", description: `将删除供应商「${relay.name}」，其全部模型与密钥会一并删除。`, action: async () => { const ok = await onDeleteRelay(relay.id); if (ok) setDraft(undefined); return ok; } })} disabled={pending || !!connectionUsage[relay.id]?.length}>删除</Button>}
-						{dirty && <span className="provider-editor-dirty" role="status">有未保存的更改</span>}
+						{!draft.isNew && <Button type="button" variant="danger" title={connectionUsage[relay.id]?.length ? t("provider.unlinkFirst") : undefined} onClick={() => setRemoving({ title: message("provider.deleteProvider"), description: message("provider.deleteDescription", { name: relay.name }), action: async () => { const ok = await onDeleteRelay(relay.id); if (ok) setDraft(undefined); return ok; } })} disabled={pending || !!connectionUsage[relay.id]?.length}>{t("provider.delete")}</Button>}
+						{dirty && <span className="provider-editor-dirty" role="status">{t("provider.dirty")}</span>}
 						<span className="grow" />
-						<Button type="button" variant="secondary" onClick={closeDraft} disabled={pending}>取消</Button>
-						<Button type="submit" variant="primary" size="primary" disabled={pending || testing}>{pending ? "保存中…" : draft.isNew ? "添加" : "保存"}</Button>
+						<Button type="button" variant="secondary" onClick={closeDraft} disabled={pending}>{t("provider.cancel")}</Button>
+						<Button type="submit" variant="primary" size="primary" disabled={pending || testing}>{pending ? t("provider.saving") : draft.isNew ? t("provider.add") : t("provider.save")}</Button>
 					</div>
 				</form>;
 			})()
 		) : (
 			<>
-				<h2 id="providers-title">供应商</h2>
-				{notice && <div className="family-added-hint" role="status">{notice}</div>}
-				<div className="settings-toolbar providers-toolbar" role="group" aria-label="供应商筛选">
+				<h2 id="providers-title">{t("provider.title")}</h2>
+				{notice && <div className="family-added-hint" role="status">{renderText(notice)}</div>}
+				<div className="settings-toolbar providers-toolbar" role="group" aria-label={t("provider.filters")}>
 					<div className="providers-toolbar-filters">
 						<div className="provider-search">
 							<Icon name="search" size={14} />
-							<Input ref={listSearchRef} className="provider-search-input" aria-label="搜索已配置供应商" placeholder="搜索名称或端点..." value={listQuery} onChange={(event) => setListQuery(event.target.value)} />
-							{listQuery && <IconButton className="provider-search-clear" variant="ghost" size="compact" aria-label="清空供应商搜索" onClick={() => { setListQuery(""); listSearchRef.current?.focus(); }}><Icon name="close" size={12} /></IconButton>}
+							<Input ref={listSearchRef} className="provider-search-input" aria-label={t("provider.searchConfigured")} placeholder={t("provider.filterPlaceholder")} value={listQuery} onChange={(event) => setListQuery(event.target.value)} />
+							{listQuery && <IconButton className="provider-search-clear" variant="ghost" size="compact" aria-label={t("provider.clearSearch")} onClick={() => { setListQuery(""); listSearchRef.current?.focus(); }}><Icon name="close" size={12} /></IconButton>}
 						</div>
-						<Select className="provider-source-select" aria-label="供应商来源" aria-controls="provider-list" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as ProviderSourceTabId)}>
+						<Select className="provider-source-select" aria-label={t("provider.source")} aria-controls="provider-list" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as ProviderSourceTabId)}>
 							{PROVIDER_SOURCE_TABS.map((tab) => {
-								const count = tab.sources ? matchedRelays.filter((relay) => tab.sources!.includes(providerSourceLabel(relay.baseUrl))).length : matchedRelays.length;
-								return <option key={tab.id} value={tab.id}>{tab.label} ({count})</option>;
+								const count = tab.sources ? matchedRelays.filter((relay) => tab.sources!.includes(providerSourceKind(relay.baseUrl))).length : matchedRelays.length;
+								return <option key={tab.id} value={tab.id}>{t(tab.labelKey)} ({count})</option>;
 							})}
 						</Select>
-						<div className="settings-filter-group provider-status-group" role="group" aria-label="供应商状态">{([ ["enabled", "启用"], ["disabled", "停用"] ] as const).map(([value, label]) => <Button key={value} className="provider-status-filter" variant="ghost" aria-pressed={statusFilter === value} onClick={() => setStatusFilter((current) => current === value ? "all" : value)}>{label} <span className="provider-filter-count">{sourceRelays.filter((relay) => relay.enabled === (value === "enabled")).length}</span></Button>)}</div>
+						<div className="settings-filter-group provider-status-group" role="group" aria-label={t("provider.status")}>{([ ["enabled", t("provider.enabled")], ["disabled", t("provider.disabled")] ] as const).map(([value, label]) => <Button key={value} className="provider-status-filter" variant="ghost" aria-pressed={statusFilter === value} onClick={() => setStatusFilter((current) => current === value ? "all" : value)}>{label} <span className="provider-filter-count">{sourceRelays.filter((relay) => relay.enabled === (value === "enabled")).length}</span></Button>)}</div>
 					</div>
 					<div className="settings-toolbar-extras">
-						<Button variant="secondary" disabled={pending} aria-pressed={batch} onClick={() => { setBatch(!batch); setSelected([]); }}>{batch ? "退出批量管理" : "批量管理"}</Button>
-						<Button variant="primary" onClick={openPick} disabled={pending || batch}><Icon name="plus" size={14} />添加供应商</Button>
+						<Button variant="secondary" disabled={pending} aria-pressed={batch} onClick={() => { setBatch(!batch); setSelected([]); }}>{batch ? t("provider.exitBatch") : t("provider.batch")}</Button>
+						<Button variant="primary" data-settings-focus="providers:add" onClick={openPick} disabled={pending || batch}><Icon name="plus" size={14} />{t("provider.addProvider")}</Button>
 					</div>
 				</div>
-				{batch && <div className="settings-toolbar settings-batch-bar" role="group" aria-label="供应商批量操作">
-					<label className="provider-toggle inline"><input type="checkbox" aria-label="全选当前结果" checked={!!shownRelays.length && shownRelays.every((relay) => selected.includes(relay.id))} disabled={pending || !shownRelays.length} onChange={(event) => setSelected(event.target.checked ? shownRelays.map((relay) => relay.id) : [])} />全选当前结果</label><span role="status">已选 {selected.length} 个</span>
-					{([ ["enable", "批量启用"], ["disable", "批量停用"], ["delete", "批量删除"] ] as const).map(([action, label]) => <Button key={action} variant={action === "delete" ? "danger" : "secondary"} disabled={pending || !selected.length} onClick={() => setBatchAction(action)}>{label}</Button>)}
+				{batch && <div className="settings-toolbar settings-batch-bar" role="group" aria-label={t("provider.batchActions")}>
+					<label className="provider-toggle inline"><input type="checkbox" aria-label={t("provider.selectResults")} checked={!!shownRelays.length && shownRelays.every((relay) => selected.includes(relay.id))} disabled={pending || !shownRelays.length} onChange={(event) => setSelected(event.target.checked ? shownRelays.map((relay) => relay.id) : [])} />{t("provider.selectResults")}</label><span role="status">{t("provider.selected", { count: selected.length })}</span>
+					{([ ["enable", t("provider.batchEnable")], ["disable", t("provider.batchDisable")], ["delete", t("provider.batchDelete")] ] as const).map(([action, label]) => <Button key={action} variant={action === "delete" ? "danger" : "secondary"} disabled={pending || !selected.length} onClick={() => setBatchAction(action)}>{label}</Button>)}
 				</div>}
-				<section className="provider-list family-card" id="provider-list" aria-label="供应商列表">
+				<section className="provider-list family-card" id="provider-list" aria-label={t("provider.list")}>
 					{!shownRelays.length && (hasActiveProviderFilters
-						? <p className="family-empty">没有匹配的供应商，请调整搜索或状态筛选</p>
-						: <div className="provider-empty-state"><p className="family-empty">{sourceFilter === "all" ? "还没添加供应商" : "此来源下暂无供应商"}</p><Button variant="primary" disabled={pending} onClick={openPickFromEmpty}><Icon name="plus" size={14} />添加供应商</Button></div>)}
+						? <p className="family-empty">{t("provider.noProvidersMatch")}</p>
+						: <div className="provider-empty-state"><p className="family-empty">{sourceFilter === "all" ? t("provider.empty") : t("provider.emptySource")}</p><Button variant="primary" disabled={pending} onClick={openPickFromEmpty}><Icon name="plus" size={14} />{t("provider.addProvider")}</Button></div>)}
 					{shownRelays.map((relay) => {
 						const preset = matchPreset(relay.baseUrl);
-						const sourceLabel = providerSourceLabel(relay.baseUrl);
+						const sourceKind = providerSourceKind(relay.baseUrl);
+						const sourceLabel = t(`source.${sourceKind}`);
 						const protocol = RELAY_PROTOCOLS.find((item) => item.id === (relay.protocol ?? "openai"));
 						const lastTest = latestSettingsTest(metadata.tests, relay.id);
 						const testModel = relayTestModels.get(relay.id);
-						const rowTestError = rowTestErrors[relay.id];
+						const rowTestError = renderText(rowTestErrors[relay.id]);
 						const rowTestResult = rowTestResults[relay.id];
 						const rowTestRunning = rowTestingRelayId === relay.id;
 						const rowTestFailed = !!rowTestError || rowTestResult?.ok === false || (!rowTestResult && lastTest?.ok === false && !lastTest.configChanged);
 						const rowTestFailure = rowTestError ?? (rowTestResult ? rowTestResult.error : lastTest?.errorCategory) ?? "";
 						const rowTestFailureStatus = rowTestError ? undefined : (rowTestResult ?? lastTest)?.status;
 						const rowTestTimedOut = /timeout|timed\s*out|超时/i.test(rowTestFailure) || rowTestFailureStatus === 408 || rowTestFailureStatus === 504;
-						const rowTestStatus = rowTestRunning ? { label: "测试中…", tone: "running" } : rowTestFailed ? { label: rowTestTimedOut ? "连接超时" : "连接失败", tone: "error" } : rowTestResult?.ok ? { label: `${rowTestResult.latencyMs} ms`, tone: "success" } : lastTest?.configChanged ? { label: "待测试", tone: "warning" } : lastTest?.ok ? { label: `${lastTest.latencyMs} ms`, tone: "success" } : { label: "待测试", tone: "warning" };
+						const rowTestStatus = rowTestRunning ? { label: t("provider.testBusy"), tone: "running" } : rowTestFailed ? { label: rowTestTimedOut ? t("provider.timedOut") : t("provider.connectionFailed"), tone: "error" } : rowTestResult?.ok ? { label: `${rowTestResult.latencyMs} ms`, tone: "success" } : lastTest?.configChanged ? { label: t("provider.testPending"), tone: "warning" } : lastTest?.ok ? { label: `${lastTest.latencyMs} ms`, tone: "success" } : { label: t("provider.testPending"), tone: "warning" };
 						const copied = copyStatus?.relayId === relay.id;
 						const copyState = copied ? copyStatus?.state : undefined;
-						const copyLabel = copyState === "copied" ? `API 密钥已复制 ${relay.name}` : copyState === "failed" ? `复制 API 密钥失败 ${relay.name}` : `复制 API 密钥 ${relay.name}`;
-						const copyTitle = copyState === "copied" ? "API 密钥已复制" : copyState === "failed" ? "复制 API 密钥失败" : "复制 API 密钥";
+						const copyLabel = copyState === "copied" ? t("provider.keyCopiedLabel", { name: relay.name }) : copyState === "failed" ? t("provider.keyFailedLabel", { name: relay.name }) : t("provider.keyCopyLabel", { name: relay.name });
+						const copyTitle = copyState === "copied" ? t("provider.keyCopied") : copyState === "failed" ? t("provider.keyCopyFailed") : t("provider.copyKey");
 						const copyIcon = copyState === "copied" ? "check" : copyState === "failed" ? "alert" : "copy";
-						const rowTestTitle = rowTestError || (rowTestResult ? `${rowTestResult.ok ? "连接成功" : "连接失败"} · ${rowTestResult.latencyMs} ms${rowTestResult.status ? ` · HTTP ${rowTestResult.status}` : ""}${rowTestResult.error ? ` · ${rowTestResult.error}` : ""}` : settingsTestSummary(lastTest));
+						const rowTestTitle = rowTestError || (rowTestResult ? `${rowTestResult.ok ? t("provider.connectionOk") : t("provider.connectionFailed")} · ${rowTestResult.latencyMs} ms${rowTestResult.status ? ` · HTTP ${rowTestResult.status}` : ""}${rowTestResult.error ? ` · ${rowTestResult.error}` : ""}` : settingsTestSummary(lastTest, Date.now(), language));
 						return <div key={relay.id} className={`provider-row provider-relay-row ${batch ? "is-selecting" : ""} ${relay.enabled ? "" : "disabled"}`}>
-							{batch && <input type="checkbox" aria-label={`选择 ${relay.name}`} checked={selected.includes(relay.id)} disabled={pending} onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, relay.id] : ids.filter((id) => id !== relay.id))} />}
+							{batch && <input type="checkbox" aria-label={t("provider.selectProvider", { name: relay.name })} checked={selected.includes(relay.id)} disabled={pending} onChange={(event) => setSelected((ids) => event.target.checked ? [...ids, relay.id] : ids.filter((id) => id !== relay.id))} />}
 							<div className="provider-relay-main">
 								<span className="provider-avatar"><ProviderIcon id={preset?.id ?? ""} name={relay.name} size={32} /></span>
 								<span className="provider-row-text">
-										<span className="provider-row-title"><strong title={relay.name}>{relay.name}</strong>{protocol && protocol.id !== "openai" && <span className="provider-tag muted-tag provider-protocol-tag">{protocol.label}</span>}{(sourceLabel === "官方直连" || sourceLabel === "本机") && <span className="provider-tag provider-source-tag">{sourceLabel}</span>}</span>
-										<small className="provider-row-meta" title={rowTestTitle}><span className="provider-row-endpoint" title={settingsProviderEndpointTitle(relay.baseUrl)}>{settingsProviderEndpointLabel(relay.baseUrl)}</span><span className="provider-row-tags"><span className="settings-badge" data-tone={relayModelCount(relay.id) ? undefined : "warn"}>{relayModelCount(relay.id) ? `${relayModelCount(relay.id)} 个模型` : "未配置模型"}</span>{relay.apiKey && <span className="settings-badge is-mono" title="已保存密钥的指纹">{keyHint(relay.apiKey)}</span>}<span className={`provider-row-test-status is-${rowTestStatus.tone}`} role="status" aria-live="polite" title={rowTestTitle}><span className="provider-test-dot" aria-hidden="true" />{rowTestStatus.label}</span></span></small>
+										<span className="provider-row-title"><strong title={relay.name}>{relay.name}</strong>{protocol && protocol.id !== "openai" && <span className="provider-tag muted-tag provider-protocol-tag">{protocol.label}</span>}{(sourceKind === "vendor" || sourceKind === "local") && <span className="provider-tag provider-source-tag">{sourceLabel}</span>}</span>
+										<small className="provider-row-meta" title={rowTestTitle}><span className="provider-row-endpoint" title={settingsProviderEndpointTitle(relay.baseUrl)}>{settingsProviderEndpointLabel(relay.baseUrl)}</span><span className="provider-row-tags"><span className="settings-badge" data-tone={relayModelCount(relay.id) ? undefined : "warn"}>{relayModelCount(relay.id) ? t("provider.modelCount", { count: relayModelCount(relay.id) }) : t("provider.noConfiguredModels")}</span>{relay.apiKey && <span className="settings-badge is-mono" title={t("provider.keyFingerprint")}>{keyHint(relay.apiKey)}</span>}<span className={`provider-row-test-status is-${rowTestStatus.tone}`} role="status" aria-live="polite" title={rowTestTitle}><span className="provider-test-dot" aria-hidden="true" />{rowTestStatus.label}</span></span></small>
 								</span>
 							</div>
 							<div className="provider-row-side">
 								<div className="provider-row-actions">
-									<IconButton type="button" variant="ghost" size="compact" className="provider-test-button" aria-label={`测试连接 ${relay.name}`} aria-busy={rowTestRunning || undefined} title={rowTestRunning ? "正在测试模型请求耗时…" : testModel ? "测试模型请求响应耗时；可能产生少量 token" : "测试前会先获取可用模型"} disabled={pending || batch || !!rowTestingRelayId || !relay.baseUrl.trim() || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void testRelayFromRow(relay)}>
+									<IconButton type="button" variant="ghost" size="compact" className="provider-test-button" aria-label={t("provider.testProvider", { name: relay.name })} aria-busy={rowTestRunning || undefined} title={rowTestRunning ? t("provider.rowTesting") : testModel ? t("provider.rowTestHint") : t("provider.discoverFirst")} disabled={pending || batch || !!rowTestingRelayId || !relay.baseUrl.trim() || (!relay.apiKey && !preset?.keyOptional)} onClick={() => void testRelayFromRow(relay)}>
 										<span className={`provider-test-icon ${rowTestRunning ? "is-spinning" : ""}`}><Icon name={rowTestRunning ? "clock" : "gauge"} size={16} /></span>
 									</IconButton>
-									<IconButton type="button" variant="ghost" size="compact" className="provider-edit-button" aria-label={`编辑 ${relay.name}`} title="编辑供应商" disabled={pending || batch} onClick={() => openRelay(relay, preset)}><Icon name="edit" size={15} /></IconButton>
+									<IconButton type="button" variant="ghost" size="compact" className="provider-edit-button" data-settings-focus={`relay:${relay.id}`} aria-label={t("provider.editProvider", { name: relay.name })} title={t("provider.edit")} disabled={pending || batch} onClick={() => openRelay(relay, preset)}><Icon name="edit" size={15} /></IconButton>
 									{relay.apiKey && <IconButton type="button" variant="ghost" size="compact" className="provider-copy-button" aria-label={copyLabel} title={copyTitle} disabled={pending || batch} onClick={() => void copyRelayKey(relay)}><Icon name={copyIcon} size={15} /></IconButton>}
 								</div>
-								<label className="switch" title={relay.enabled ? "停用" : "启用"}>
-									<input type="checkbox" checked={relay.enabled} disabled={pending || batch || rowTestRunning} onChange={(event) => { const enabled = event.target.checked; void mutate(() => toggleRelay(relay.id, enabled)); }} aria-label={`${relay.enabled ? "停用" : "启用"} ${relay.name}`} />
+								<label className="switch" title={relay.enabled ? t("provider.disabled") : t("provider.enabled")}>
+									<input type="checkbox" checked={relay.enabled} disabled={pending || batch || rowTestRunning} onChange={(event) => { const enabled = event.target.checked; void mutate(() => toggleRelay(relay.id, enabled)); }} aria-label={t(relay.enabled ? "provider.disableProvider" : "provider.enableProvider", { name: relay.name })} />
 									<span className="slider" />
 								</label>
 							</div>
 						</div>;
 					})}
-					{(configError || error) && <p className="form-error provider-error" role="alert">{configError || error}</p>}
+					{(configError || error) && <p className="form-error provider-error" role="alert">{configError || renderText(error)}</p>}
 				</section>
 			</>
 		)}
@@ -828,9 +839,9 @@ export const ProvidersSettingsContent = forwardRef<SettingsEditorHandle, Provide
 		{batchAction && <ProviderBatchDialog operation={batchAction} ids={selected} linkedServices={selected.flatMap((id) => connectionUsage[id] ?? [])} initialImpact={batchImpact} onPreview={onPreviewBatch} onCommit={async (ids, operation, token) => {
 			let success = false;
 			await mutate(async () => { success = await onBatch(ids, operation, token); return success; });
-			if (success) { setSelected([]); setBatchAction(undefined); setNotice("批量操作已完成"); }
+			if (success) { setSelected([]); setBatchAction(undefined); setNotice(message("provider.batchDone")); }
 			return success;
-		}} pending={pending} error={configError || error} onClose={() => setBatchAction(undefined)} />}
-		{removing && <ConfirmDialog title={removing.title} description={removing.description} onConfirm={() => void mutate(removing.action)} onClose={() => setRemoving(undefined)} />}
+		}} pending={pending} error={configError || renderText(error)} onClose={() => setBatchAction(undefined)} />}
+		{removing && <ConfirmDialog title={renderText(removing.title)!} description={renderText(removing.description)!} onConfirm={() => void mutate(removing.action)} onClose={() => setRemoving(undefined)} />}
 	</div>;
 });

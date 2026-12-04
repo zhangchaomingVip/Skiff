@@ -1,10 +1,11 @@
+import { i18n as uiI18n } from "../i18n/core";
 import type { BrowserControl, BrowserStatus, BrowserTab, BrowserTarget } from "./native";
 import { isNewTab } from "./history";
 
 export const sameBrowser = (a: BrowserTarget | undefined | null, b: BrowserTarget | undefined | null) => !!a && !!b && a.chatId === b.chatId && a.generation === b.generation;
 export const canWatchBrowser = (status?: BrowserStatus | null) => !!status && ["ai", "human", "takingOver", "returning", "stopping", "stopped"].includes(status.control);
 export const browserControlLabels: Record<BrowserControl, string> = {
-	starting: "正在启动", ai: "AI 控制", human: "人工控制", takingOver: "正在接管", returning: "正在交还", stopping: "正在停止", stopped: "已停止", closing: "正在关闭", closed: "已关闭", disconnected: "浏览器已断开", faulted: "浏览器故障",
+	get starting() { return uiI18n.t("runtimeContent:starting"); }, get ai() { return uiI18n.t("runtimeContent:aiControl"); }, get human() { return uiI18n.t("runtimeContent:humanControl"); }, get takingOver() { return uiI18n.t("runtimeContent:takingOver"); }, get returning() { return uiI18n.t("runtimeContent:returningControl"); }, get stopping() { return uiI18n.t("runtimeContent:stopping"); }, get stopped() { return uiI18n.t("runtimeContent:stopped"); }, get closing() { return uiI18n.t("runtimeContent:closing"); }, get closed() { return uiI18n.t("runtimeContent:closed"); }, get disconnected() { return uiI18n.t("runtimeContent:browserDisconnected"); }, get faulted() { return uiI18n.t("runtimeContent:browserError"); },
 };
 /** A tab shows its page title, then the host, then a neutral new-tab label. */
 export function browserHost(url?: string | null) {
@@ -14,8 +15,8 @@ export function browserHost(url?: string | null) {
 	} catch { return ""; }
 }
 export function browserTabLabel(tab: Pick<BrowserTab, "title" | "url">) {
-	if (isNewTab(tab.url) && (tab.url || !tab.title.trim() || tab.title === "about:blank")) return "新标签页";
-	return tab.title.trim() || browserHost(tab.url) || "新标签页";
+	if (isNewTab(tab.url) && (tab.url || !tab.title.trim() || tab.title === "about:blank")) return uiI18n.t("runtimeContent:newTab");
+	return tab.title.trim() || browserHost(tab.url) || uiI18n.t("runtimeContent:newTab");
 }
 const validTab = (tab: unknown): tab is BrowserTab => {
 	if (!tab || typeof tab !== "object") return false;

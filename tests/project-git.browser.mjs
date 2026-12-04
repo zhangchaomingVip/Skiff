@@ -39,7 +39,7 @@ try {
 		await legacy.getByRole("button", { name: "移出所选项目" }).click();
 		await legacy.waitFor({ state: "hidden" });
 		await tool("文件").click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.locator(".git-file").first().waitFor();
 		await page.getByRole("button", { name: /^浏览项目：/ }).click();
 		assert.equal(await page.getByRole("option").count(), 20);
@@ -88,7 +88,7 @@ try {
 		});
 		await page.waitForFunction(() => window.skiffPreview.commands.filter((item) => item.command === "get_project_git_status").length === 20);
 		await chooseProject("cc-switch");
-		await page.getByText("Local project", { exact: true }).waitFor();
+		await page.getByText("本地项目", { exact: true }).waitFor();
 		assert.equal(await page.locator(".git-panel [role=alert]").count(), 0);
 		assert.equal(await page.getByRole("textbox", { name: "提交信息" }).count(), 0);
 		await page.screenshot({ path: fileURLToPath(new URL(`${theme}-local.png`, output)), animations: "disabled" });

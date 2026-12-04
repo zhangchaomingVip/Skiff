@@ -24,10 +24,10 @@ export interface ProviderPreset {
 	keyOptional?: boolean;
 }
 
-export const PRESET_KINDS: { kind: PresetKind; title: string; hint: string }[] = [
-	{ kind: "vendor", title: "供应商", hint: "模型厂商的官方 API" },
-	{ kind: "relay", title: "中转", hint: "一个密钥，多家模型" },
-	{ kind: "local", title: "本机", hint: "运行在这台电脑上" },
+export const PRESET_KINDS: { kind: PresetKind }[] = [
+	{ kind: "vendor" },
+	{ kind: "relay" },
+	{ kind: "local" },
 ];
 
 export const PROVIDER_PRESETS: ProviderPreset[] = [
@@ -99,8 +99,8 @@ export function matchPreset(baseUrl: string): ProviderPreset | undefined {
 }
 
 /** Presets whose name, id or endpoint host contains the query (empty = all). */
-export function filterPresets(query: string): ProviderPreset[] {
+export function filterPresets(query: string, displayName: (preset: ProviderPreset) => string = (preset) => preset.name): ProviderPreset[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return PROVIDER_PRESETS;
-	return PROVIDER_PRESETS.filter((preset) => preset.name.toLowerCase().includes(q) || preset.id.includes(q) || hostOf(preset.baseUrl).toLowerCase().includes(q));
+	return PROVIDER_PRESETS.filter((preset) => preset.name.toLowerCase().includes(q) || displayName(preset).toLowerCase().includes(q) || preset.id.includes(q) || hostOf(preset.baseUrl).toLowerCase().includes(q));
 }

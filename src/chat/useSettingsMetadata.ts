@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { listen } from "@tauri-apps/api/event";
 import type { SettingsMetadata } from "./settingsManagement";
 

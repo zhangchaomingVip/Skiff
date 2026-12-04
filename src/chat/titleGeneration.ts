@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { DERIVE_TITLE_MAX_LENGTH } from "./conversationDisplay";
 import { resolveSelection, type RuntimeOffer } from "./modelOffers";
 import { splitAttachments } from "./textAttachments";
@@ -85,7 +85,7 @@ export function buildTitlePrompt(messages: readonly ChatMessage[]): string | und
 	const assistantText = messageText(messages.find((message) => message.role === "assistant")).slice(0, 1000);
 	return [
 		`请为下面的对话${TITLE_PROMPT_MARKER}。`,
-		"要求：不超过 15 个字，概括对话主题；只输出标题本身，不要引号、书名号或解释；使用与用户相同的语言。",
+		"要求：中文不超过 15 个字；英文使用 3–6 个单词，尽量不超过 40 个字符；概括对话主题，只输出标题本身，不要引号、书名号或解释；使用与用户相同的语言，不受界面语言影响。",
 		"",
 		`用户：${userText}`,
 		...(assistantText ? [`助手：${assistantText}`] : []),

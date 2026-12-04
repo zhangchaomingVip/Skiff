@@ -1,5 +1,7 @@
+import { renderMessage } from "../i18n/message";
+import { useConnectionText, connectionMessage as message, type ConnectionText } from "../i18n/connectionMessages";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import { HARNESS_CONFIG_EVENT, readHarnessConfig, writeHarnessConfig, type HarnessKind } from "../chat/harnessConfig";
 import { displayHarnessVersion, newerHarnessVersion } from "../chat/harnessVersion";
 import { CodexRpc } from "../rpc/CodexRpc";
@@ -17,15 +19,16 @@ const names = { pi: "pi", codex: "Codex CLI", claude: "Claude Code" };
 const displayNames = { pi: "Pi", codex: "Codex", claude: "Claude" };
 
 export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: (locked: boolean, pending: boolean) => void; onManageProviders: () => void }>(function HarnessSettings({ onLockChange, onManageProviders }, ref) {
+	const { t, renderText } = useConnectionText();
 	const [saved, setSaved] = useState(readHarnessConfig);
 	const [draft, setDraft] = useState(readHarnessConfig);
 	const [detections, setDetections] = useState<Partial<Record<HarnessKind, Detection>>>({});
 	const [savedDetections, setSavedDetections] = useState<Partial<Record<HarnessKind, Detection>>>({});
 	const [latestVersions, setLatestVersions] = useState<Partial<Record<HarnessKind, string>>>({});
 	const [pending, setPending] = useState<string>();
-	const [notice, setNotice] = useState<string>();
-	const [error, setError] = useState<string>();
-	const [auth, setAuth] = useState<{ path: string; message: string; error?: boolean }>();
+	const [notice, setNotice] = useState<ConnectionText>();
+	const [error, setError] = useState<ConnectionText>();
+	const [auth, setAuth] = useState<{ path: string; message: ConnectionText; error?: boolean }>();
 	const [dragging, setDragging] = useState<HarnessKind>();
 	const [dropTarget, setDropTarget] = useState<{ engine: HarnessKind; before: boolean }>();
 	const [editing, setEditing] = useState<HarnessKind>();
@@ -81,11 +84,11 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 			if (save) {
 				const next = { ...readHarnessConfig(), [pathKey(engine)]: path };
 				writeHarnessConfig(next); setSaved(next); setDraft(previous => ({ ...previous, [pathKey(engine)]: path }));
-				setNotice(`${names[engine]} 路径已保存，下次连接生效。`);
+				setNotice(message("harness.pathSaved", { name: names[engine] }));
 			}
 			if (save || path === saved[pathKey(engine)]) setSavedDetections(previous => ({ ...previous, [engine]: { path, status } }));
 		} catch (reason) {
-			if (live.current) { setDetections(previous => ({ ...previous, [engine]: { path, error: String(reason) } })); setError(save ? `路径未保存：${String(reason)}` : undefined); }
+			if (live.current) { setDetections(previous => ({ ...previous, [engine]: { path, error: String(reason) } })); setError(save ? message("harness.pathFailed", { detail: String(reason) }) : undefined); }
 			if (live.current && !save && path === saved[pathKey(engine)]) setSavedDetections(previous => ({ ...previous, [engine]: { path, error: String(reason) } }));
 		} finally { finish(); }
 	};
@@ -98,32 +101,32 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 			await rpc.start(cwd, undefined, path);
 			const result = await rpc.request<Record<string, unknown>>("account/read", { refreshToken: false });
 			const account = record(result.account);
-			const message = account.type ? `已配置认证（${String(account.type)}）` : result.requiresOpenaiAuth === false ? "认证由 Codex 配置的提供商管理" : result.requiresOpenaiAuth === true ? "尚未登录，请在终端运行 codex login" : "认证状态未知，请检查 Codex CLI 配置";
-			if (live.current) setAuth({ path, message });
-		} catch (reason) { if (live.current) setAuth({ path, message: `认证检测失败：${String(reason)}`, error: true }); }
+			const authMessage = account.type ? message("harness.authConfigured", { type: String(account.type) }) : result.requiresOpenaiAuth === false ? message("harness.authProvider") : result.requiresOpenaiAuth === true ? message("harness.authLogin") : message("harness.authUnknown");
+			if (live.current) setAuth({ path, message: authMessage });
+		} catch (reason) { if (live.current) setAuth({ path, message: message("harness.authFailed", { detail: String(reason) }), error: true }); }
 		finally { await rpc.stop().catch(() => undefined); finish(); }
 	};
 	const setDefault = (defaultEngine: HarnessKind) => {
-		if (!readHarnessConfig().enabled[defaultEngine]) { setError("请先启用该应用，再将其设为默认引擎。"); return; }
-		try { const next = { ...readHarnessConfig(), defaultEngine }; writeHarnessConfig(next); setSaved(next); setDraft(previous => ({ ...previous, defaultEngine })); setError(undefined); setNotice("默认引擎已保存，仅影响之后新建的对话。"); }
-		catch (reason) { setError(`默认引擎未保存：${String(reason)}`); }
+		if (!readHarnessConfig().enabled[defaultEngine]) { setError(message("harness.enableFirst")); return; }
+		try { const next = { ...readHarnessConfig(), defaultEngine }; writeHarnessConfig(next); setSaved(next); setDraft(previous => ({ ...previous, defaultEngine })); setError(undefined); setNotice(message("harness.defaultSaved")); }
+		catch (reason) { setError(message("harness.defaultFailed", { detail: String(reason) })); }
 	};
 	const setEnabled = (engine: HarnessKind, enabled: boolean) => {
 		try {
 			const current = readHarnessConfig();
 			const nextEnabled = { ...current.enabled, [engine]: enabled };
-			if (!current.order.some(item => nextEnabled[item])) { setError("至少保留一个启用的应用。"); return; }
+			if (!current.order.some(item => nextEnabled[item])) { setError(message("harness.keepOne")); return; }
 			const defaultEngine = nextEnabled[current.defaultEngine] ? current.defaultEngine : current.order.find(item => nextEnabled[item]) ?? current.defaultEngine;
 			const next = { ...current, enabled: nextEnabled, defaultEngine };
 			writeHarnessConfig(next); setSaved(next); setDraft(previous => ({ ...previous, ...next }));
 			setError(undefined);
-			setNotice(defaultEngine !== current.defaultEngine ? `${displayNames[current.defaultEngine]} 已停用，默认引擎已切换为 ${displayNames[defaultEngine]}。` : undefined);
-		} catch (reason) { setError(`设置未保存：${String(reason)}`); }
+			setNotice(defaultEngine !== current.defaultEngine ? message("harness.defaultChanged", { previous: displayNames[current.defaultEngine], next: displayNames[defaultEngine] }) : undefined);
+		} catch (reason) { setError(message("harness.settingsFailed", { detail: String(reason) })); }
 	};
 	const upgrade = async (engine: HarnessKind) => {
 		if (!start(`${engine}:upgrade`)) return;
 		try { await invoke("harness_upgrade", { engine }); }
-		catch (reason) { if (live.current) setError(`${displayNames[engine]}升级失败：${String(reason)}`); return; }
+		catch (reason) { if (live.current) setError(message("harness.upgradeFailed", { name: displayNames[engine], detail: String(reason) })); return; }
 		finally { finish(); }
 		if (live.current) void detect(engine, false);
 	};
@@ -140,24 +143,24 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 		try {
 			const next = { ...current, order };
 			writeHarnessConfig(next); setSaved(next); setDraft(previous => ({ ...previous, order }));
-			setError(undefined); setNotice("应用顺序已保存。");
-		} catch (reason) { setError(`应用顺序未保存：${String(reason)}`); }
+			setError(undefined); setNotice(message("harness.orderSaved"));
+		} catch (reason) { setError(message("harness.orderFailed", { detail: String(reason) })); }
 	};
 	const editKey = editing ? pathKey(editing) : "piPath";
 	const editPathValue = draft[editKey].trim();
 	const editResult = editing && detections[editing]?.path === editPathValue ? detections[editing] : undefined;
 	return <section className="settings-page harness-settings" aria-labelledby="harness-title">
-		<h2 id="harness-title">应用</h2>
-		<div className="harness-list" role="list" aria-label="应用列表" onDragLeave={event => {
+		<h2 id="harness-title">{t("harness.title")}</h2>
+		<div className="harness-list" role="list" aria-label={t("harness.list")} onDragLeave={event => {
 			if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget as Node)) return;
 			const rect = event.currentTarget.getBoundingClientRect();
 			if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setDropTarget(undefined);
 		}}>{saved.order.map(engine => {
 			const path = saved[pathKey(engine)], detection = savedDetections[engine];
 			const result = detection?.path === path ? detection : undefined;
-			const programPath = result?.status?.path || path || "自动检测路径";
+			const programPath = result?.status?.path || path || t("harness.autoPath");
 			const newVersion = result?.status && newerHarnessVersion(result.status.version, latestVersions[engine]);
-			return <div key={engine} role="listitem" aria-label={`${displayNames[engine]} 引擎`} className={`settings-row harness-row${dragging === engine ? " is-dragging" : dropTarget?.engine === engine ? (dropTarget.before ? " drop-above" : " drop-below") : ""}`} draggable={!pending} onDragStart={event => {
+			return <div key={engine} role="listitem" aria-label={t("harness.engine", { name: displayNames[engine] })} className={`settings-row harness-row${dragging === engine ? " is-dragging" : dropTarget?.engine === engine ? (dropTarget.before ? " drop-above" : " drop-below") : ""}`} draggable={!pending} onDragStart={event => {
 				if (pending) { event.preventDefault(); return; }
 				draggingRef.current = engine;
 				setDragging(engine);
@@ -176,30 +179,30 @@ export const HarnessSettings = forwardRef<SettingsEditorHandle, { onLockChange: 
 				const rect = event.currentTarget.getBoundingClientRect();
 				reorder(source, engine, event.clientY < rect.top + rect.height / 2);
 			}}>
-				<div className="harness-identity"><IconButton variant="ghost" size="compact" className="harness-drag-handle" aria-label={`调整${displayNames[engine]}顺序`} title="拖拽任意位置调整顺序，也可使用上下方向键" disabled={!!pending} onKeyDown={event => {
+				<div className="harness-identity"><IconButton variant="ghost" size="compact" className="harness-drag-handle" aria-label={t("harness.reorder", { name: displayNames[engine] })} title={t("harness.dragHint")} disabled={!!pending} onKeyDown={event => {
 					if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 					event.preventDefault();
 					const before = event.key === "ArrowUp", target = saved.order[saved.order.indexOf(engine) + (before ? -1 : 1)];
 					if (target) reorder(engine, target, before);
-				}}><Icon name="grip" size={16} /></IconButton><button type="button" className="harness-app-button" aria-label={`${displayNames[engine]} 程序设置`} aria-haspopup="dialog" disabled={!!pending} onClick={() => editPath(engine)}><HarnessMark engine={engine} size={22} /><span className="harness-identity-text"><span className="harness-name">{displayNames[engine]}{saved.defaultEngine === engine && <span className="settings-badge is-accent">默认</span>}</span><span className="harness-meta"><code className="harness-path" title={programPath}>{programPath}</code>{pending === `${engine}:detect` ? <span className="settings-badge is-plain" role="status">检测中…</span> : result?.status ? <span className="settings-badge is-mono" title={`已安装 ${displayHarnessVersion(result.status.version)}`}>{displayHarnessVersion(result.status.version)}</span> : <span className="settings-badge" data-tone={result?.error ? "error" : "warn"}>{result?.error ? "不可用" : detection ? "待检测" : "检测中…"}</span>}{newVersion && <span className="settings-badge harness-new-version" data-tone="warn" title={`有新版本 ${newVersion}`}>↑ {newVersion}</span>}</span></span></button></div>
+				}}><Icon name="grip" size={16} /></IconButton><button type="button" className="harness-app-button" data-harness-settings={engine} aria-label={t("harness.programSettings", { name: displayNames[engine] })} aria-haspopup="dialog" disabled={!!pending} onClick={() => editPath(engine)}><HarnessMark engine={engine} size={22} /><span className="harness-identity-text"><span className="harness-name">{displayNames[engine]}{saved.defaultEngine === engine && <span className="settings-badge is-accent">{t("harness.default")}</span>}</span><span className="harness-meta"><code className="harness-path" title={programPath}>{programPath}</code>{pending === `${engine}:detect` ? <span className="settings-badge is-plain" role="status">{t("harness.detecting")}</span> : result?.status ? <span className="settings-badge is-mono" title={t("harness.installed", { version: displayHarnessVersion(result.status.version) })}>{displayHarnessVersion(result.status.version)}</span> : <span className="settings-badge" data-tone={result?.error ? "error" : "warn"}>{result?.error ? t("harness.unavailable") : detection ? t("harness.unchecked") : t("harness.detecting")}</span>}{newVersion && <span className="settings-badge harness-new-version" data-tone="warn" title={t("harness.newVersion", { version: newVersion })}>↑ {newVersion}</span>}</span></span></button></div>
 				<div className="harness-row-end">
-					<div className="harness-upgrade-content" data-update={newVersion ? "true" : undefined}><Button size="compact" title={newVersion ? `有新版本 ${newVersion}` : undefined} disabled={!!pending || !result?.status} loading={pending === `${engine}:upgrade`} onClick={() => void upgrade(engine)}><Icon name="upgrade" size={15} />升级</Button></div>
-					<button type="button" role="switch" className="harness-toggle" aria-label={`启用${displayNames[engine]}`} aria-checked={saved.enabled[engine]} disabled={!!pending} onClick={() => setEnabled(engine, !saved.enabled[engine])}><span /></button>
+					<div className="harness-upgrade-content" data-update={newVersion ? "true" : undefined}><Button size="compact" title={newVersion ? t("harness.newVersion", { version: newVersion }) : undefined} disabled={!!pending || !result?.status} loading={pending === `${engine}:upgrade`} onClick={() => void upgrade(engine)}><Icon name="upgrade" size={15} />{t("harness.upgrade")}</Button></div>
+					<button type="button" role="switch" className="harness-toggle" aria-label={t("harness.enable", { name: displayNames[engine] })} aria-checked={saved.enabled[engine]} disabled={!!pending} onClick={() => setEnabled(engine, !saved.enabled[engine])}><span /></button>
 				</div>
 			</div>;
 		})}</div>
-		{editing && <Dialog className="harness-editor" aria-label={`${names[editing]} 设置`} pending={!!pending} onClose={closeEditor} returnFocusSelector={`[aria-label="${displayNames[editing]} 程序设置"]`}>
-			<header className="harness-editor-header"><div className="harness-identity"><HarnessMark engine={editing} size={24} /><h3>{displayNames[editing]} 设置</h3></div><IconButton variant="ghost" aria-label="关闭程序设置" disabled={!!pending} onClick={closeEditor}><Icon name="close" size={18} /></IconButton></header>
-			<div className="harness-editor-actions">{saved.defaultEngine !== editing && <Button size="compact" disabled={!!pending || !saved.enabled[editing]} onClick={() => setDefault(editing)}>设为默认</Button>}{editing === "pi" && <Button size="compact" disabled={!!pending || dirty} onClick={() => { closeEditor(); onManageProviders(); }}>管理供应商</Button>}</div>
-			<p className="settings-row-hint">{editing === "claude" ? "沿用 Claude Code 的登录与配置，支持 CC Switch；会话默认请求批准。配置目录遵循 CLAUDE_CONFIG_DIR。" : editing === "pi" ? "模型与认证在供应商设置中管理。" : "使用 Codex CLI 的登录与提供商配置。"}</p>
-			<label className="settings-row-title" htmlFor={`harness-${editing}-path`}>程序路径（留空自动检测）</label>
-			<Input id={`harness-${editing}-path`} value={draft[editKey]} placeholder={editing === "claude" ? "claude.exe 或 claude.cmd" : editing === "pi" ? "pi 或 pi.cmd" : "codex.exe 或 codex.cmd"} disabled={!!pending} onChange={event => { setDraft(previous => ({ ...previous, [editKey]: event.target.value })); setError(undefined); setNotice(undefined); }} />
+		{editing && <Dialog className="harness-editor" aria-label={t("harness.settings", { name: names[editing] })} pending={!!pending} onClose={closeEditor} returnFocusSelector={`[data-harness-settings="${editing}"]`}>
+			<header className="harness-editor-header"><div className="harness-identity"><HarnessMark engine={editing} size={24} /><h3>{t("harness.settings", { name: displayNames[editing] })}</h3></div><IconButton variant="ghost" aria-label={t("harness.close")} disabled={!!pending} onClick={closeEditor}><Icon name="close" size={18} /></IconButton></header>
+			<div className="harness-editor-actions">{saved.defaultEngine !== editing && <Button size="compact" disabled={!!pending || !saved.enabled[editing]} onClick={() => setDefault(editing)}>{t("harness.makeDefault")}</Button>}{editing === "pi" && <Button size="compact" disabled={!!pending || dirty} onClick={() => { closeEditor(); onManageProviders(); }}>{t("harness.manage")}</Button>}</div>
+			<p className="settings-row-hint">{editing === "claude" ? t("harness.claudeHint") : editing === "pi" ? t("harness.piHint") : t("harness.codexHint")}</p>
+			<label className="settings-row-title" htmlFor={`harness-${editing}-path`}>{t("harness.path")}</label>
+			<Input id={`harness-${editing}-path`} value={draft[editKey]} placeholder={editing === "claude" ? t("harness.claudePath") : editing === "pi" ? t("harness.piPath") : t("harness.codexPath")} disabled={!!pending} onChange={event => { setDraft(previous => ({ ...previous, [editKey]: event.target.value })); setError(undefined); setNotice(undefined); }} />
 			{editResult?.status && <div className="harness-detection" role="status"><span>{editResult.status.version}</span><code>{editResult.status.path}</code></div>}
-			{editResult?.error && !error && <p className="form-error" role="alert">{editResult.error}</p>}
-			{editing === "codex" && <div className="harness-auth"><Button size="compact" disabled={!!pending} loading={pending === "codex:auth"} onClick={() => void detectAuth()}>检测认证状态</Button>{auth?.path === editPathValue && <p role={auth.error ? "alert" : "status"} className={auth.error ? "form-error" : "settings-row-hint"}>{auth.message}</p>}</div>}
-			{notice && <p role="status" className="settings-deferred">{notice}</p>}{error && <p role="alert" className="form-error">{error}</p>}
-			<footer className="harness-editor-footer"><span className="settings-row-hint">路径保存后，下次连接生效</span><div><Button disabled={!!pending} onClick={() => void detect(editing, false)} loading={pending === `${editing}:detect`}>检测程序</Button><Button variant="primary" disabled={!!pending || saved[editKey] === editPathValue} onClick={() => void detect(editing, true)} loading={pending === `${editing}:save`}>保存路径</Button></div></footer>
+			{editResult?.error && !error && <p className="form-error" role="alert">{renderMessage(editResult.error)}</p>}
+			{editing === "codex" && <div className="harness-auth"><Button size="compact" disabled={!!pending} loading={pending === "codex:auth"} onClick={() => void detectAuth()}>{t("harness.checkAuth")}</Button>{auth?.path === editPathValue && <p role={auth.error ? "alert" : "status"} className={auth.error ? "form-error" : "settings-row-hint"}>{renderText(auth.message)}</p>}</div>}
+			{notice && <p role="status" className="settings-deferred">{renderText(notice)}</p>}{error && <p role="alert" className="form-error">{renderText(error)}</p>}
+			<footer className="harness-editor-footer"><span className="settings-row-hint">{t("harness.pathHint")}</span><div><Button disabled={!!pending} onClick={() => void detect(editing, false)} loading={pending === `${editing}:detect`}>{t("harness.detect")}</Button><Button variant="primary" disabled={!!pending || saved[editKey] === editPathValue} onClick={() => void detect(editing, true)} loading={pending === `${editing}:save`}>{t("harness.savePath")}</Button></div></footer>
 		</Dialog>}
-		{!editing && notice && <p role="status" className="settings-deferred">{notice}</p>}{!editing && error && <p role="alert" className="form-error">{error}</p>}
+		{!editing && notice && <p role="status" className="settings-deferred">{renderText(notice)}</p>}{!editing && error && <p role="alert" className="form-error">{renderText(error)}</p>}
 	</section>;
 });

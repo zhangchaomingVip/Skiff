@@ -1,3 +1,6 @@
+import { displayDate } from "../i18n/displayFormat";
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import { assetCanvasId, canvasLabel } from "../workbench/designCanvases";
 import type { GenerationAsset, GenerationKind, GenerationStudio } from "../workbench/useGenerationStudio";
@@ -26,11 +29,9 @@ function dayLabel(timestamp: number) {
 	const now = new Date();
 	const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
 	const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
-	if (days === 0) return "今日";
-	if (days === 1) return "昨日";
-	return date.getFullYear() === now.getFullYear()
-		? `${date.getMonth() + 1}月${date.getDate()}日`
-		: `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+	if (days === 0) return uiI18n.t("workspaceContent:today");
+	if (days === 1) return uiI18n.t("workspaceContent:yesterday");
+	return displayDate(date, { month: "long", day: "numeric", ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {}) });
 }
 
 function groupByDay(assets: GenerationAsset[]) {
@@ -52,22 +53,23 @@ function AssetPreview({ asset, studio, onClose, onUseImage, onUseVideo }: {
 	onUseImage: (asset: GenerationAsset) => void;
 	onUseVideo: (asset: GenerationAsset) => void;
 }) {
+	useTranslation("workspaceContent");
 	const [moving, setMoving] = useState<GenerationAsset>();
 	return <>
-		<Dialog className="generation-preview-dialog" aria-label="作品预览" returnFocusSelector=".asset-thumb-main" onClose={onClose}>
-			<header><div><strong>{assetTitle(asset)}</strong><small>{asset.name}</small></div><IconButton size="compact" variant="ghost" aria-label="关闭作品预览" onClick={onClose}><Icon name="close" /></IconButton></header>
+		<Dialog className="generation-preview-dialog" aria-label={uiI18n.t("workspaceContent:assetPreview")} returnFocusSelector=".asset-thumb-main" onClose={onClose}>
+			<header><div><strong>{assetTitle(asset)}</strong><small>{asset.name}</small></div><IconButton size="compact" variant="ghost" aria-label={uiI18n.t("workspaceContent:closeAssetPreview")} onClick={onClose}><Icon name="close" /></IconButton></header>
 			<div className="generation-preview-media"><MediaView key={asset.id} asset={asset} playing /></div>
 			<div className="generation-preview-info">
 				{asset.prompt && <p>{asset.prompt}</p>}
-				{asset.job && <small>{asset.job.serviceName} · {asset.job.modelId} · {(asset.job.actualSize ?? asset.job.size).replace("x", " × ")} · {new Date(asset.createdAt).toLocaleString()}</small>}
-				{asset.videoJob && <small>{asset.videoJob.serviceName} · {asset.videoJob.modelId} · {asset.videoJob.duration} 秒 · {new Date(asset.createdAt).toLocaleString()}</small>}
-				<small>对话：{canvasLabel(studio.canvases, assetCanvasId(asset, studio.canvases))}</small>
+				{asset.job && <small>{asset.job.serviceName} · {asset.job.modelId} · {(asset.job.actualSize ?? asset.job.size).replace("x", " × ")} · {displayDate(asset.createdAt, { dateStyle: "medium", timeStyle: "short" })}</small>}
+				{asset.videoJob && <small>{asset.videoJob.serviceName} · {asset.videoJob.modelId} · {uiI18n.t("details:seconds", { seconds: asset.videoJob.duration })} · {displayDate(asset.createdAt, { dateStyle: "medium", timeStyle: "short" })}</small>}
+				<small>{uiI18n.t("media:workspace.chat")} {canvasLabel(studio.canvases, assetCanvasId(asset, studio.canvases))}</small>
 			</div>
 			<footer>
-				{isRemoved(asset) && <Button size="compact" onClick={() => { onClose(); void studio.setAssetRemoved(asset, false); }}><Icon name="refresh" size={14} />恢复到作品流</Button>}
-				{asset.kind === "image" && <><Button size="compact" onClick={() => { onClose(); onUseImage(asset); }}><Icon name="imageSpark" />用作参考图</Button>
-					<Button size="compact" onClick={() => { onClose(); onUseVideo(asset); }}><Icon name="video" />用作首帧</Button></>}
-				<Button size="compact" variant="ghost" onClick={() => setMoving(asset)}><Icon name="message" size={14} />移到对话…</Button>
+				{isRemoved(asset) && <Button size="compact" onClick={() => { onClose(); void studio.setAssetRemoved(asset, false); }}><Icon name="refresh" size={14} />{uiI18n.t("workspaceContent:restoreToTimeline")}</Button>}
+				{asset.kind === "image" && <><Button size="compact" onClick={() => { onClose(); onUseImage(asset); }}><Icon name="imageSpark" />{uiI18n.t("workspaceContent:useAsReference")}</Button>
+					<Button size="compact" onClick={() => { onClose(); onUseVideo(asset); }}><Icon name="video" />{uiI18n.t("workspaceContent:useAsFirstFrame")}</Button></>}
+				<Button size="compact" variant="ghost" onClick={() => setMoving(asset)}><Icon name="message" size={14} />{uiI18n.t("workspaceContent:moveToChat")}</Button>
 			</footer>
 		</Dialog>
 		{moving && <MoveAssetDialog asset={moving} canvases={studio.activeCanvases} onMove={(target) => void studio.moveAsset(moving, target)} onClose={() => setMoving(undefined)} />}
@@ -80,6 +82,7 @@ function AssetPreview({ asset, studio, onClose, onUseImage, onUseVideo }: {
 /** Grid masonry: each tile spans as many small row tracks as its rendered height needs,
  *  so tiles flow left to right like a normal grid while keeping their natural ratio. */
 function TimelineRow({ masonry, children }: { masonry?: boolean; children: ReactNode }) {
+	useTranslation("workspaceContent");
 	const grid = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const node = grid.current;
@@ -110,6 +113,7 @@ function TimelineGrid({ assets, onPick, onPreview, selectedId, emptyTitle, empty
 	emptyTitle: string;
 	emptyText: string;
 }) {
+	useTranslation("workspaceContent");
 	if (!assets.length) return <div className="generation-empty"><Icon name="image" size={28} /><h2>{emptyTitle}</h2><p>{emptyText}</p></div>;
 	const groups = groupByDay(assets);
 	return <div className="asset-timeline">
@@ -117,8 +121,8 @@ function TimelineGrid({ assets, onPick, onPreview, selectedId, emptyTitle, empty
 			<h3 className="asset-timeline-date">{label}<span>{items.length}</span></h3>
 			<TimelineRow masonry={masonry}>
 				{items.map((asset) => <div className="asset-thumb" key={asset.id} data-kind={asset.kind} data-selected={selectedId === asset.id || undefined}>
-					<button type="button" className="asset-thumb-main" aria-label={`预览作品：${asset.name}`} onClick={() => onPick(asset)}><MediaView asset={asset} />{asset.kind === "video" && <span className="asset-thumb-duration">{durationLabel(asset)}</span>}</button>
-					{onPreview && <button type="button" className="asset-thumb-preview" aria-label={`查看详情：${asset.name}`} onClick={() => onPreview(asset)}><Icon name="eye" size={14} /></button>}
+					<button type="button" className="asset-thumb-main" aria-label={uiI18n.t("details:previewAsset", { name: asset.name })} onClick={() => onPick(asset)}><MediaView asset={asset} />{asset.kind === "video" && <span className="asset-thumb-duration">{durationLabel(asset)}</span>}</button>
+					{onPreview && <button type="button" className="asset-thumb-preview" aria-label={uiI18n.t("details:assetDetails", { name: asset.name })} onClick={() => onPreview(asset)}><Icon name="eye" size={14} /></button>}
 				</div>)}
 			</TimelineRow>
 		</section>)}
@@ -136,6 +140,7 @@ function AssetBoard({ title, ariaLabel, emptyTitle, emptyText, assets, studio, o
 	onImageToImage: (asset: GenerationAsset) => void;
 	onImageToVideo: (asset: GenerationAsset) => void;
 }) {
+	useTranslation("workspaceContent");
 	const [filter, setFilter] = useState<BoardFilter>("all");
 	const [selected, setSelected] = useState<GenerationAsset>();
 	const live = assets.filter((asset) => !isRemoved(asset));
@@ -145,25 +150,25 @@ function AssetBoard({ title, ariaLabel, emptyTitle, emptyText, assets, studio, o
 	const scoped = filter === "removed" ? removed : live.filter((asset) => filter === "all" || asset.kind === filter);
 	const sorted = [...scoped].sort((before, after) => after.createdAt - before.createdAt);
 	const filters: Array<{ value: BoardFilter; label: string }> = [
-		{ value: "all", label: `全部 ${live.length}` },
-		{ value: "image", label: `图片 ${images}` },
-		{ value: "video", label: `视频 ${videos}` },
+		{ value: "all", label: uiI18n.t("details:allAssets", { count: live.length }) },
+		{ value: "image", label: uiI18n.t("details:imageAssets", { count: images }) },
+		{ value: "video", label: uiI18n.t("details:videoAssets", { count: videos }) },
 	];
 	return <section className="asset-library design-canvas" aria-label={ariaLabel}>
 		<div className="asset-library-scroll">
 			{/* One quiet row: the title, the kind filter, and the bin set apart at the end. */}
 			<div className="generation-gallery-heading asset-library-heading">
 				<h2>{title}</h2>
-				<SegmentedControl label="作品筛选" value={filter} onChange={setFilter} options={filters} />
-				{removed.length > 0 && <Button size="compact" variant="ghost" className="asset-library-removed" aria-pressed={filter === "removed"} onClick={() => setFilter(filter === "removed" ? "all" : "removed")}><Icon name="archive" size={14} />已移除 {removed.length}</Button>}
+				<SegmentedControl label={uiI18n.t("workspaceContent:filterAssets")} value={filter} onChange={setFilter} options={filters} />
+				{removed.length > 0 && <Button size="compact" variant="ghost" className="asset-library-removed" aria-pressed={filter === "removed"} onClick={() => setFilter(filter === "removed" ? "all" : "removed")}><Icon name="archive" size={14} />{uiI18n.t("workspaceContent:removed")}{removed.length}</Button>}
 			</div>
 			<TimelineGrid
 				masonry
 				assets={sorted}
 				onPick={setSelected}
 				selectedId={selected?.id}
-				emptyTitle={filter === "removed" ? "没有已移除的作品" : filter === "video" ? "还没有视频" : filter === "image" ? "还没有图片" : emptyTitle}
-				emptyText={filter === "removed" ? "从作品流移除的图片会收在这里，可随时恢复。" : emptyText}
+				emptyTitle={filter === "removed" ? uiI18n.t("workspaceContent:noRemovedAssets") : filter === "video" ? uiI18n.t("workspaceContent:noVideosYet") : filter === "image" ? uiI18n.t("workspaceContent:noImagesYet") : emptyTitle}
+				emptyText={filter === "removed" ? uiI18n.t("workspaceContent:imagesRemovedFromTheTimelineAppearHereAndCan") : emptyText}
 			/>
 		</div>
 		{selected && <AssetPreview asset={selected} studio={studio} onClose={() => setSelected(undefined)} onUseImage={onImageToImage} onUseVideo={onImageToVideo} />}
@@ -177,11 +182,12 @@ export function DesignAssetLibrary({ studio, assets, onImageToImage, onImageToVi
 	onImageToImage: (asset: GenerationAsset) => void;
 	onImageToVideo: (asset: GenerationAsset) => void;
 }) {
+	useTranslation("workspaceContent");
 	return <AssetBoard
-		ariaLabel="资产库"
-		title="资产库"
-		emptyTitle="还没有素材"
-		emptyText="生成或导入作品后，会在这里按日期集中展示。"
+		ariaLabel={uiI18n.t("workspaceContent:assetLibrary")}
+		title={uiI18n.t("workspaceContent:assetLibrary")}
+		emptyTitle={uiI18n.t("workspaceContent:noAssetsYet")}
+		emptyText={uiI18n.t("workspaceContent:generatedAndImportedAssetsAppearHereGroupedByDate")}
 		assets={assets}
 		studio={studio}
 		onImageToImage={onImageToImage}
@@ -199,6 +205,7 @@ export function HistoryDrawer({ studio, assets, kind, onFillImage, onFillVideo, 
 	onFillVideo: (asset: GenerationAsset) => void;
 	onClose: () => void;
 }) {
+	useTranslation("workspaceContent");
 	const [selected, setSelected] = useState<GenerationAsset>();
 	const [filledId, setFilledId] = useState<string>();
 	const images = assets.filter((asset) => asset.kind === "image" && !isRemoved(asset)).sort((before, after) => after.createdAt - before.createdAt);
@@ -206,14 +213,14 @@ export function HistoryDrawer({ studio, assets, kind, onFillImage, onFillVideo, 
 		if (kind === "video") onFillVideo(asset); else onFillImage(asset);
 		setFilledId(asset.id);
 	};
-	return <aside className="design-history-drawer" aria-label="历史垫图">
+	return <aside className="design-history-drawer" aria-label={uiI18n.t("workspaceContent:imageHistory")}>
 		<header>
 			<div>
-				<span className="generation-eyebrow">HISTORY</span>
-				<h2>历史垫图</h2>
-				<p>点击图片填入当前{kind === "video" ? "首帧" : "参考图"}位</p>
+				<span className="generation-eyebrow">{uiI18n.t("workspaceContent:history")}</span>
+				<h2>{uiI18n.t("workspaceContent:imageHistory")}</h2>
+				<p>{uiI18n.t("details:fillReference", { slot: kind === "video" ? uiI18n.t("workspaceContent:firstFrame") : uiI18n.t("workspaceContent:referenceImage") })}</p>
 			</div>
-			<IconButton size="compact" variant="ghost" aria-label="关闭历史垫图" onClick={onClose}><Icon name="close" /></IconButton>
+			<IconButton size="compact" variant="ghost" aria-label={uiI18n.t("workspaceContent:closeImageHistory")} onClick={onClose}><Icon name="close" /></IconButton>
 		</header>
 		<div className="design-history-body">
 			<TimelineGrid
@@ -221,8 +228,8 @@ export function HistoryDrawer({ studio, assets, kind, onFillImage, onFillVideo, 
 				onPick={pick}
 				onPreview={setSelected}
 				selectedId={filledId}
-				emptyTitle="还没有可垫图的历史图片"
-				emptyText="生成图片后，会按日期出现在这里，可随时垫入输入框。"
+				emptyTitle={uiI18n.t("workspaceContent:noPreviousImagesAvailable")}
+				emptyText={uiI18n.t("workspaceContent:generatedImagesAppearHereByDateReadyToUse")}
 			/>
 		</div>
 		{selected && <AssetPreview asset={selected} studio={studio} onClose={() => setSelected(undefined)} onUseImage={onFillImage} onUseVideo={onFillVideo} />}

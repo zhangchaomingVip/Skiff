@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareVideoReference, videoGenerationNative, videoJobActive, videoJobBlocks, type VideoConfig, type VideoJob } from "./videoGeneration";
 
@@ -36,7 +37,7 @@ export function useVideoGeneration() {
 				const next = await videoGenerationNative.jobs();
 				if (!stopped && revision === jobRevision.current) setJobs(next);
 			}
-			catch (reason) { if (!stopped) setError(`无法读取视频状态：${String(reason)}`); }
+			catch (reason) { if (!stopped) setError(productMessage("flow:videoStatusFailed", { detail: String(reason) })); }
 			if (!stopped) timer = setTimeout(() => void poll(), 1000);
 		};
 		timer = setTimeout(() => void poll(), 500);

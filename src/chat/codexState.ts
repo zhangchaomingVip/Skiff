@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import type { CodexEvent } from "../rpc/CodexRpc";
 import type { ChatMessage, ContentBlock, SessionState } from "./types";
 import type { DialogReply, ExtensionDialog } from "./interactions";
@@ -16,7 +17,7 @@ export function codexMessage(item: Record<string, unknown>, turnId: string, done
 	else if (type === "agentMessage" || type === "plan") blocks = [{ kind: "text", text: string(item.text) }];
 	else if (type === "reasoning") blocks = [{ kind: "thinking", text: list(item.summary).map(string).join("\n") || list(item.content).map(string).join("\n") }];
 	else {
-		const name = type === "commandExecution" ? "bash" : type === "fileChange" ? "edit" : string(item.tool) || type || "Codex 工具";
+		const name = type === "commandExecution" ? "bash" : type === "fileChange" ? "edit" : string(item.tool) || type || "Codex";
 		const args = type === "commandExecution" ? { command: item.command, cwd: item.cwd } : type === "fileChange" ? item.changes : item.arguments ?? item;
 		const diff = type === "fileChange" ? list(item.changes).map(record).map(change => `${string(change.path)}\n${string(change.diff)}`).join("\n") : undefined;
 		const result = item.aggregatedOutput ?? item.result ?? item.error ?? diff ?? item.contentItems ?? item;
@@ -29,11 +30,11 @@ export function codexReduce(state: SessionState, event: CodexEvent, now = Date.n
 	const p = event.params;
 	const turn = record(p.turn);
 	const turnId = string(p.turnId) || string(turn.id);
-	if (event.method === "skiff/usageError") return { ...state, notices: [...state.notices.filter(notice => notice.id !== "codex-usage"), { id: "codex-usage", kind: "warning", text: "Codex 用量保存失败，本轮统计可能不完整。" }] };
+	if (event.method === "skiff/usageError") return { ...state, notices: [...state.notices.filter(notice => notice.id !== "codex-usage"), { id: "codex-usage", kind: "warning", text: productMessage("runtimeContent:couldNotSaveCodexUsageStatisticsForThis") }] };
 	if (event.method === "turn/started") return state.activeRun?.turnId === turnId ? state : { ...state, isStreaming: true, lastError: undefined, lastOutcome: undefined, activeRun: { startedAt: now, turnId }, dialogs: [] };
-	if (event.method === "bridge/exit") return { ...state, isStreaming: false, activeRun: undefined, pendingPrompt: undefined, stopping: false, dialogs: [], lastError: "Codex 连接已断开，请重新连接。", messages: state.messages.map(message => ({ ...message, streaming: false })) };
+	if (event.method === "bridge/exit") return { ...state, isStreaming: false, activeRun: undefined, pendingPrompt: undefined, stopping: false, dialogs: [], lastError: productMessage("runtimeContent:codexDisconnectedReconnect"), messages: state.messages.map(message => ({ ...message, streaming: false })) };
 	if (event.method === "serverRequest/resolved") return { ...state, dialogs: state.dialogs?.filter(dialog => dialog.id !== JSON.stringify(p.requestId)) };
-	if (event.method === "error") return { ...state, lastError: string(record(p.error).message) || "Codex 执行失败" };
+	if (event.method === "error") return { ...state, lastError: string(record(p.error).message) || productMessage("runtimeContent:codexExecutionFailed") };
 	if (event.method === "thread/tokenUsage/updated") {
 		const usage = record(p.tokenUsage), last = record(usage.last);
 		const tokens = typeof last.totalTokens === "number" ? last.totalTokens : null;
@@ -42,7 +43,7 @@ export function codexReduce(state: SessionState, event: CodexEvent, now = Date.n
 	if (event.method === "turn/completed") {
 		if (state.activeRun?.turnId && state.activeRun.turnId !== turnId) return state;
 		const reason = turn.status === "interrupted" ? "manual" : turn.status === "failed" ? "error" : "stop";
-		const error = string(record(turn.error).message) || (reason === "error" ? "Codex 执行失败" : undefined);
+		const error = string(record(turn.error).message) || (reason === "error" ? productMessage("runtimeContent:codexExecutionFailed") : undefined);
 		const messages = state.messages.map(message => ({ ...message, streaming: false }));
 		let last = messages.length - 1;
 		while (last >= 0 && (messages[last].role !== "assistant" || !messages[last].id.startsWith(`codex:${turnId}:`))) last--;
@@ -98,14 +99,14 @@ export function codexDialog(event: CodexEvent): ExtensionDialog | undefined {
 	if (event.method === "item/commandExecution/requestApproval" || event.method === "item/fileChange/requestApproval") {
 		const available = list(p.availableDecisions);
 		const decisions = ["accept", "decline", "cancel"].filter(decision => !available.length || available.includes(decision));
-		return { ...base, method: "select", title: event.method.includes("commandExecution") ? "Codex 请求执行命令" : "Codex 请求修改文件", options: decisions.map(decision => decision === "accept" ? "允许本次" : decision === "decline" ? "拒绝" : "取消本轮") };
+		return { ...base, method: "select", title: event.method.includes("commandExecution") ? productMessage("runtimeContent:codexRequestsCommandExecution") : productMessage("runtimeContent:codexRequestsFileChanges"), options: decisions, optionLabels: { accept: productMessage("details:allowOnce"), decline: productMessage("details:deny"), cancel: productMessage("details:cancelTurn") } };
 	}
-	if (event.method === "item/permissions/requestApproval") return { ...base, method: "confirm", title: "Codex 请求权限（仅本轮）" };
-	if (event.method === "item/tool/requestUserInput") return { ...base, method: "input", title: "Codex 需要补充信息", questions: list(p.questions).map(record).map(q => ({ id: string(q.id), question: string(q.question), options: list(q.options).map(record).map(o => string(o.label)), secret: q.isSecret === true })) };
+	if (event.method === "item/permissions/requestApproval") return { ...base, method: "confirm", title: productMessage("runtimeContent:codexRequestsPermissionsThisTurnOnly") };
+	if (event.method === "item/tool/requestUserInput") return { ...base, method: "input", title: productMessage("runtimeContent:codexNeedsMoreInformation"), questions: list(p.questions).map(record).map(q => ({ id: string(q.id), question: string(q.question), options: list(q.options).map(record).map(o => string(o.label)), secret: q.isSecret === true })) };
 }
 
 export function codexReply(event: CodexEvent, reply: DialogReply): unknown {
 	if (event.method === "item/tool/requestUserInput") return { answers: "answers" in reply ? reply.answers : {} };
 	if (event.method === "item/permissions/requestApproval") return { permissions: "confirmed" in reply && reply.confirmed ? event.params.permissions : {}, scope: "turn" };
-	return { decision: "value" in reply ? reply.value === "允许本次" ? "accept" : reply.value === "拒绝" ? "decline" : "cancel" : "cancel" };
+	return { decision: "value" in reply ? reply.value === "accept" ? "accept" : reply.value === "decline" ? "decline" : "cancel" : "cancel" };
 }

@@ -1,5 +1,9 @@
+import { useTranslation } from "../i18n/react";
+import { renderMessage } from "../i18n/message";
+import { Trans } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { WebSearchControls, WebSearchEngine, WebSearchProvider } from "../chat/webSearch";
 import { Button, IconButton, Input } from "./ui";
 import { Icon } from "./Icon";
@@ -11,7 +15,7 @@ import { Icon } from "./Icon";
 const openLink = (url: string) => void invoke("open_url", { url }).catch(() => { window.open(url, "_blank", "noreferrer"); });
 
 interface ProviderCopy {
-	label: string;
+	label?: string;
 	/** Request host, shown as the row's third column; the self-built engine has none. */
 	host?: string;
 	/** Address the engine hands out keys from; the self-built engine has none. */
@@ -25,7 +29,7 @@ const PROVIDER_COPY: Record<WebSearchProvider, ProviderCopy> = {
 	tavily: { label: "Tavily", host: "api.tavily.com", keyUrl: "https://app.tavily.com", placeholder: "tvly-…" },
 	exa: { label: "Exa", host: "api.exa.ai", keyUrl: "https://dashboard.exa.ai/api-keys", placeholder: "exa-…" },
 	deepseek: { label: "DeepSeek", host: "api.deepseek.com", keyUrl: "https://platform.deepseek.com/api_keys", placeholder: "sk-…" },
-	custom: { label: "自建", placeholder: "可选，反向代理要求时填写", needsBaseUrl: true },
+	custom: { needsBaseUrl: true },
 };
 
 /**
@@ -33,21 +37,23 @@ const PROVIDER_COPY: Record<WebSearchProvider, ProviderCopy> = {
  * it talks to, which credential is stored, and whether the last check passed.
  * The row is a single line, so the state lives in columns rather than a sub-line.
  */
-function engineState(engine: WebSearchEngine, search: WebSearchControls): { tone: "ready" | "pending" | "error"; credential: string; credentialTitle?: string; host?: string; hostTone?: "warn"; badge?: { tone: string; label: string } } {
+function engineState(engine: WebSearchEngine, search: WebSearchControls, t: TFunction<"preferences">): { tone: "ready" | "pending" | "error"; credential: string; credentialTitle?: string; host?: string; hostTone?: "warn"; badge?: { tone: string; label: string } } {
 	const copy = PROVIDER_COPY[engine.provider];
 	const validation = search.validations[engine.provider];
 	const key = engine.keyHint ? `Key ${engine.keyHint}` : undefined;
 	const badge = search.validating === engine.provider
-		? { tone: "idle", label: "验证中…" }
+		? { tone: "idle", label: t("webSearch.validating") }
 		: validation && !validation.ok
-			? { tone: "error", label: "验证失败" }
-			: validation?.ok ? { tone: "ok", label: "验证通过" } : undefined;
-	if (!engine.configured) return { tone: "pending", credential: copy.needsBaseUrl ? "未配置接口地址" : "未配置 API Key", host: copy.host, badge };
+			? { tone: "error", label: t("webSearch.invalid") }
+			: validation?.ok ? { tone: "ok", label: t("webSearch.valid") } : undefined;
+	if (!engine.configured) return { tone: "pending", credential: copy.needsBaseUrl ? t("webSearch.missingBase") : t("webSearch.missingKey"), host: copy.host, badge };
 	if (copy.needsBaseUrl) return { tone: validation && !validation.ok ? "error" : "ready", credential: engine.baseUrl ?? "", credentialTitle: engine.baseUrl, host: undefined, badge };
-	return { tone: validation && !validation.ok ? "error" : "ready", credential: key ?? "未配置 API Key", host: copy.host, badge };
+	return { tone: validation && !validation.ok ? "error" : "ready", credential: key ?? t("webSearch.missingKey"), host: copy.host, badge };
 }
 
 export function WebSearchSettings({ search }: { search: WebSearchControls }) {
+	const { t } = useTranslation("preferences");
+	const providerLabel = (provider: WebSearchProvider) => PROVIDER_COPY[provider].label ?? t("webSearch.custom");
 	// Only one detail is open at a time: the list stays a list, the way a Wi-Fi
 	// sheet swaps its list for one network's page.
 	const [open, setOpen] = useState<WebSearchProvider>();
@@ -55,7 +61,7 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 	const [baseUrl, setBaseUrl] = useState("");
 	const [editing, setEditing] = useState(false);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useState<{ kind: "baseRequired" } | { kind: "raw"; detail: string }>();
 
 	const editable = !pending && !search.busy && !search.validating;
 	const active = search.available && search.configured && search.validations[search.provider]?.ok !== false && search.enabled;
@@ -103,7 +109,7 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 		event.preventDefault();
 		if (!editable || !open || !copy) return;
 		const needsBase = !!copy.needsBaseUrl;
-		if (needsBase && !baseUrl.trim()) { setError("请填写自建接口地址"); return; }
+		if (needsBase && !baseUrl.trim()) { setError({ kind: "baseRequired" }); return; }
 		// A saved key stays untouched unless the field was revealed for a replacement.
 		const nextKey = editingKey ? apiKey : undefined;
 		if (!needsBase && !nextKey?.trim()) return;
@@ -114,7 +120,7 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 			setApiKey("");
 			setEditing(false);
 		} catch (e) {
-			setError(String(e));
+			setError({ kind: "raw", detail: String(e) });
 		} finally {
 			setPending(false);
 		}
@@ -129,7 +135,7 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 			setApiKey("");
 			setEditing(false);
 		} catch (e) {
-			setError(String(e));
+			setError({ kind: "raw", detail: String(e) });
 		} finally {
 			setPending(false);
 		}
@@ -144,32 +150,32 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 	// off, and says nothing at all when the search is simply running.
 	const problem = !search.available
 		? search.extensionInstalled
-			? { tone: "pending", label: "扩展待重载" }
-			: { tone: "missing", label: "扩展未安装" }
+			? { tone: "pending", label: t("webSearch.reloadRequired") }
+			: { tone: "missing", label: t("webSearch.missingExtension") }
 		: !search.enabled
 			? undefined
 			: search.validations[search.provider]?.ok === false
-				? { tone: "error", label: "Key 验证失败" }
+				? { tone: "error", label: t("webSearch.keyFailed") }
 				: !search.configured
-					? { tone: "pending", label: "未配置 Key" }
+					? { tone: "pending", label: t("webSearch.noKey") }
 					: !active
-						? { tone: "pending", label: "当前对话未生效" }
+						? { tone: "pending", label: t("webSearch.inactive") }
 						: undefined;
 
 	return <div className="web-search-settings">
 		<div className="settings-group">
 			<div className="settings-row">
-				<h3 id="websearch-title" className="settings-row-title">联网搜索</h3>
+				<h3 id="websearch-title" className="settings-row-title">{t("webSearch.title")}</h3>
 				<div className="web-search-toggle">
 					{/* The repair action shares the header line with the state it repairs,
 					    so a broken install costs no extra row of empty space. */}
 					{search.statusLoaded && !search.available && <Button variant="ghost" size="compact" loading={search.busy} disabled={!editable} onClick={() => void search.install()}>
-						{search.busy ? "处理中…" : search.extensionInstalled ? "重新加载扩展" : "安装扩展"}
+						{search.busy ? t("webSearch.working") : search.extensionInstalled ? t("webSearch.reload") : t("webSearch.install")}
 					</Button>}
 					<span role="status">
 						{search.statusLoaded && problem && <span className="web-search-chip" data-state={problem.tone}><span className="web-search-dot" aria-hidden="true" />{problem.label}</span>}
 					</span>
-					<label className="switch" title={search.enabled ? "关闭联网搜索" : "开启联网搜索"}>
+					<label className="switch" title={search.enabled ? t("webSearch.disable") : t("webSearch.enable")}>
 						<input id="web-search-enabled" type="checkbox" aria-labelledby="websearch-title" checked={search.enabled} disabled={!search.statusLoaded || !editable} onChange={(event) => void search.toggle(event.target.checked)} />
 						<span className="slider" />
 					</label>
@@ -177,10 +183,10 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 			</div>
 			{/* The switch owns the whole section: with it off there is nothing to pick, so
 			    the engine list folds away instead of sitting under a dead parent. */}
-			{search.statusLoaded && search.enabled && <div className="settings-inset web-search-engines" role="radiogroup" aria-label="搜索引擎" onKeyDown={moveToSibling}>
+			{search.statusLoaded && search.enabled && <div className="settings-inset web-search-engines" role="radiogroup" aria-label={t("webSearch.engines")} onKeyDown={moveToSibling}>
 				{search.engines.map((engine) => {
 					const rowCopy = PROVIDER_COPY[engine.provider];
-					const state = engineState(engine, search);
+					const state = engineState(engine, search, t);
 					const selected = search.provider === engine.provider;
 					const expanded = open === engine.provider;
 					const engineValidation = search.validations[engine.provider];
@@ -188,60 +194,60 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 						<div className="web-search-engine-row">
 							<button type="button" role="radio" aria-checked={selected} data-state={state.tone} className="web-search-engine-select" disabled={!editable && engine.configured} onClick={() => choose(engine)}>
 								<span className="settings-radio" aria-hidden="true" />
-								<span className="web-search-engine-name">{rowCopy.label}</span>
+								<span className="web-search-engine-name">{providerLabel(engine.provider)}</span>
 								<span className="web-search-engine-credential" data-empty={engine.configured ? undefined : "true"} title={state.credentialTitle ?? state.credential}>{state.credential}</span>
 								{/* The host slot is always rendered so the fourth column never shifts rows
 								    that have no host of their own. */}
 								<span className="web-search-engine-host" title={state.host}>{state.host ?? ""}</span>
 								{state.badge && <span className="settings-badge" data-tone={state.badge.tone} role="status">{state.badge.label}</span>}
 							</button>
-							<IconButton className="web-search-engine-info" variant="ghost" size="compact" aria-label={`${rowCopy.label} 设置`} aria-expanded={expanded} onClick={() => showEngine(engine.provider)}>
+							<IconButton className="web-search-engine-info" variant="ghost" size="compact" aria-label={t("webSearch.engineSettings", { name: providerLabel(engine.provider) })} aria-expanded={expanded} onClick={() => showEngine(engine.provider)}>
 								<Icon name="chevron" size={16} />
 							</IconButton>
 						</div>
 					{expanded && <form className="web-search-engine-detail" onSubmit={(event) => void save(event)}>
 						{rowCopy.needsBaseUrl && <div className="web-search-field">
-							<label className="settings-row-title" htmlFor="web-search-base">接口地址</label>
+							<label className="settings-row-title" htmlFor="web-search-base">{t("webSearch.endpoint")}</label>
 							<Input id="web-search-base" type="text" autoComplete="off" placeholder="http://127.0.0.1:8080"
 								value={baseUrl} disabled={!editable} onChange={(event) => setBaseUrl(event.target.value)} />
-							<p className="web-search-note">按 SearXNG 的 <code>GET /search?format=json</code> 调用；SearXNG 需在 settings.yml 的 search.formats 里加上 json。</p>
+							<p className="web-search-note"><Trans ns="preferences" i18nKey="webSearch.searxng" components={{ code: <code /> }} /></p>
 						</div>}
 						<div className="web-search-field">
 							<div className="web-search-key-heading">
-								<label className="settings-row-title" htmlFor="web-search-key">{rowCopy.label} API Key{rowCopy.needsBaseUrl && "（可选）"}</label>
+								<label className="settings-row-title" htmlFor="web-search-key">{t(rowCopy.needsBaseUrl ? "webSearch.optionalKey" : "webSearch.apiKey", { name: providerLabel(engine.provider) })}</label>
 								{rowCopy.keyUrl
-									? <a href={rowCopy.keyUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); openLink(rowCopy.keyUrl!); }}>获取 Key（含免费额度）↗</a>
-									: <span className="web-search-note">反向代理要求鉴权时才需要</span>}
+									? <a href={rowCopy.keyUrl} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); openLink(rowCopy.keyUrl!); }}>{t("webSearch.getKey")}</a>
+									: <span className="web-search-note">{t("webSearch.proxyOnly")}</span>}
 							</div>
 							<div className="web-search-key-row">
 								<div className="web-search-key-field">
 									<Input id="web-search-key" type={editingKey ? "password" : "text"} autoComplete="off"
-										className={editingKey ? undefined : "web-search-key-masked"} placeholder={rowCopy.placeholder}
+										className={editingKey ? undefined : "web-search-key-masked"} placeholder={rowCopy.needsBaseUrl ? t("webSearch.optionalPlaceholder") : rowCopy.placeholder}
 										readOnly={!editingKey} value={editingKey ? apiKey : mask(engine.keyHint)} disabled={!editable}
 										onFocus={() => { if (!editingKey && editable) setEditing(true); }} onChange={(event) => setApiKey(event.target.value)} />
 									{!editingKey && !rowCopy.needsBaseUrl && <IconButton className="web-search-key-clear" variant="ghost" size="compact"
-										aria-label="清除已保存的 Key" onClick={() => void clear(engine.provider)} disabled={!editable}><Icon name="close" size={14} /></IconButton>}
+										aria-label={t("webSearch.clearKey")} onClick={() => void clear(engine.provider)} disabled={!editable}><Icon name="close" size={14} /></IconButton>}
 								</div>
 								{editingKey
 									? <>
 										<Button type="submit" variant="primary" size="compact" loading={pending} disabled={!editable || (rowCopy.needsBaseUrl ? !baseUrl.trim() : !apiKey.trim())}>
-											{pending ? "保存中…" : selected ? "保存" : "保存并启用"}
+											{pending ? t("webSearch.saving") : selected ? t("webSearch.save") : t("webSearch.saveEnable")}
 										</Button>
-										{hasKey && <Button variant="ghost" size="compact" onClick={cancelEdit} disabled={!editable}>取消</Button>}
+										{hasKey && <Button variant="ghost" size="compact" onClick={cancelEdit} disabled={!editable}>{t("webSearch.cancel")}</Button>}
 									</>
-									: <Button variant="secondary" size="compact" aria-label="测试已保存的 Key"
+									: <Button variant="secondary" size="compact" aria-label={t("webSearch.testSaved")}
 										onClick={() => void search.verify(engine.provider)} loading={search.validating === engine.provider} disabled={!editable}>
-										{search.validating === engine.provider ? "测试中…" : "测试"}
+										{search.validating === engine.provider ? t("webSearch.testing") : t("webSearch.test")}
 									</Button>
 								}
 							</div>
 							{engineValidation && <p className="web-search-message" data-state={engineValidation.ok ? "ready" : "error"} role="status">
-								{engineValidation.ok ? `✓ ${engineValidation.message}` : `✗ ${engineValidation.message}`}
+								{engineValidation.ok ? `✓ ${renderMessage(engineValidation.message)}` : `✗ ${renderMessage(engineValidation.message)}`}
 							</p>}
 							{/* The self-built engine is held together by its address, so forgetting it
 							    needs an explicit action rather than a cross inside the key field. */}
 							{rowCopy.needsBaseUrl && engine.configured && <div>
-								<Button variant="ghost" size="compact" onClick={() => void clear(engine.provider)} disabled={!editable} loading={pending}>清除配置</Button>
+								<Button variant="ghost" size="compact" onClick={() => void clear(engine.provider)} disabled={!editable} loading={pending}>{t("webSearch.clear")}</Button>
 							</div>}
 						</div>
 					</form>}
@@ -249,6 +255,6 @@ export function WebSearchSettings({ search }: { search: WebSearchControls }) {
 			})}
 			</div>}
 		</div>
-		{(error || search.error) && <p className="form-error" role="alert">{error || search.error}</p>}
+		{(error || search.error) && <p className="form-error" role="alert">{error ? error.kind === "baseRequired" ? t("webSearch.baseRequired") : renderMessage(error.detail) : renderMessage(search.error)}</p>}
 	</div>;
 }

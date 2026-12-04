@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import type { FetchedPage } from "../chat/pricingPage";
 
 export function fetchPricingPage(url: string): Promise<FetchedPage> {

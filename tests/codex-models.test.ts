@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CodexRpc } from "../src/rpc/CodexRpc";
@@ -27,8 +28,8 @@ test("Codex catalog uses wire model identities, deduplicates pages and preserves
 
 test("Codex rejects broken catalog pagination and never invents reasoning levels", async () => {
 	const repeated = { request: async () => ({ data: [], nextCursor: "same" }) } as Pick<CodexRpc, "request">;
-	await assert.rejects(readCodexCatalog(repeated), /游标重复/);
-	assert.throws(() => parseCodexModels({ data: [] }), /格式无效/);
+	await assert.rejects(readCodexCatalog(repeated), matchesMessage(/游标重复/));
+	assert.throws(() => parseCodexModels({ data: [] }), matchesMessage(/格式无效/));
 	const model = parseCodexModels([catalogEntry("custom", { supportedReasoningEfforts: [{ reasoningEffort: "future-effort" }], defaultReasoningEffort: "medium" })])[0];
 	assert.deepEqual(model.thinkingLevels, ["future-effort"]);
 	assert.equal(model.defaultThinkingLevel, undefined);
@@ -115,6 +116,6 @@ test("Codex preview with no configured model keeps an empty inheritance sentinel
 	assert.equal(preview.current.id, ""); assert.equal(preview.current.name, "Codex 默认模型");
 	assert.equal(stopped, 1);
 	t.mock.method(CodexRpc.prototype, "request", async () => { throw new Error("config failed"); });
-	await assert.rejects(readCodexPreview("D:/project"), /config failed/);
+	await assert.rejects(readCodexPreview("D:/project"), matchesMessage(/config failed/));
 	assert.equal(stopped, 2);
 });

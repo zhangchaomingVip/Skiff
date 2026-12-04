@@ -1,3 +1,5 @@
+import { renderMessage } from "../i18n/message";
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState } from "react";
 import type { BatchOperation, RelayBatchPreview } from "../chat/settingsManagement";
 import { Button, Dialog } from "./ui";
@@ -9,6 +11,8 @@ export function ProviderBatchDialog({ operation, ids, linkedServices = [], initi
 	onCommit: (ids: string[], operation: BatchOperation, token: string) => Promise<boolean>;
 	pending: boolean; error?: string; onClose: () => void;
 }) {
+	const { t, i18n } = useTranslation("connections");
+	const joinNames = (names: string[]) => names.join(i18n.resolvedLanguage === "en" ? ", " : "、");
 	const [preview, setPreview] = useState<RelayBatchPreview>();
 	const [previewError, setPreviewError] = useState<string>();
 	const [loading, setLoading] = useState(true);
@@ -22,22 +26,22 @@ export function ProviderBatchDialog({ operation, ids, linkedServices = [], initi
 		return () => { disposed = true; };
 	}, [ids, revision]);
 	const impact = preview ?? initialImpact;
-	const title = operation === "delete" ? "批量删除供应商" : operation === "enable" ? "批量启用供应商" : "批量停用供应商";
+	const title = operation === "delete" ? t("batch.delete") : operation === "enable" ? t("batch.enable") : t("batch.disable");
 	const locked = busy || pending;
 	return <Dialog aria-label={title} className="project-dialog" initialFocus={cancel} pending={locked} onClose={() => { if (!locked) onClose(); }}>
 		<h2>{title}</h2>
-		<p>所选 {ids.length} 个供应商：{impact.names.join("、")}。</p>
-		{operation !== "enable" && <p>影响 {impact.modelCount} 个模型{operation === "delete" ? "，将一并删除模型与密钥，无法撤销" : "的可用性；模型自身开关和配置保持原值"}。</p>}
-		{!!linkedServices.length && <p>{operation === "delete" ? "请先解除以下生成服务的引用，才能删除供应商：" : "此操作也会影响以下生成服务的可用性："}{linkedServices.join("、")}。</p>}
-		{loading && <p role="status">正在读取最新影响预览…</p>}
-		{(previewError || error) && <p className="form-error" role="alert">{previewError || error}</p>}
+		<p>{t("batch.selected", { count: ids.length, names: joinNames(impact.names) })}</p>
+		{operation !== "enable" && <p>{t(operation === "delete" ? "batch.deleteImpact" : "batch.disableImpact", { count: impact.modelCount })}</p>}
+		{!!linkedServices.length && <p>{t(operation === "delete" ? "batch.unlink" : "batch.services", { services: joinNames(linkedServices) })}</p>}
+		{loading && <p role="status">{t("batch.loading")}</p>}
+		{(previewError || error) && <p className="form-error" role="alert">{renderMessage(previewError || error)}</p>}
 		<div className="dialog-actions">
-			<Button ref={cancel} disabled={locked} onClick={onClose}>取消</Button>
-			{previewError && <Button disabled={locked || loading} onClick={() => setRevision((value) => value + 1)}>重新加载预览</Button>}
+			<Button ref={cancel} disabled={locked} onClick={onClose}>{t("batch.cancel")}</Button>
+			{previewError && <Button disabled={locked || loading} onClick={() => setRevision((value) => value + 1)}>{t("batch.reload")}</Button>}
 			<Button variant={operation === "delete" ? "danger" : "primary"} disabled={locked || loading || !preview || operation === "delete" && !!linkedServices.length} onClick={() => {
 				if (inFlight.current || !preview) return; inFlight.current = true; setBusy(true);
 				void onCommit(ids, operation, preview.token).then((success) => { if (!success) setRevision((value) => value + 1); }).finally(() => { inFlight.current = false; setBusy(false); });
-			}}>{locked ? "提交中…" : "确认操作"}</Button>
+			}}>{locked ? t("batch.submitting") : t("batch.confirm")}</Button>
 		</div>
 	</Dialog>;
 }

@@ -126,14 +126,15 @@ try {
 	await page.getByRole("button", { name: "浏览器设置", exact: true }).click();
 	await page.getByText("npm install -g agent-browser@0.41.2", { exact: true }).waitFor();
 	await page.screenshot({ animations: "disabled", path: join(output, "missing-dependency.png") });
-	const cli = page.getByRole("textbox", { name: "自定义 agent-browser 路径", exact: true });
+	const cli = page.getByRole("textbox", { name: "agent-browser 路径", exact: true });
 	assert.equal(await cli.inputValue(), "", "Automatic discovery is not a manual override");
 	await cli.fill("C:/test/agent-browser.exe");
 	await page.getByRole("button", { name: "保存路径", exact: true }).click();
 	await page.getByRole("button", { name: "保存路径", exact: true }).waitFor({ state: "visible" });
 	await page.waitForFunction(() => window.skiffPreview.browser.calls.some((call) => call.command === "browser_configure" && call.args.settings.cliPath === "C:/test/agent-browser.exe"));
 	await page.getByRole("button", { name: "重新检测依赖", exact: true }).click();
-	assert.equal(await cli.inputValue(), "C:/test/agent-browser.exe");
+	await page.getByText("已重新检测 · 未检测到 Chrome for Testing，请执行 agent-browser install 后重新检测", { exact: true }).waitFor();
+	assert.equal(await cli.inputValue(), "C:/test/agent-browser.exe", "A re-check keeps the saved override in the field");
 	await cli.fill(""); await page.getByRole("button", { name: "保存路径", exact: true }).click();
 	await page.waitForFunction(() => window.skiffPreview.browser.calls.some((call) => call.command === "browser_configure" && call.args.settings.cliPath === null));
 	await page.getByRole("button", { name: "返回工作区", exact: true }).click();

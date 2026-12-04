@@ -1,5 +1,6 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { PiSessionActions, SessionOwner } from "./usePiSession";
 import { useSessionValue } from "./useSessionValue";
 
@@ -147,7 +148,7 @@ export function useWebSearch(actions: PiSessionActions, connected: boolean, reco
 	const toggle = useCallback(async (next: boolean) => {
 		if (!isCurrent() || !connected) return;
 		if (!available) {
-			setError("当前对话尚未加载联网搜索扩展，请在设置中安装或重新加载。");
+			setError(productMessage("runtimeContent:thisChatHasNotLoadedTheWebSearch"));
 			return;
 		}
 		// A failed check disables the switch visually, so an explicit error explains why.

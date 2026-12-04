@@ -42,7 +42,7 @@ export function settingsProviderEndpointTitle(baseUrl: string) {
 	return maskBaseUrl(baseUrl);
 }
 
-export const providerSourceLabel = (baseUrl: string) => {
+export const providerSourceKind = (baseUrl: string) => {
 	const kind = matchPreset(baseUrl)?.kind;
-	return kind === "vendor" ? "官方直连" : kind === "relay" ? "中转" : kind === "local" ? "本机" : "自定义";
+	return kind ?? "custom";
 };

@@ -51,7 +51,7 @@ try {
 		assert.equal(await trigger().innerText(), "aiagent");
 		await page.getByRole("tree", { name: "aiagent 文件树" }).waitFor();
 		assert.equal(await activeChat(), chatId, "Browsing another project must preserve the current chat");
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		assert.equal(await trigger().innerText(), "aiagent", "Files and Git share the browsing project");
 		await trigger().click();
 		await picker().getByRole("button", { name: "回到当前项目" }).click();

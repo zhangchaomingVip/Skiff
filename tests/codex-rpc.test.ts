@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CodexRpc } from "../src/rpc/CodexRpc";
@@ -33,11 +34,11 @@ test("Codex RPC correlates out-of-order responses and separates server requests;
 		assert.equal(await one, "first"); assert.equal(await two, "second"); assert.equal(events.length, 1);
 		await rpc.respond("approval", { decision: "decline" });
 		assert.deepEqual(writes.at(-1), { id: "approval", result: { decision: "decline" } });
-		await assert.rejects(rpc.request("timeout", {}, 10), /超时/);
+		await assert.rejects(rpc.request("timeout", {}, 10), matchesMessage(/超时/));
 		assert.equal(writes.filter(write => write.method === "timeout").length, 1);
-		const pending = rpc.request("pending"); const rejected = assert.rejects(pending, /断开/);
+		const pending = rpc.request("pending"); const rejected = assert.rejects(pending, matchesMessage(/断开/));
 		emit({ type: "bridge_exit" }); await rejected;
-		await assert.rejects(rpc.request("afterExit"), /未连接/);
+		await assert.rejects(rpc.request("afterExit"), matchesMessage(/未连接/));
 	} finally { await rpc.stop(); Reflect.deleteProperty(globalThis, "window"); Reflect.deleteProperty(globalThis, "localStorage"); }
 });
 
@@ -52,7 +53,7 @@ test("Codex history hydrates turn and item pagination and rejects repeated curso
 	assert.equal((turns[0] as { items: unknown[] }).items.length, 2);
 	assert.deepEqual(calls, ["thread/turns/list", "thread/items/list", "thread/items/list"]);
 	const broken = { request: async () => ({ data: [], nextCursor: "repeated" }) } as unknown as Pick<CodexRpc, "request">;
-	await assert.rejects(hydrateCodexTurns(broken, "thread", { thread: {}, turnsBackwardsCursor: "older" }), /游标重复/);
+	await assert.rejects(hydrateCodexTurns(broken, "thread", { thread: {}, turnsBackwardsCursor: "older" }), matchesMessage(/游标重复/));
 });
 
 test("Codex path detection can explicitly ignore a saved override", async () => {

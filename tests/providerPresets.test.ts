@@ -26,6 +26,9 @@ test("Bailian presets recognise regional and workspace endpoints with host bound
 	]) assert.equal(matchPreset(url)?.id, "bailian");
 	assert.equal(matchPreset("https://dashscope.aliyuncs.com.evil.example/compatible-mode/v1"), undefined);
 	assert.ok(filterPresets("百炼").some((preset) => preset.id === "bailian"));
+	const displayName = (preset: { id: string; name: string }) => preset.id === "bailian" ? "Alibaba Cloud Model Studio" : preset.name;
+	assert.ok(filterPresets("Alibaba", displayName).some((preset) => preset.id === "bailian"));
+	assert.ok(filterPresets("百炼", displayName).some((preset) => preset.id === "bailian"), "The original catalog names remain searchable");
 });
 
 test("matchPreset returns nothing for custom or malformed relays", () => {

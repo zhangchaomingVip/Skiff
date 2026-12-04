@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { i18n } from "../i18n/core";
+import { message as productMessage } from "../i18n/message";
+import { invoke } from "../rpc/invoke";
 
 export interface VideoModel { id: string; durations: number[]; ratios: string[]; referenceEnabled: boolean }
 export const defaultVideoModel: VideoModel = { id: "muse-video", durations: [5, 10], ratios: ["9:16"], referenceEnabled: false };
@@ -19,8 +21,8 @@ export const videoJobActive = (job: VideoJob) => ["submitting", "queued", "in_pr
 export const videoJobUnsettled = (job: VideoJob) => videoJobActive(job) || ["paused", "submission_unknown", "download_failed"].includes(job.status);
 export const videoJobBlocks = (job: VideoJob) => !["completed", "failed", "abandoned", "download_failed"].includes(job.status) && job.remoteStatus !== "completed";
 export const videoJobLabels: Record<VideoJob["status"], string> = {
-	submitting: "正在提交视频…", queued: "视频排队中…", in_progress: "正在生成视频…", downloading: "正在保存视频…", completed: "视频已保存",
-	failed: "视频生成失败", submission_unknown: "提交结果待核对", paused: "已暂停查询", download_failed: "视频下载失败", abandoned: "已结束本地跟踪",
+	get submitting() { return i18n.t("media:videoStatus.submitting"); }, get queued() { return i18n.t("media:videoStatus.queued"); }, get in_progress() { return i18n.t("media:videoStatus.in_progress"); }, get downloading() { return i18n.t("media:videoStatus.downloading"); }, get completed() { return i18n.t("media:videoStatus.completed"); },
+	get failed() { return i18n.t("media:videoStatus.failed"); }, get submission_unknown() { return i18n.t("media:videoStatus.submission_unknown"); }, get paused() { return i18n.t("media:videoStatus.paused"); }, get download_failed() { return i18n.t("media:videoStatus.download_failed"); }, get abandoned() { return i18n.t("media:videoStatus.abandoned"); },
 };
 export const videoGenerationNative = {
 	config: () => invoke<VideoConfig>("get_video_generation_config"),
@@ -41,24 +43,24 @@ export async function prepareVideoReference(url: string) {
 	let blob: Blob;
 	try {
 		const response = await fetch(url);
-		if (!response.ok) throw new Error("无法读取首帧参考图，请重新选择。");
+		if (!response.ok) throw new Error(productMessage("runtimeContent:couldNotReadTheFirstframeReferenceChooseIt"));
 		blob = await response.blob();
-	} catch { throw new Error("无法读取首帧参考图，请重新选择。"); }
-	if (!blob.size) throw new Error("首帧参考图为空，请重新选择。");
-	const bitmap = await createImageBitmap(blob).catch(() => { throw new Error("无法读取首帧参考图，请重新选择。"); });
+	} catch { throw new Error(productMessage("runtimeContent:couldNotReadTheFirstframeReferenceChooseIt")); }
+	if (!blob.size) throw new Error(productMessage("runtimeContent:theFirstframeReferenceIsEmptyChooseItAgain"));
+	const bitmap = await createImageBitmap(blob).catch(() => { throw new Error(productMessage("runtimeContent:couldNotReadTheFirstframeReferenceChooseIt")); });
 	try {
-		if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 64 * 1024 * 1024) throw new Error("参考图像素过大或无效。");
+		if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 64 * 1024 * 1024) throw new Error(productMessage("runtimeContent:theReferenceImageHasInvalidDimensionsOrToo"));
 		const scale = Math.min(1, 1536 / Math.max(bitmap.width, bitmap.height));
 		const canvas = document.createElement("canvas");
 		canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 		const context = canvas.getContext("2d");
-		if (!context) throw new Error("无法预处理参考图。");
+		if (!context) throw new Error(productMessage("runtimeContent:couldNotPrepareTheReferenceImage"));
 		context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height);
 		context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 		for (const quality of [0.85, 0.7, 0.55]) {
 			const data = canvas.toDataURL("image/jpeg", quality);
 			if (data.length <= 2 * 1024 * 1024 * 4 / 3) return data;
 		}
-		throw new Error("参考图压缩后仍过大，请换一张较小的图片。");
+		throw new Error(productMessage("runtimeContent:theReferenceImageIsStillTooLargeAfter"));
 	} finally { bitmap.close(); }
 }

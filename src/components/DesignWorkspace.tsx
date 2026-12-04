@@ -1,3 +1,5 @@
+import { renderMessage } from "../i18n/message";
+import { useTranslation } from "../i18n/react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 
 const narrowQuery = "(max-width: 760px)";
@@ -32,6 +34,7 @@ export const DesignWorkspace = memo(function DesignWorkspace({ active, kind, stu
 	project?: Project;
 	onOpenCodeFile: (project: Project, path: string) => void;
 }) {
+	const { t } = useTranslation("media");
 	const [saved, setSaved] = useState<{ project: Project; path: string }>();
 	const [saveError, setSaveError] = useState<string>();
 	const [saving, setSaving] = useState(false);
@@ -79,17 +82,17 @@ export const DesignWorkspace = memo(function DesignWorkspace({ active, kind, stu
 	 *  the image, and the draft never travels between pages. */
 	const imageToImage = (asset: GenerationAsset) => { studio.useImageForImage(asset); onKind("image"); if (studio.view === "assets") studio.openGallery(); focusPrompt(); closeSidebar(); };
 	const imageToVideo = (asset: GenerationAsset) => { studio.useImageForVideo(asset); onKind("video"); if (studio.view === "assets") studio.openGallery(); focusPrompt(); closeSidebar(); };
-	return <div className="workbench-shell design-workspace" hidden={!active} aria-label="Design 工作区">
-		{sidebarOpen && (active || !narrow) && <SidebarPresentation active={active} label="Design 导航" activityBar={activityBar} onClose={onCloseSidebar}><DesignSidebar studio={studio} onOpenCanvas={openCanvas} onOpenArchives={openArchives} onArchive={archiveCanvas} /></SidebarPresentation>}
+	return <div className="workbench-shell design-workspace" hidden={!active} aria-label={t("workspace.designWorkspace")}>
+		{sidebarOpen && (active || !narrow) && <SidebarPresentation active={active} label={t("workspace.designNavigation")} activityBar={activityBar} onClose={onCloseSidebar}><DesignSidebar studio={studio} onOpenCanvas={openCanvas} onOpenArchives={openArchives} onArchive={archiveCanvas} /></SidebarPresentation>}
 		{sidebarResize}
 		<main className="design-main" ref={host}>
 			<div className="design-results">
-				{studio.canvasError && <p className="design-thread-error" role="alert"><Icon name="alert" size={14} />{studio.canvasError}</p>}
-				{(saved || saveError) && <div className="design-asset-notice" role={saveError ? "alert" : "status"}>{saveError ?? `已保存到 ${saved?.project.name}：${saved?.path}`}{saved && <Button size="compact" variant="ghost" onClick={() => onOpenCodeFile(saved.project, saved.path)}>在 Code 中查看</Button>}<IconButton size="compact" variant="ghost" aria-label="关闭提示" onClick={dismissNotice}><Icon name="close" size={14} /></IconButton></div>}
+				{studio.canvasError && <p className="design-thread-error" role="alert"><Icon name="alert" size={14} />{renderMessage(studio.canvasError)}</p>}
+				{(saved || saveError) && <div className="design-asset-notice" role={saveError ? "alert" : "status"}>{renderMessage(saveError ?? t("workspace.savedProject", { project: saved?.project.name ?? "", path: saved?.path ?? "" }))}{saved && <Button size="compact" variant="ghost" onClick={() => onOpenCodeFile(saved.project, saved.path)}>{t("workspace.viewCode")}</Button>}<IconButton size="compact" variant="ghost" aria-label={t("workspace.closeNotice")} onClick={dismissNotice}><Icon name="close" size={14} /></IconButton></div>}
 				{studio.view === "assets" && <DesignAssetLibrary studio={studio} assets={studio.assets} onImageToImage={imageToImage} onImageToVideo={imageToVideo} />}
 				{studio.view === "archives" && <DesignArchives studio={studio} active={active} kind={kind} onRestore={(id) => { studio.restoreCanvas(id); focusPrompt(); }} />}
-				{showComposer && <section className={`design-stage${home ? " design-home" : " design-canvas-scene"}`} aria-label={home ? "新对话" : "对话"}>
-						{home ? <h1 className="design-home-title">今天想创作什么？</h1> : <GenerationThread
+				{showComposer && <section className={`design-stage${home ? " design-home" : " design-canvas-scene"}`} aria-label={home ? t("workspace.newChat") : t("workspace.chat")}>
+						{home ? <h1 className="design-home-title">{t("workspace.homeTitle")}</h1> : <GenerationThread
 							studio={studio}
 							kind={kind}
 							canvasId={studio.canvasId}
@@ -97,7 +100,7 @@ export const DesignWorkspace = memo(function DesignWorkspace({ active, kind, stu
 							actions={{ onImageToImage: imageToImage, onImageToVideo: imageToVideo, onSaveToProject: (asset) => void saveToProject(asset), saving }}
 						/>}
 						<div className="design-dock">
-							{studio.canvasLimitReached && <p className="design-canvas-limit" role="status">对话已达 {maxDesignCanvases} 条上限（含归档）。可以在已有对话中继续创作。</p>}
+							{studio.canvasLimitReached && <p className="design-canvas-limit" role="status">{t("workspace.chatLimit", { count: maxDesignCanvases })}</p>}
 							<StudioPromptHero kind={kind} studio={studio} onConfigure={() => onConfigure(kind)} onOpenHistory={() => setHistoryOpen(true)} />
 						</div>
 					</section>}

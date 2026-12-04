@@ -1,3 +1,5 @@
+import { message } from "../i18n/message";
+
 /**
  * Pure state machine for route switches that may change the billing account.
  *
@@ -32,9 +34,9 @@ export interface RouteAuthorizationState {
 export interface RouteAuthorizationPrompt {
 	request: RouteAuthorizationRequest;
 	actions: readonly [
-		{ id: "once"; label: "同意" },
-		{ id: "session"; label: "本次对话都同意" },
-		{ id: "keep_failed"; label: "保持失败" },
+		{ id: "once"; label: string },
+		{ id: "session"; label: string },
+		{ id: "keep_failed"; label: string },
 	];
 }
 
@@ -50,9 +52,9 @@ export interface RouteAuthorizationTransition {
 }
 
 const PROMPT_ACTIONS: RouteAuthorizationPrompt["actions"] = [
-	{ id: "once", label: "同意" },
-	{ id: "session", label: "本次对话都同意" },
-	{ id: "keep_failed", label: "保持失败" },
+	{ id: "once", label: message("conversation:routeOnce") },
+	{ id: "session", label: message("conversation:routeSession") },
+	{ id: "keep_failed", label: message("conversation:routeKeepFailed") },
 ];
 
 function cleanAccountId(accountId: string | null | undefined): string | undefined {
@@ -71,7 +73,7 @@ function accountKey(route: AuthorizationRoute): string {
 }
 
 function accountLabel(route: AuthorizationRoute): string {
-	return cleanAccountId(route.billingAccountId) ?? "未知账户";
+	return cleanAccountId(route.billingAccountId) ?? message("conversation:unknownAccount");
 }
 
 function routeLabel(route: AuthorizationRoute): string {
@@ -93,8 +95,8 @@ export function createRouteAuthorizationState(sessionId: string): RouteAuthoriza
 }
 
 function allow(source: AuthorizationRoute, target: AuthorizationRoute, authorization: RouteAuthorizationKind): RouteAuthorizationEffect {
-	const suffix = authorization === "same_account" ? `（同一扣费账户：${accountLabel(target)}）` : authorization === "session" ? "（本次对话已授权目标账户）" : "（已获得本次切换授权）";
-	return { kind: "allow", authorization, source, target, systemMessage: `已切换到 ${routeLabel(target)}${suffix}` };
+	const code = authorization === "same_account" ? "conversation:routeAllowedAccount" : authorization === "session" ? "conversation:routeAllowedSession" : "conversation:routeAllowedOnce";
+	return { kind: "allow", authorization, source, target, systemMessage: message(code, { route: routeLabel(target), account: accountLabel(target) }) };
 }
 
 /**
@@ -115,7 +117,7 @@ export function requestRouteSwitch(state: RouteAuthorizationState, source: Autho
 		effect: {
 			kind: "prompt",
 			prompt: { request: pending, actions: PROMPT_ACTIONS },
-			systemMessage: `线路切换可能改为由 ${accountLabel(target)} 扣费：${routeLabel(source)} → ${routeLabel(target)}`,
+			systemMessage: message("conversation:routePrompt", { account: accountLabel(target), source: routeLabel(source), target: routeLabel(target) }),
 		},
 	};
 }
@@ -123,10 +125,10 @@ export function requestRouteSwitch(state: RouteAuthorizationState, source: Autho
 /** Resolves a visible prompt. A stale button cannot authorize a newer target. */
 export function resolveRouteAuthorization(state: RouteAuthorizationState, requestIdValue: string, choice: RouteAuthorizationChoice): RouteAuthorizationTransition {
 	const pending = state.pending;
-	if (!pending || pending.requestId !== requestIdValue) return { state, effect: { kind: "stale", systemMessage: "线路授权已失效，请重新确认当前目标线路。" } };
+	if (!pending || pending.requestId !== requestIdValue) return { state, effect: { kind: "stale", systemMessage: message("conversation:routeStale") } };
 	if (choice === "keep_failed") return {
 		state: { ...state, pending: undefined },
-		effect: { kind: "deny", source: pending.source, target: pending.target, systemMessage: `保持当前线路失败，未切换到 ${routeLabel(pending.target)}。` },
+		effect: { kind: "deny", source: pending.source, target: pending.target, systemMessage: message("conversation:routeDenied", { route: routeLabel(pending.target) }) },
 	};
 	const authorization: RouteAuthorizationKind = choice === "session" ? "session" : "once";
 	const sessionAccountKeys = choice === "session" && !state.sessionAccountKeys.includes(pending.targetAccountKey)

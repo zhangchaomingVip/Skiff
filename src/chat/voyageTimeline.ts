@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { message as productMessage } from "../i18n/message";
 import type { ChatMessage } from "./types";
 import type { VoyagePhase } from "./sailing";
 
@@ -67,7 +69,7 @@ export type VoyageEvent =
 const validTime = (value: number) => Number.isFinite(value) ? value : 0;
 const compact = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 120);
 export const toolStatusLabel: Record<ToolStatus, string> = {
-	running: "执行中", completed: "已完成", failed: "失败", timeout: "超时", interrupted: "已中止", missing: "缺少结果",
+	get running() { return uiI18n.t("runtimeContent:running"); }, get completed() { return uiI18n.t("runtimeContent:completed"); }, get failed() { return uiI18n.t("runtimeContent:failed"); }, get timeout() { return uiI18n.t("runtimeContent:timedOut"); }, get interrupted() { return uiI18n.t("runtimeContent:aborted"); }, get missing() { return uiI18n.t("runtimeContent:missingResult"); },
 };
 
 export function startTimeline(key: string, now: number, startedAt = now): VoyageTimeline {
@@ -166,7 +168,7 @@ export function processEvent(previous: VoyageTimeline | undefined, event: Voyage
 		next.contextEstimated = event.estimated ?? false;
 	} else if (event.type === "run_end") {
 		next.outcome = event.status;
-		for (const tool of next.tools) if (tool.status === "running") finish(tool, event.status === "aborted" ? "interrupted" : event.status === "failed" ? "failed" : "missing", event.status === "completed" ? undefined : "本轮已结束，未收到工具结果");
+		for (const tool of next.tools) if (tool.status === "running") finish(tool, event.status === "aborted" ? "interrupted" : event.status === "failed" ? "failed" : "missing", event.status === "completed" ? undefined : productMessage("runtimeContent:thisTurnEndedWithoutAToolResult"));
 		const open = next.segments[next.segments.length - 1];
 		if (open && open.endedAt === undefined) open.endedAt = at;
 		next.endedAt = at;
@@ -262,7 +264,7 @@ export function advanceTimeline(previous: VoyageTimeline, input: {
 			if (matches.length === 1) settle(matches[0], block.isError ? toolFailureStatus(block.text) : "completed", compact(block.text));
 		}
 	}
-	if (!input.running) for (const tool of tools) settle(tool, input.unresolvedStatus ?? "missing", "本轮已结束，未收到工具结果");
+	if (!input.running) for (const tool of tools) settle(tool, input.unresolvedStatus ?? "missing", productMessage("runtimeContent:thisTurnEndedWithoutAToolResult"));
 	for (const tool of tools) {
 		tool.durationMs = Math.max(tool.durationMs, (tool.endedAt ?? at) - tool.startedAt);
 		tool.showDuration = tool.durationMs >= 5000;

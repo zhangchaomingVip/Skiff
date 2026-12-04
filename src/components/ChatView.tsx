@@ -1,3 +1,6 @@
+import { renderMessage } from "../i18n/message";
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { engineCapabilities } from "../chat/engine";
 import { CopyButton } from "./CopyButton";
 import { ExtensionDialog } from "./ExtensionDialog";
@@ -42,6 +45,7 @@ export function ChatView({
 	onSend: (text: string, images?: ImageAttachment[], delivery?: Delivery) => Promise<boolean>;
 	onReconnect: () => void;
 }) {
+	useTranslation("interactionContent");
 	const [localDraft, setLocalDraft] = useState("");
 	const storedDraft = useDraft(draftTarget);
 	const draft = draftTarget ? storedDraft.text : localDraft;
@@ -52,7 +56,7 @@ export function ChatView({
 	const [restoredFiles, setRestoredFiles] = useState<TextAttachment[]>([]);
 	const [focusSignal, setFocusSignal] = useState(0);
 	const [followSignal, setFollowSignal] = useState(0);
-	const [editNotice, setEditNotice] = useState<string>();
+	const [editNotice, setEditNotice] = useState<"branchChanged" | "branchUnknown">();
 	const [editPending, setEditPending] = useState(false);
 	const [continuing, setContinuing] = useState(false);
 	const [deferredDialog, setDeferredDialog] = useState<string>();
@@ -79,7 +83,7 @@ export function ChatView({
 	const degradeEdit = () => {
 		setEditing(undefined); fallbackEdit.current = undefined;
 		if (draftTarget) storedDraft.update({ edit: undefined });
-		setEditNotice("对话分支或消息已变化，已转为普通草稿；发送将追加到当前分支。");
+		setEditNotice("branchChanged");
 	};
 	useEffect(() => {
 		if (!edit || !connected || loading) return;
@@ -95,7 +99,7 @@ export function ChatView({
 		setEditPending(true);
 		try {
 			const context = await actions.captureEdit(message.id);
-			if (!mounted.current || !context) { if (mounted.current) setEditNotice("无法确认消息所在分支，请重新载入后再试。"); return; }
+			if (!mounted.current || !context) { if (mounted.current) setEditNotice("branchUnknown"); return; }
 			const previous = edit?.previous ?? { text: draft, attachments: draftTarget ? storedDraft.attachments : draftAttachments(restoredImages, restoredFiles) };
 			const content = turnDraft(message);
 			const metadata = { ...context, previous };
@@ -132,33 +136,33 @@ export function ChatView({
 
 	return (
 		<section className="chat">
-			{loading ? <div className="session-loading" role="status" aria-label="正在加载对话"><span className="dot busy" />正在加载对话…</div> : <MessageList runStartedAt={state.activeRun?.startedAt} retryAttempts={state.retryAttempts} messages={state.messages} pendingPrompt={state.pendingPrompt} activeTurnId={state.activeRun?.turnId} projectName={projectName} running={state.isStreaming} models={state.availableModels} model={state.model} onSuggestion={(text) => { setDraft(text); setFocusSignal((n) => n + 1); }} followSignal={followSignal} revealMessage={revealMessage} onEdit={canEdit ? beginEdit : undefined} onContinue={continueRun} continuing={continuing} lastOutcome={state.lastOutcome} />}
+			{loading ? <div className="session-loading" role="status" aria-label={uiI18n.t("interactionContent:loadingChat")}><span className="dot busy" />{uiI18n.t("interactionContent:loadingChat2")}</div> : <MessageList runStartedAt={state.activeRun?.startedAt} retryAttempts={state.retryAttempts} messages={state.messages} pendingPrompt={state.pendingPrompt} activeTurnId={state.activeRun?.turnId} projectName={projectName} running={state.isStreaming} models={state.availableModels} model={state.model} onSuggestion={(text) => { setDraft(text); setFocusSignal((n) => n + 1); }} followSignal={followSignal} revealMessage={revealMessage} onEdit={canEdit ? beginEdit : undefined} onContinue={continueRun} continuing={continuing} lastOutcome={state.lastOutcome} />}
 			{alerts.length > 0 && (
 				<div className="notices">
 					{alerts.slice(-3).map((notice) => (
 						<div key={notice.id} className={`notice ${notice.kind}`}>
 							<Icon name={notice.kind === "info" ? "info" : "alert"} size={14} />
-							<span>{notice.text}</span>
+							<span>{renderMessage(notice.text)}</span>
 						</div>
 					))}
 				</div>
 			)}
 
 			{state.lastError && !state.messages.some((message) => message.errorMessage === state.lastError) && !state.retrying && !(state.isStreaming && isProviderFailure(state.lastError)) && (
-				<div className={`banner error ${connected && isProviderFailure(state.lastError) ? "provider-toast" : ""}`} role="alert"><span>{state.lastError}</span>{!connected ? <Button variant="ghost" onClick={() => onReconnect()}>重新连接</Button> : <IconButton onClick={actions.clearError} aria-label="关闭错误提示"><Icon name="close" /></IconButton>}</div>
+				<div className={`banner error ${connected && isProviderFailure(state.lastError) ? "provider-toast" : ""}`} role="alert"><span>{renderMessage(state.lastError)}</span>{!connected ? <Button variant="ghost" onClick={() => onReconnect()}>{uiI18n.t("interactionContent:reconnect")}</Button> : <IconButton onClick={actions.clearError} aria-label={uiI18n.t("interactionContent:dismissError")}><Icon name="close" /></IconButton>}</div>
 			)}
-			{connected && !state.availableModels.length && <div className="notice model-notice">暂无已启用的提供商，请添加或启用提供商。<Button variant="ghost" onClick={manage}>管理提供商…</Button></div>}
+			{connected && !state.availableModels.length && <div className="notice model-notice">{uiI18n.t("interactionContent:addOrEnableAProviderToStartChatting")}<Button variant="ghost" onClick={manage}>{uiI18n.t("interactionContent:manageProviders")}</Button></div>}
 			{/* Models exist but none resolved for this session: pi almost certainly
 			    started without its runtime providers (for example a dropped
 			    --extension), so the picker can list them while the composer stays
 			    disabled. Fail loud instead of leaving a dead "选择模型" state. */}
-			{connected && !loading && !pending && !state.isStreaming && state.availableModels.length > 0 && !state.model && <div className="notice model-notice" role="alert"><span>当前对话未加载到有效模型，后台引擎可能未注册模型服务。</span><Button variant="ghost" onClick={onReconnect}>重新连接</Button></div>}
-			{state.dialogs?.[0] && (deferredDialog === state.dialogs[0].id ? <div className="queue-panel" role="status">扩展等待确认 · {state.dialogs.length} 项<Button onClick={() => setDeferredDialog(undefined)}>处理</Button></div> : <ExtensionDialog key={state.dialogs[0].id} request={state.dialogs[0]} onReply={actions.replyDialog} onReconnect={onReconnect} onDefer={() => setDeferredDialog(state.dialogs?.[0]?.id)} />)}
-			{editNotice && <p className="draft-notice" role="status">{editNotice}</p>}
+			{connected && !loading && !pending && !state.isStreaming && state.availableModels.length > 0 && !state.model && <div className="notice model-notice" role="alert"><span>{uiI18n.t("interactionContent:noValidModelLoadedForThisChatTheEngine")}</span><Button variant="ghost" onClick={onReconnect}>{uiI18n.t("interactionContent:reconnect")}</Button></div>}
+			{state.dialogs?.[0] && (deferredDialog === state.dialogs[0].id ? <div className="queue-panel" role="status">{uiI18n.t("interactionMessages:pendingDialogs", { count: state.dialogs.length })}<Button onClick={() => setDeferredDialog(undefined)}>{uiI18n.t("interactionContent:review")}</Button></div> : <ExtensionDialog key={state.dialogs[0].id} request={state.dialogs[0]} onReply={actions.replyDialog} onReconnect={onReconnect} onDefer={() => setDeferredDialog(state.dialogs?.[0]?.id)} />)}
+			{editNotice && <p className="draft-notice" role="status">{uiI18n.t(`interactionMessages:${editNotice}`)}</p>}
 			{queueSize(state.queue) > 0 && state.queue && <QueuedMessages queue={state.queue} disabled={state.stopping} onChange={actions.updateQueuedMessage} />}
-			{queueSize(state.withdrawn) > 0 && <div className="queue-panel" aria-label="已撤回输入"><strong>已撤回的文字（不含图片）</strong><pre>{[...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].join("\n\n")}</pre><CopyButton text={[...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].join("\n\n")} label="复制撤回文字" /><Button onClick={() => { setDraft([draft, ...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].filter(Boolean).join("\n\n")); setFocusSignal((n) => n + 1); }}>追加到草稿</Button></div>}
-			{state.lastOutcome?.reason === "manual" && !state.messages.some((message) => message.role === "user" && `turn:${message.id}` === state.lastOutcome?.turnId) && <div className="turn-outcome manual" role="status">{outcomeLabel("manual")}<Button disabled={continuing || state.stopping} onClick={() => void continueRun()}>继续</Button></div>}
-			{draftTarget && storedDraft.notice && <div className="draft-notice" role="status">{storedDraft.notice}{storedDraft.canRetry && <Button variant="ghost" onClick={storedDraft.retry}>重试保存</Button>}</div>}
+			{queueSize(state.withdrawn) > 0 && <div className="queue-panel" aria-label={uiI18n.t("interactionContent:withdrawnInput")}><strong>{uiI18n.t("interactionContent:withdrawnTextWithoutImages")}</strong><pre>{[...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].join("\n\n")}</pre><CopyButton text={[...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].join("\n\n")} label={uiI18n.t("interactionContent:copyWithdrawnText")} /><Button onClick={() => { setDraft([draft, ...(state.withdrawn?.steering ?? []), ...(state.withdrawn?.followUp ?? [])].filter(Boolean).join("\n\n")); setFocusSignal((n) => n + 1); }}>{uiI18n.t("interactionContent:appendToDraft")}</Button></div>}
+			{state.lastOutcome?.reason === "manual" && !state.messages.some((message) => message.role === "user" && `turn:${message.id}` === state.lastOutcome?.turnId) && <div className="turn-outcome manual" role="status">{outcomeLabel("manual")}<Button disabled={continuing || state.stopping} onClick={() => void continueRun()}>{uiI18n.t("interactionContent:continue")}</Button></div>}
+			{draftTarget && storedDraft.notice && <div className="draft-notice" role="status">{renderMessage(storedDraft.notice)}{storedDraft.canRetry && <Button variant="ghost" onClick={storedDraft.retry}>{uiI18n.t("interactionContent:retrySaving")}</Button>}</div>}
 			<Composer
 				allowQueue={capabilities.queue}
 				allowSteer={capabilities.steer}

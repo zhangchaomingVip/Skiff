@@ -3,14 +3,29 @@ import assert from "node:assert/strict";
 import { FAVORITES_GROUP_KEY, catalogGroups, modelFamily, modelChipName, modelFavoriteKey, pickerGroups, pickerModelName, formatPriceMultiplier, quickPickerGroups } from "../src/chat/modelPicker.ts";
 import { modelsFromOffers } from "../src/chat/modelOffers.ts";
 import type { ModelInfo } from "../src/chat/types.ts";
+import { i18n } from "../src/i18n/core";
+
+test("Claude follow-config display switches language without changing the model identity", async () => {
+	const model: ModelInfo = { engine: "claude", provider: "claude", id: "", name: "Claude" };
+	const key = modelFavoriteKey(model);
+	try {
+		await i18n.changeLanguage("en");
+		assert.equal(modelChipName(model), "Follow Claude configuration");
+		await i18n.changeLanguage("zh-CN");
+		assert.equal(modelChipName(model), "跟随 Claude 配置");
+		assert.equal(modelFavoriteKey(model), key);
+		assert.equal(model.id, "");
+		assert.equal(pickerModelName({ ...model, alias: "用户别名" }), "用户别名");
+	} finally { await i18n.changeLanguage("zh-CN"); }
+});
 
 test("catalog families group model identities across providers without merging their targets", () => {
 	const models = [{ provider: "relay-a", providerName: "Kimi relay", id: "deepseek-chat" }, { provider: "relay-b", id: "deepseek-chat" }, { provider: "relay-a", id: "kimi-k3" }, { provider: "relay-a", id: "private-model" }];
-	assert.deepEqual(catalogGroups(models, "").map(group => [group.name, group.models.length]), [["DeepSeek", 2], ["Kimi", 1], ["其他", 1]]);
+	assert.deepEqual(catalogGroups(models, "").map(group => [group.name, group.models.length]), [["DeepSeek", 2], ["Kimi", 1], ["other", 1]]);
 	assert.deepEqual(catalogGroups(models, "relay-b")[0].models, [models[1]]);
 	assert.equal(modelFamily({ provider: "pi", id: "vendor/Qwen3-27B" }), "Qwen");
 	assert.equal(modelFamily({ provider: "openai", id: "o3-mini" }), "GPT");
-	assert.equal(modelFamily({ provider: "Kimi", id: "private-model" }), "其他");
+	assert.equal(modelFamily({ provider: "Kimi", id: "private-model" }), "other");
 });
 
 test("compact model labels retain custom aliases and do not change model identity", () => {

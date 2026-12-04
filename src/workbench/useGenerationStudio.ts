@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useImageGeneration } from "./useImageGeneration";
 import { useVideoGeneration } from "./useVideoGeneration";
@@ -5,7 +6,7 @@ import { videoGenerationNative, videoJobLabels, videoJobUnsettled, type VideoJob
 import { imageAssetUrl, imageGenerationNative, imageJobPending, sizeRatio, type ImageJob } from "./imageGeneration";
 import { addDesignCanvas, archiveDesignCanvas, conversationName, designCanvasKey, isArchivedDesignCanvas, maxDesignCanvases, readDesignCanvases, removeDesignCanvas, renameDesignCanvas, restoreDesignCanvas, touchDesignCanvas, ungroupedCanvasId, type DesignCanvasState } from "./designCanvases";
 import { designAssetsNative, fileToDataUrl, type DesignAssetRecord } from "./designAssets";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { Project } from "../chat/workspace";
 import { invalidateProjectFiles } from "./projectFiles";
 import { projectGitCache } from "./useProjectGitStatus";
@@ -54,10 +55,10 @@ const imageTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"
 const videoTypes = new Set(["video/mp4", "video/webm", "video/ogg", "video/quicktime"]);
 
 function validateMedia(file: File, kind: GenerationKind) {
-	if (!(kind === "image" ? imageTypes : videoTypes).has(file.type)) throw new Error(kind === "image" ? "请选择 PNG、JPG、WebP 或 GIF 图片。" : "请选择 MP4、WebM、MOV 或 Ogg 视频。");
-	if (!file.size) throw new Error("这个文件是空的，请重新选择。");
+	if (!(kind === "image" ? imageTypes : videoTypes).has(file.type)) throw new Error(kind === "image" ? productMessage("runtimeContent:chooseAPngJpgWebpOrGifImage") : productMessage("runtimeContent:chooseAnMp4WebmMovOrOggVideo"));
+	if (!file.size) throw new Error(productMessage("runtimeContent:thisFileIsEmptyChooseAnotherFile"));
 	const limit = kind === "image" ? 20 : 100;
-	if (file.size > limit * 1024 * 1024) throw new Error(`文件过大，请选择 ${limit} MB 以内的${kind === "image" ? "图片" : "视频"}。`);
+	if (file.size > limit * 1024 * 1024) throw new Error(productMessage("flow:assetTooLarge", { limit, kind: kind === "image" ? productMessage("flow:image") : productMessage("flow:video") }));
 }
 
 /** Session-owned local media stays available across tools without persisting blob URLs.
@@ -99,7 +100,7 @@ export function useGenerationStudio(project?: Project) {
 		if (next === canvasStateRef.current) return false;
 		if (persist) {
 			try { localStorage.setItem(designCanvasKey, JSON.stringify(next)); }
-			catch { setCanvasError("无法保存对话记录，请重试。"); return false; }
+			catch { setCanvasError(productMessage("runtimeContent:couldNotSaveTheChatRecordTryAgain")); return false; }
 		}
 		canvasStateRef.current = next;
 		setCanvasState(next);
@@ -144,11 +145,11 @@ export function useGenerationStudio(project?: Project) {
 		if (updateCanvasState(removeDesignCanvas(current, id)) && view === "canvas" && current.activeId === id) setView("home");
 	};
 	const canvasArchiveReason = (id: string) => {
-		if (images.loading || videos.loading) return "正在确认生成任务状态";
-		if (!images.jobsLoaded || !videos.jobsLoaded) return "暂时无法确认生成任务状态";
-		if (images.submission?.canvasId === id) return "正在提交图片";
-		if (videos.submission?.canvasId === id) return "正在提交视频";
-		if (images.jobs.some((job) => job.canvasId === id && imageJobPending(job))) return "图片正在生成或保存";
+		if (images.loading || videos.loading) return productMessage("runtimeContent:checkingGenerationJobStatus");
+		if (!images.jobsLoaded || !videos.jobsLoaded) return productMessage("runtimeContent:generationJobStatusIsTemporarilyUnavailable");
+		if (images.submission?.canvasId === id) return productMessage("runtimeContent:submittingImage");
+		if (videos.submission?.canvasId === id) return productMessage("runtimeContent:submittingVideo");
+		if (images.jobs.some((job) => job.canvasId === id && imageJobPending(job))) return productMessage("runtimeContent:imageGenerationOrSavingIsInProgress");
 		const video = videos.jobs.find((job) => job.canvasId === id && videoJobUnsettled(job));
 		return video ? videoJobLabels[video.status] : undefined;
 	};
@@ -251,7 +252,7 @@ export function useGenerationStudio(project?: Project) {
 	const importedAssets: GenerationAsset[] = imported.map((asset) => ({ id: asset.id, kind: asset.kind, url: imageAssetUrl(asset.path), name: asset.name, createdAt: asset.createdAt, removed: asset.removed, path: asset.path, canvasId: asset.canvasId, imported: true }));
 	const saveToProject = async (asset: GenerationAsset, target: Project) => {
 		const source = asset.path ?? asset.job?.path ?? asset.videoJob?.path;
-		if (!source) throw new Error("请先将作品保存到设计资产库。");
+		if (!source) throw new Error(productMessage("runtimeContent:saveTheWorkToTheDesignAssetLibrary"));
 		const path = await invoke<string>("save_design_asset_to_project", { root: target.path, source, name: asset.name });
 		invalidateProjectFiles(target.id); void projectGitCache.refreshChanged(target.path); return path;
 	};

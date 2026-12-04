@@ -1,6 +1,7 @@
+import { message as productMessage } from "../i18n/message";
 import { useEffect, useState } from "react";
 import { drafts, hasDraft } from "./drafts";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { RouteSnapshot } from "./types";
 import type { RouteEvent } from "./routeAudit";
 import { normalizeRouteEvents } from "./routeAudit";
@@ -36,6 +37,8 @@ export interface Conversation {
 	id: string;
 	projectId: string;
 	title: string;
+	/** System defaults translate only at display time; real titles remain verbatim. */
+	titleSource?: "default" | "image" | "derived" | "generated" | "user";
 	customTitle?: boolean;
 	createdAt?: number;
 	modelAlias?: string;
@@ -66,7 +69,7 @@ export interface Workspace {
 const STORAGE_KEY = "skiff.workspace.v1";
 const newChat = (projectId: string): Conversation => {
 	const engine = readHarnessConfig().defaultEngine;
-	return { id: crypto.randomUUID(), projectId, engine, ...(engine === "codex" ? { codexPermissionMode: "ask" as const } : {}), title: "新对话", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false };
+	return { id: crypto.randomUUID(), projectId, engine, ...(engine === "codex" ? { codexPermissionMode: "ask" as const } : {}), title: "新对话", titleSource: "default", createdAt: Date.now(), updatedAt: Date.now(), hasMessages: false };
 };
 
 export function normalizeCodexSelection(value: unknown): Conversation["codexSelection"] {
@@ -137,6 +140,7 @@ export function normalizeWorkspace(value: unknown): Workspace | null {
 		if (!workspace.chats.some((c) => c.id === workspace.activeId)) return null;
 		for (const project of workspace.projects) if (project.hiddenAt !== undefined && (typeof project.hiddenAt !== "number" || !Number.isFinite(project.hiddenAt))) delete project.hiddenAt;
 		for (const chat of workspace.chats) {
+			if (!["default", "image", "derived", "generated", "user"].includes(chat.titleSource ?? "")) delete chat.titleSource;
 			if (isHarnessLocked(chat)) chat.harnessLocked = true; else delete chat.harnessLocked;
 			if (chat.engine !== undefined && chat.engine !== "pi" && chat.engine !== "codex" && chat.engine !== "claude") return null;
 			if (chat.codexThreadId !== undefined && typeof chat.codexThreadId !== "string") return null;
@@ -246,7 +250,7 @@ export function addWorkspaceProject(workspace: Workspace, project: Project, remo
 		return removed.has(item.id) ? { ...item, hiddenAt: Date.now() } : item;
 	});
 	if (!existing) projects.push(project);
-	if (visibleProjects(projects).length > MAX_PROJECTS) throw new Error(`最多保留 ${MAX_PROJECTS} 个项目，请选择要移出列表的项目。`);
+	if (visibleProjects(projects).length > MAX_PROJECTS) throw new Error(productMessage("flow:projectLimit", { count: MAX_PROJECTS }));
 	const latest = workspace.chats.filter((chat) => chat.projectId === target.id && !isArchived(chat)).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? makeDraft(target.id);
 	return { ...workspace, projects, chats: workspace.chats.includes(latest) ? workspace.chats : [...workspace.chats, latest], activeId: latest.id };
 }
@@ -283,7 +287,7 @@ export function useWorkspace() {
 			setWorkspace({ version: 1, projects: [project], chats: [chat], activeId: chat.id });
 			setError(undefined);
 		} catch (e) {
-			setError(`无法读取项目目录：${String(e)}`);
+			setError(productMessage("flow:projectRead", { detail: String(e) }));
 		} finally {
 			setLoading(false);
 		}
@@ -296,7 +300,7 @@ export function useWorkspace() {
 			// Archived drafts are intentional records, even when they have no messages.
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...workspace, chats: persistableConversations(workspace.chats, workspace.activeId) }));
 		} catch {
-			setError("无法保存对话索引。关闭应用后可能无法从侧栏找回本次对话。");
+			setError(productMessage("runtimeContent:couldNotSaveTheChatIndexThisChat"));
 		}
 	}, [workspace]);
 
@@ -377,7 +381,7 @@ export function useWorkspace() {
 		archiveChat: (id: string, archivedAt = Date.now()) => { drafts.remove(id); setWorkspace((w) => w ? archiveConversation(w, id, archivedAt) : w); },
 		restoreChat: (id: string) => setWorkspace((w) => w ? restoreConversation(w, id) : w),
 		clearError: () => setError(undefined),
-		renameChat: (id: string, title: string) => { if (title.trim()) updateChat(id, { title: title.trim().slice(0, 100), customTitle: true }); },
+		renameChat: (id: string, title: string) => { if (title.trim()) updateChat(id, { title: title.trim().slice(0, 100), titleSource: "user", customTitle: true }); },
 		renameProject: (id: string, name: string) => setWorkspace((w) => w && name.trim() ? { ...w, projects: w.projects.map((p) => p.id === id ? { ...p, name: name.trim().slice(0, 100) } : p) } : w),
 		deleteChat: (id: string) => { drafts.remove(id); setWorkspace((w) => w ? deleteConversation(w, id) : w); },
 		hideProject: (id: string) => setWorkspace((w) => w ? hideProject(w, id) : w),

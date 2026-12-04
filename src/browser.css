@@ -71,7 +71,9 @@
 .browser-install-commands > div { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-2); }
 .browser-install-commands code { min-width: 0; flex: 1; font-family: var(--font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--font-size-xs); color: var(--text); }
 .browser-path-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); width: 100%; }
-.browser-path-row > .ui-input { flex: 1; min-width: 180px; }
+/* The input takes the row and the action keeps its own width, so a long path can
+   never squeeze "保存路径" into a wrap. */
+.browser-path-row > .ui-input { flex: 1 1 16rem; min-width: 0; }
 .browser-settings-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); }
 .browser-settings-error > .form-error { margin: 0; }
 

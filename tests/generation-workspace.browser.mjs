@@ -38,7 +38,7 @@ try {
 		await page.locator(".composer-input").fill("切换创作空间后仍保留的对话草稿");
 		await tool("文件").click();
 		const appearance = await selectedAppearance(tool("文件"));
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.getByRole("textbox", { name: "提交信息", exact: true }).fill("创作空间不影响提交草稿");
 		await tool("生图").click();
 		await page.getByRole("complementary", { name: "生图参数", exact: true }).waitFor();
@@ -86,7 +86,7 @@ try {
 		// A reload keeps the persisted drafts, but the Commit field only flushes
 		// after a beat, so the two drafts are written again before navigating.
 		await page.getByRole("button", { name: "Code 工作区", exact: true }).click();
-		await page.getByRole("tab", { name: "Commit", exact: true }).click();
+		await page.getByRole("tab", { name: "提交", exact: true }).click();
 		await page.getByRole("textbox", { name: "提交信息", exact: true }).fill("创作空间不影响提交草稿");
 		await tool("生图").click();
 		await prompt().fill("午后，窗边的一束花，柔和的奶油色光线");
@@ -141,7 +141,7 @@ try {
 		await page.getByRole("button", { name: "关闭作品预览", exact: true }).click();
 		await page.getByRole("button", { name: "Code 工作区", exact: true }).click();
 		assert.equal(await page.locator(".composer-input").inputValue(), "切换创作空间后仍保留的对话草稿");
-		assert.equal(await page.getByRole("tab", { name: "Commit", exact: true }).getAttribute("aria-selected"), "true");
+		assert.equal(await page.getByRole("tab", { name: "提交", exact: true }).getAttribute("aria-selected"), "true");
 		assert.equal(await page.getByRole("textbox", { name: "提交信息", exact: true }).inputValue(), "创作空间不影响提交草稿");
 		await tool("生图").click();
 		await page.locator(".design-thread").waitFor();

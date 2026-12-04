@@ -1,3 +1,4 @@
+import { renderMessage } from "../src/i18n/message";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reduce } from "../src/chat/reducer.ts";
@@ -66,7 +67,7 @@ test("dialogs are FIFO and repeated ids do not create another pending request", 
 	state = reduce(state, { type: "dialog_replied", id: "one" });
 	assert.deepEqual(state.dialogs?.map((dialog) => dialog.id), ["two"]);
 	state = reduce(state, { type: "dialog_expired", id: "two" });
-	assert.equal(state.dialogs?.length, 0); assert.match(state.notices.at(-1)!.text, /等待已超时/);
+	assert.equal(state.dialogs?.length, 0); assert.match(renderMessage(state.notices.at(-1)!.text, "zh-CN"), /等待已超时/);
 });
 
 test("dialog parser retains editor prefill and ignores fire-and-forget methods", () => {

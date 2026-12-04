@@ -8,16 +8,9 @@ export interface SystemPromptSnapshot {
 	sections: SystemPromptSection[];
 }
 
-const SECTION_LABELS = new Map([
-	["preamble", "角色定位"],
-	["tools", "可用工具"],
-	["rules", "行为规则"],
-	["docs", "Skiff 文档"],
-	["addendum", "附加说明"],
-	["project_context", "项目上下文"],
-	["skills", "技能清单"],
-	["cwd", "工作目录"],
-]);
+const SECTION_NAMES = ["preamble", "tools", "rules", "docs", "addendum", "project_context", "skills", "cwd"] as const;
+type KnownSection = typeof SECTION_NAMES[number];
+const isKnownSection = (name: string): name is KnownSection => (SECTION_NAMES as readonly string[]).includes(name);
 const COLORED_SECTIONS = new Set(["project_context", "rules", "skills", "docs"]);
 
 export function assembleSystemPrompt({ content, sections }: SystemPromptSnapshot): string {
@@ -48,7 +41,7 @@ export function describePromptSections(sections: SystemPromptSection[]) {
 	const measured = sections.map((section) => ({
 		...section,
 		...measurePrompt(section.text),
-		label: SECTION_LABELS.get(section.name) ?? section.name,
+		labelKey: isKnownSection(section.name) ? section.name : undefined,
 		tone: COLORED_SECTIONS.has(section.name) ? section.name : "neutral",
 	}));
 	const total = measured.reduce((sum, section) => sum + section.characters, 0);

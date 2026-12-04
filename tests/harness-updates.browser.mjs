@@ -47,6 +47,8 @@ try {
 		await page.screenshot({ path: `dist/harness-updates-${theme}.png` });
 		for (const width of [600, 360]) {
 			await page.setViewportSize({ width, height: 800 });
+			// React moves navigation out of the sidebar after the viewport resize.
+			await page.waitForFunction(() => !document.querySelector(".settings-sidebar") && [...document.querySelectorAll(".harness-row")].every(row => row.getBoundingClientRect().height < 80));
 			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 			assert.ok((await claude.boundingBox()).height < 80);
 		}

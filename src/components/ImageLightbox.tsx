@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { GenerationAsset } from "../workbench/useGenerationStudio";
 import { Icon } from "./Icon";
@@ -8,6 +9,7 @@ const fittedView = { scale: 1, x: 0, y: 0 };
 
 /** Scale is relative to the fitted image; translations are viewport pixels. */
 export function ImageLightbox({ asset, onClose }: { asset: GenerationAsset; onClose: () => void }) {
+	const { t } = useTranslation("media");
 	const viewport = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id: number; x: number; y: number; panX: number; panY: number }>();
 	const [view, setView] = useState(fittedView);
@@ -38,10 +40,10 @@ export function ImageLightbox({ asset, onClose }: { asset: GenerationAsset; onCl
 		drag.current = undefined; setDragging(false);
 		if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
 	};
-	return <Dialog className="image-lightbox" aria-label="图片预览" returnFocusSelector=".design-result-card .generation-card-preview" onClose={onClose}>
-		<IconButton className="image-lightbox-close" variant="ghost" aria-label="关闭作品预览" onClick={onClose}><Icon name="close" size={20} /></IconButton>
+	return <Dialog className="image-lightbox" aria-label={t("workspace.imagePreview")} returnFocusSelector=".design-result-card .generation-card-preview" onClose={onClose}>
+		<IconButton className="image-lightbox-close" variant="ghost" aria-label={t("workspace.closePreview")} onClick={onClose}><Icon name="close" size={20} /></IconButton>
 		<div className="image-lightbox-viewport" ref={viewport} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-			{failed ? <p role="status">暂时无法预览这个文件</p> : <img src={asset.url} alt="生成作品" draggable={false} className="image-lightbox-image" data-zoomed={view.scale > 1} data-dragging={dragging} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} onError={() => setFailed(true)} onDoubleClick={() => { setView(view.scale === 1 ? { scale: 2, x: 0, y: 0 } : fittedView); }} onPointerDown={(event) => {
+			{failed ? <p role="status">{t("workspace.previewFailed")}</p> : <img src={asset.url} alt={t("workspace.generatedArtwork")} draggable={false} className="image-lightbox-image" data-zoomed={view.scale > 1} data-dragging={dragging} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} onError={() => setFailed(true)} onDoubleClick={() => { setView(view.scale === 1 ? { scale: 2, x: 0, y: 0 } : fittedView); }} onPointerDown={(event) => {
 				if (event.button !== 0 || view.scale <= 1 || drag.current) return;
 				event.preventDefault();
 				drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, panX: view.x, panY: view.y };
@@ -52,11 +54,11 @@ export function ImageLightbox({ asset, onClose }: { asset: GenerationAsset; onCl
 				setView((current) => ({ ...current, x: start.panX + event.clientX - start.x, y: start.panY + event.clientY - start.y }));
 			}} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={() => { drag.current = undefined; setDragging(false); }} />}
 		</div>
-		<div className="image-lightbox-controls" role="group" aria-label="图片缩放">
-			<IconButton variant="ghost" aria-label="缩小" disabled={failed || view.scale <= 0.5} onClick={() => zoom(1 / 1.25)}><Icon name="minus" size={16} /></IconButton>
-			<output aria-label="当前缩放">{Math.round(view.scale * 100)}%</output>
-			<IconButton variant="ghost" aria-label="放大" disabled={failed || view.scale >= 5} onClick={() => zoom(1.25)}><Icon name="plus" size={16} /></IconButton>
-			<Button variant="ghost" aria-label="复位缩放" title="适应窗口" disabled={failed} onClick={() => setView(fittedView)}>1:1</Button>
+		<div className="image-lightbox-controls" role="group" aria-label={t("workspace.imageZoom")}>
+			<IconButton variant="ghost" aria-label={t("workspace.zoomOut")} disabled={failed || view.scale <= 0.5} onClick={() => zoom(1 / 1.25)}><Icon name="minus" size={16} /></IconButton>
+			<output aria-label={t("workspace.zoomLevel")}>{Math.round(view.scale * 100)}%</output>
+			<IconButton variant="ghost" aria-label={t("workspace.zoomIn")} disabled={failed || view.scale >= 5} onClick={() => zoom(1.25)}><Icon name="plus" size={16} /></IconButton>
+			<Button variant="ghost" aria-label={t("workspace.resetZoom")} title={t("workspace.fitWindow")} disabled={failed} onClick={() => setView(fittedView)}>1:1</Button>
 		</div>
 	</Dialog>;
 }

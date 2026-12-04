@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../rpc/invoke";
 import type { BatchOperation, RelayBatchPreview } from "./settingsManagement";
 import { SETTINGS_METADATA_EVENT } from "./useSettingsMetadata";
 import type { RuntimeOffer } from "./modelOffers";
@@ -37,31 +37,33 @@ export interface ModelSpec {
 
 export const blankModel = (): ModelSpec => ({ modelId: "", alias: "", inputCost: 0, outputCost: 0, cacheReadCost: 0, cacheWriteCost: 0, currency: "CNY", maxTokens: 8192, contextWindow: 128000 });
 
-export function validateModels(models: ModelSpec[]): string | undefined {
-	if (!models.length) return "请至少添加一个模型，补全模型配置";
+export type ModelValidationIssue = "empty" | "missingId" | "duplicateId" | "positiveTokens" | "outputLimit" | "price" | "alias" | "cachePrice";
+
+export function validateModels(models: ModelSpec[]): ModelValidationIssue | undefined {
+	if (!models.length) return "empty";
 	const ids = new Set<string>();
 	for (const model of models) {
 		const id = model.modelId.trim();
-		if (!id) return "模型 ID 不能为空";
-		if (ids.has(id)) return "同一供应商内模型 ID 不能重复";
+		if (!id) return "missingId";
+		if (ids.has(id)) return "duplicateId";
 		ids.add(id);
-		if (!Number.isSafeInteger(model.contextWindow) || model.contextWindow <= 0 || !Number.isSafeInteger(model.maxTokens) || model.maxTokens <= 0) return "上下文窗口和默认最大输出必须为正整数";
-		if (model.maxTokens > model.contextWindow) return "默认最大输出不能超过上下文窗口";
-		if (![model.inputCost, model.outputCost].every((cost) => Number.isFinite(cost) && cost >= 0)) return "模型单价必须为非负数";
-		if (model.alias.length > 64 || [...model.alias].some((char) => /[\u0000-\u001f\u007f]/.test(char))) return "模型别名不能超过 64 个字符或包含控制字符";
-		if (![model.cacheReadCost, model.cacheWriteCost].every((cost) => Number.isFinite(cost) && cost >= 0)) return "缓存单价必须为非负数";
+		if (!Number.isSafeInteger(model.contextWindow) || model.contextWindow <= 0 || !Number.isSafeInteger(model.maxTokens) || model.maxTokens <= 0) return "positiveTokens";
+		if (model.maxTokens > model.contextWindow) return "outputLimit";
+		if (![model.inputCost, model.outputCost].every((cost) => Number.isFinite(cost) && cost >= 0)) return "price";
+		if (model.alias.length > 64 || [...model.alias].some((char) => /[\u0000-\u001f\u007f]/.test(char))) return "alias";
+		if (![model.cacheReadCost, model.cacheWriteCost].every((cost) => Number.isFinite(cost) && cost >= 0)) return "cachePrice";
 	}
 	return undefined;
 }
 
 /** Wire protocols Skiff can speak to a provider; each maps to pi's own API. */
 export const RELAY_PROTOCOLS = [
-	{ id: "kimi", label: "Kimi", hint: "Kimi / Moonshot 官方接口", api: "openai-completions" },
-	{ id: "openai", label: "OpenAI", hint: "OpenAI Chat Completions 兼容接口", api: "openai-completions" },
-	{ id: "openai-responses", label: "OpenAI Responses", hint: "OpenAI Responses 接口", api: "openai-responses" },
-	{ id: "anthropic", label: "Anthropic", hint: "Anthropic Messages 接口", api: "anthropic-messages" },
-	{ id: "google-genai", label: "Google GenAI", hint: "Google Gemini 生成式接口", api: "google-generative-ai" },
-	{ id: "vertex", label: "Vertex AI", hint: "Google Vertex AI 接口", api: "google-vertex" },
+	{ id: "kimi", label: "Kimi", api: "openai-completions" },
+	{ id: "openai", label: "OpenAI", api: "openai-completions" },
+	{ id: "openai-responses", label: "OpenAI Responses", api: "openai-responses" },
+	{ id: "anthropic", label: "Anthropic", api: "anthropic-messages" },
+	{ id: "google-genai", label: "Google GenAI", api: "google-generative-ai" },
+	{ id: "vertex", label: "Vertex AI", api: "google-vertex" },
 ] as const;
 
 export type RelayProtocol = (typeof RELAY_PROTOCOLS)[number]["id"];

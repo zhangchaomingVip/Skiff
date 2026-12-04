@@ -9,9 +9,9 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(10000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
-const updates = () => page.getByRole("button", { name: "Update Project", exact: true });
+const updates = () => page.getByRole("button", { name: "更新项目", exact: true });
 const assertUpdateLocation = async (selector) => {
-	await page.locator(selector).getByRole("button", { name: "Update Project", exact: true }).waitFor();
+	await page.locator(selector).getByRole("button", { name: "更新项目", exact: true }).waitFor();
 	assert.equal(await updates().count(), 1);
 	assert.equal(await updates().evaluate((element, selector) => !!element.closest(selector), selector), true);
 };
@@ -19,8 +19,8 @@ const notice = () => page.locator(".commit-log > .workbench-banner").first();
 try {
 	for (const theme of ["light", "dark"]) {
 		await page.goto(`${origin}/tests/preview.html?fixture=sidebar&theme=${theme}`);
-		if (!await page.getByRole("tab", { name: "Git Tree", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
-		await page.getByRole("tab", { name: "Git Tree", exact: true }).click();
+		if (!await page.getByRole("tab", { name: "提交历史", exact: true }).isVisible()) await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
+		await page.getByRole("tab", { name: "提交历史", exact: true }).click();
 		await page.locator(".commit-metadata h2").waitFor();
 		await assertUpdateLocation(".workbench-header-actions");
 		assert.match(await updates().getAttribute("title"), /当前分支 main/);

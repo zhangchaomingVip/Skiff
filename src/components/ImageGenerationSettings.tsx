@@ -1,3 +1,5 @@
+import { renderMessage } from "../i18n/message";
+import { useTranslation } from "../i18n/react";
 import { forwardRef, useState } from "react";
 import { settingsProviderEndpointLabel, settingsProviderEndpointTitle } from "../chat/settingsModels";
 import type { RelaySpec } from "../chat/useProviders";
@@ -18,18 +20,15 @@ type Draft = { kind: "service"; input: Omit<ImageServiceInput, "models">; models
 
 const draftSnapshot = (input: Draft["input"], models: DraftModel[]) => JSON.stringify([input, models.map(({ id, sizes, sizeDraft }) => [id, sizes, sizeDraft])]);
 
-const CONCURRENCY_OPTIONS: { value: `${ImageConcurrencyLimit}`; label: string }[] = [
-	{ value: "3", label: "3 个" },
-	{ value: "5", label: "5 个" },
-	{ value: "10", label: "10 个" },
-	{ value: "0", label: "不限" },
-];
+const CONCURRENCY_LIMITS = [3, 5, 10, 0] as const;
 
 export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 	images: GenerationStudio["images"];
 	relays?: RelaySpec[];
 	onLockChange: (locked: boolean, pending: boolean) => void;
 }>(function ImageGenerationSettings({ images, relays, onLockChange }, ref) {
+	const { t, i18n } = useTranslation("media");
+	const joinModels = (models: string[]) => models.join(i18n.resolvedLanguage === "en" ? ", " : "、");
 	const { draft, setDraft, pending, error, setError, contentRef, closeDraft, mutate, rememberEditorTrigger } = useSettingsEditor<Draft>({
 		ref,
 		onLockChange,
@@ -100,20 +99,20 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 	});
 
 	return <section ref={contentRef} className="settings-page image-generation-settings" aria-labelledby="image-generation-title">
-		<h2 id="image-generation-title">图片生成</h2>
-		<p className="muted">使用兼容 OpenAI Images 接口的服务生成图片；图生图需服务支持图片编辑接口。</p>
+		<h2 id="image-generation-title">{t("settings.imageTitle")}</h2>
+		<p className="muted">{t("settings.imageDescription")}</p>
 		{!draft ? <>
 			<div className="settings-group">
 				<div className="settings-row">
 					<div className="settings-row-text">
-						<span className="settings-row-title">同时生成任务数</span>
-						<span id="image-concurrency-hint" className="settings-row-hint">默认 5 个，适用于所有图片生成服务。调低后已有任务会继续；不限时仍受服务商限流约束。</span>
+						<span className="settings-row-title">{t("settings.concurrency")}</span>
+						<span id="image-concurrency-hint" className="settings-row-hint">{t("settings.concurrencyHint")}</span>
 					</div>
 					<SegmentedControl
-						label="同时生成任务数"
+						label={t("settings.concurrency")}
 						value={String(images.config?.concurrencyLimit ?? 5) as `${ImageConcurrencyLimit}`}
 						disabled={pending || images.loading || !images.config}
-						options={CONCURRENCY_OPTIONS}
+						options={CONCURRENCY_LIMITS.map(limit => ({ value: String(limit) as `${ImageConcurrencyLimit}`, label: limit ? t("settings.concurrentCount", { count: limit }) : t("settings.unlimited") }))}
 						onChange={(value) => {
 							const limit = Number(value) as ImageConcurrencyLimit;
 							void mutate(async () => { images.setConfig(await imageGenerationNative.setConcurrency(limit)); return true; });
@@ -122,22 +121,22 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 				</div>
 			</div>
 			<div className="image-settings-section-head">
-				<h3>生成服务{services.length > 0 && <span className="image-settings-count">{services.length}</span>}</h3>
-				<Button variant="primary" onClick={() => edit()} disabled={pending || images.loading || !images.config}><Icon name="plus" size={14} />添加生成服务</Button>
+				<h3>{t("settings.services")}{services.length > 0 && <span className="image-settings-count">{services.length}</span>}</h3>
+				<Button variant="primary" data-settings-focus="image:add" onClick={() => edit()} disabled={pending || images.loading || !images.config}><Icon name="plus" size={14} />{t("settings.addImage")}</Button>
 			</div>
-			{!!services.length && <section className="provider-list family-card image-provider-list" aria-label="图片生成服务列表">{services.map((service) => {
+			{!!services.length && <section className="provider-list family-card image-provider-list" aria-label={t("settings.imageList")}>{services.map((service) => {
 				const isDefault = images.config?.defaultServiceId === service.id;
 				const primaryModel = service.defaultModel || service.models[0]?.id || "";
-				const modelSummary = service.models.length > 1 ? `${primaryModel} 等 ${service.models.length} 个模型` : primaryModel || `${service.models.length} 个模型`;
-				const allModelsTitle = service.models.map((model) => model.id).join("、");
+				const modelSummary = service.models.length > 1 ? t("settings.modelSummary", { model: primaryModel, count: service.models.length }) : primaryModel || t("settings.modelCount", { count: service.models.length });
+				const allModelsTitle = joinModels(service.models.map((model) => model.id));
 				return <div className={`provider-row provider-relay-row${isDefault ? " is-default" : ""}`} key={service.id}>
 					<div className="provider-relay-main">
 						<span className="provider-avatar"><Icon name="imageSpark" size={20} /></span>
 						<span className="provider-row-text">
 							<span className="provider-row-title">
 								<strong title={service.name}>{service.name}</strong>
-								{isDefault && <span className="provider-tag image-default-tag">默认</span>}
-								{service.relayId && <span className="provider-tag">引用：{relays?.find((relay) => relay.id === service.relayId)?.name ?? "供应商不可用"}</span>}
+								{isDefault && <span className="provider-tag image-default-tag">{t("settings.default")}</span>}
+								{service.relayId && <span className="provider-tag">{t("settings.reference", { name: relays?.find((relay) => relay.id === service.relayId)?.name ?? t("settings.providerUnavailable") })}</span>}
 							</span>
 							<small className="provider-row-meta">
 								<span className="provider-row-endpoint" title={settingsProviderEndpointTitle(service.baseUrl)}>{settingsProviderEndpointLabel(service.baseUrl)}</span>
@@ -147,30 +146,30 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 						</span>
 					</div>
 					<div className="provider-row-side">
-						<span className="settings-key-fingerprint" title="已保存密钥的指纹">Key {service.keyHint}</span>
+						<span className="settings-key-fingerprint" title={t("settings.fingerprint")}>Key {service.keyHint}</span>
 						<div className="provider-row-actions">
-							{!isDefault && <IconButton type="button" variant="ghost" size="compact" className="image-set-default-button" disabled={pending || images.loading} onClick={() => setDefault(service)} aria-label={`设为默认生成服务 ${service.name}`} title="设为默认生成服务"><Icon name="star" size={15} /></IconButton>}
-							<IconButton type="button" variant="ghost" size="compact" disabled={pending || images.loading} onClick={() => edit(service)} aria-label={`编辑生成服务 ${service.name}`} title="编辑生成服务"><Icon name="edit" size={15} /></IconButton>
-							<IconButton type="button" variant="ghost" size="compact" disabled={pending || images.loading} onClick={() => setRemoving(service)} aria-label={`删除生成服务 ${service.name}`} title="删除生成服务"><Icon name="trash" size={15} /></IconButton>
+							{!isDefault && <IconButton type="button" variant="ghost" size="compact" className="image-set-default-button" disabled={pending || images.loading} onClick={() => setDefault(service)} aria-label={t("settings.defaultImageName", { name: service.name })} title={t("settings.defaultImage")}><Icon name="star" size={15} /></IconButton>}
+							<IconButton type="button" variant="ghost" size="compact" disabled={pending || images.loading} onClick={() => edit(service)} data-settings-focus={`image:${service.id}`} aria-label={t("settings.editImageName", { name: service.name })} title={t("settings.editImage")}><Icon name="edit" size={15} /></IconButton>
+							<IconButton type="button" variant="ghost" size="compact" disabled={pending || images.loading} onClick={() => setRemoving(service)} aria-label={t("settings.deleteImageName", { name: service.name })} title={t("settings.deleteImage")}><Icon name="trash" size={15} /></IconButton>
 						</div>
 					</div>
 				</div>;
 			})}</section>}
-			{images.config && !services.length && <p className="muted">还没有生成服务。添加后填写 API 地址、Key 与图片模型即可开始。</p>}
+			{images.config && !services.length && <p className="muted">{t("settings.emptyImage")}</p>}
 		</> : <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-			<div className="image-settings-actions"><Button onClick={closeDraft} disabled={pending}><Icon name="arrowLeft" />返回服务列表</Button></div>
+			<div className="image-settings-actions"><Button onClick={closeDraft} disabled={pending}><Icon name="arrowLeft" />{t("settings.back")}</Button></div>
 			<fieldset className="settings-config" disabled={pending}>
 				<div className="settings-group">
-					<div className="settings-row is-stacked"><label htmlFor="image-service-name" className="settings-row-title">服务名称</label><Input id="image-service-name" required maxLength={64} value={draft.input.name} onChange={(event) => patch({ name: event.target.value })} /></div>
+					<div className="settings-row is-stacked"><label htmlFor="image-service-name" className="settings-row-title">{t("settings.name")}</label><Input id="image-service-name" required maxLength={64} value={draft.input.name} onChange={(event) => patch({ name: event.target.value })} /></div>
 					<ServiceConnectionFields kind="image" value={draft.input} relays={relays ?? []} hasSavedKey={!!services.find((service) => service.id === draft.input.id && !service.relayId && service.configured)} onChange={patch} />
 				</div>
-				<h3>图片模型</h3><p className="muted">手动填写服务实际提供的模型 ID 和支持的尺寸。识图模型不一定支持生图，尺寸不会被自动拉伸转换。</p>
+				<h3>{t("settings.imageModels")}</h3><p className="muted">{t("settings.modelHint")}</p>
 				{draft.models.map((model, index) => {
 					const draftSizes = parseImageSizes(model.sizeDraft);
 					const combinedCount = new Set([...model.sizes, ...draftSizes]).size;
 					return <div className="settings-group" key={model.key}>
 						<div className="settings-row is-stacked">
-							<label htmlFor={`image-model-${model.key}`} className="settings-row-title">模型 ID {index + 1}</label>
+							<label htmlFor={`image-model-${model.key}`} className="settings-row-title">{t("settings.modelId", { index: index + 1 })}</label>
 							<Input id={`image-model-${model.key}`} required value={model.id} onChange={(event) => {
 								const nextId = event.target.value;
 								setDraft((current) => current && ({
@@ -182,20 +181,20 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 						</div>
 						<div className="settings-row is-stacked">
 							<div className="image-sizes-label-row">
-								<label htmlFor={`image-sizes-${model.key}`} className="settings-row-title">可用尺寸 {index + 1}</label>
+								<label htmlFor={`image-sizes-${model.key}`} className="settings-row-title">{t("settings.sizes", { index: index + 1 })}</label>
 								<span className="settings-row-hint">{model.sizes.length} / {maxImageSizes}</span>
 							</div>
-							{model.sizes.length > 0 && <div className="image-size-chips" role="list" aria-label={`已配置尺寸 ${index + 1}`}>
+							{model.sizes.length > 0 && <div className="image-size-chips" role="list" aria-label={t("settings.configuredSizes", { index: index + 1 })}>
 								{model.sizes.map((size) => <span className="image-size-chip" role="listitem" key={size}>
 									<span>{size}</span>
-									<button type="button" className="image-size-chip-remove" aria-label={`移除尺寸 ${size}`} title={`移除 ${size}`} onClick={() => patchModel(model.key, (item) => ({ ...item, sizes: item.sizes.filter((value) => value !== size) }))}><Icon name="close" size={11} /></button>
+									<button type="button" className="image-size-chip-remove" aria-label={t("settings.removeSize", { size })} title={t("settings.remove", { value: size })} onClick={() => patchModel(model.key, (item) => ({ ...item, sizes: item.sizes.filter((value) => value !== size) }))}><Icon name="close" size={11} /></button>
 								</span>)}
 							</div>}
 							<div className="image-size-input-row">
 								<Input
 									id={`image-sizes-${model.key}`}
 									required={model.sizes.length === 0}
-									placeholder="输入尺寸如 1024x1024，支持逗号分隔后回车添加"
+									placeholder={t("settings.sizePlaceholder")}
 									value={model.sizeDraft}
 									onChange={(event) => patchModel(model.key, (item) => ({ ...item, sizeDraft: event.target.value }))}
 									onKeyDown={(event) => {
@@ -205,15 +204,15 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 										}
 									}}
 								/>
-								<Button type="button" size="compact" disabled={!draftSizes.length || combinedCount > maxImageSizes} onClick={() => commitSizeDraft(model.key)}>添加</Button>
+								<Button type="button" size="compact" disabled={!draftSizes.length || combinedCount > maxImageSizes} onClick={() => commitSizeDraft(model.key)}>{t("settings.add")}</Button>
 							</div>
-							<span className="settings-row-hint">只填写此模型实际支持的尺寸；可输入后回车添加，或使用下方预设。</span>
+							<span className="settings-row-hint">{t("settings.sizesHint")}</span>
 						</div>
-						<div className="image-settings-actions" role="group" aria-label={`尺寸预设 ${index + 1}`}>{imageResolutions.map((resolution) => {
+						<div className="image-settings-actions" role="group" aria-label={t("settings.presets", { index: index + 1 })}>{imageResolutions.map((resolution) => {
 							const merged = [...new Set([...model.sizes, ...imageSizePresets[resolution]])];
-							return <Button key={resolution} size="compact" disabled={merged.length > maxImageSizes || merged.length === model.sizes.length} title={merged.length > maxImageSizes ? "每模型最多 32 个尺寸，请先移除不用的尺寸" : imageSizePresets[resolution].join("、")} onClick={() => patchModel(model.key, (item) => ({ ...item, sizes: merged }))}>添加 {resolution} 尺寸</Button>;
+							return <Button key={resolution} size="compact" disabled={merged.length > maxImageSizes || merged.length === model.sizes.length} title={merged.length > maxImageSizes ? t("settings.sizeLimit") : joinModels(imageSizePresets[resolution])} onClick={() => patchModel(model.key, (item) => ({ ...item, sizes: merged }))}>{t("settings.addResolution", { resolution })}</Button>;
 						})}</div>
-						<p className="settings-row-hint">预设只是常见尺寸示例，不会检测模型能力；请按服务商支持范围添加或删减后保存。4K 档包含约 800 万像素的方图/竖图，每模型最多 32 个尺寸。</p>
+						<p className="settings-row-hint">{t("settings.presetHint")}</p>
 						{draft.models.length > 1 && <div className="image-settings-actions"><Button onClick={() => setDraft((current) => {
 							if (!current) return current;
 							const models = current.models.filter((item) => item.key !== model.key);
@@ -222,24 +221,24 @@ export const ImageGenerationSettings = forwardRef<SettingsEditorHandle, {
 								input: { ...current.input, defaultModel: current.input.defaultModel === model.id ? models[0].id : current.input.defaultModel },
 								models,
 							};
-						})}>移除模型 {index + 1}</Button></div>}
+						})}>{t("settings.removeModel", { index: index + 1 })}</Button></div>}
 					</div>;
 				})}
-				<div className="image-settings-actions"><Button disabled={draft.models.length >= 32} onClick={() => setDraft((current) => current && ({ ...current, models: [...current.models, { key: nextModelKey(), id: "", sizes: ["1024x1024"], sizeDraft: "" }] }))}><Icon name="plus" />添加模型</Button></div>
+				<div className="image-settings-actions"><Button disabled={draft.models.length >= 32} onClick={() => setDraft((current) => current && ({ ...current, models: [...current.models, { key: nextModelKey(), id: "", sizes: ["1024x1024"], sizeDraft: "" }] }))}><Icon name="plus" />{t("settings.addModel")}</Button></div>
 				<div className="settings-group">
-					<div className="settings-row is-stacked"><label htmlFor="image-default-model" className="settings-row-title">默认模型</label><Select id="image-default-model" value={draft.input.defaultModel} onChange={(event) => patch({ defaultModel: event.target.value })}>{draft.models.map((model) => <option key={model.key} value={model.id}>{model.id || "请填写模型 ID"}</option>)}</Select></div>
+					<div className="settings-row is-stacked"><label htmlFor="image-default-model" className="settings-row-title">{t("settings.defaultModel")}</label><Select id="image-default-model" value={draft.input.defaultModel} onChange={(event) => patch({ defaultModel: event.target.value })}>{draft.models.map((model) => <option key={model.key} value={model.id}>{model.id || t("settings.missingModel")}</option>)}</Select></div>
 					<div className="settings-row">
-						<label className="settings-row-title" htmlFor="image-service-default">设为默认生成服务</label>
+						<label className="settings-row-title" htmlFor="image-service-default">{t("settings.defaultImage")}</label>
 						<label className="switch"><input id="image-service-default" type="checkbox" checked={draft.input.makeDefault} onChange={(event) => patch({ makeDefault: event.target.checked })} /><span className="slider" /></label>
 					</div>
 				</div>
-				<div className="image-settings-actions"><Button type="submit" variant="primary" loading={pending}>保存生成服务</Button><Button onClick={closeDraft}>取消编辑</Button></div>
+				<div className="image-settings-actions"><Button type="submit" variant="primary" loading={pending}>{t("settings.saveImage")}</Button><Button onClick={closeDraft}>{t("settings.cancel")}</Button></div>
 			</fieldset>
 		</form>}
 		{(error || images.error) && <div className="image-settings-error">
-			<p role="alert" className="generation-gallery-error">{error ?? images.error}</p>
-			{images.error && !draft && <Button type="button" variant="ghost" size="compact" disabled={pending || images.loading} loading={images.loading} onClick={() => void images.refresh()}>重新读取</Button>}
+			<p role="alert" className="generation-gallery-error">{renderMessage(error ?? images.error)}</p>
+			{images.error && !draft && <Button type="button" variant="ghost" size="compact" disabled={pending || images.loading} loading={images.loading} onClick={() => void images.refresh()}>{t("settings.reload")}</Button>}
 		</div>}
-		{removing && <ConfirmDialog title={`删除生成服务 ${removing.name}？`} description="删除此服务及其 Key。已保存的作品会保留，正在运行的生成任务会继续。" onClose={() => setRemoving(undefined)} onConfirm={() => { void mutate(async () => { try { images.setConfig(await imageGenerationNative.remove(removing.id)); return true; } catch (reason) { setError(String(reason)); return false; } }); }} />}
+		{removing && <ConfirmDialog title={t("settings.deleteImageTitle", { name: removing.name })} description={t("settings.deleteImageDescription")} onClose={() => setRemoving(undefined)} onConfirm={() => { void mutate(async () => { try { images.setConfig(await imageGenerationNative.remove(removing.id)); return true; } catch (reason) { setError(String(reason)); return false; } }); }} />}
 	</section>;
 });

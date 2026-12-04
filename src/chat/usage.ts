@@ -1,12 +1,14 @@
 import type { ChatMessage } from "./types";
+import { currentLanguage, i18n } from "../i18n/core";
+import { formatDate, formatNumber } from "../i18n/format";
 
 const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
 
-export function formatTokens(value?: number): string {
-	if (value === undefined) return "未提供";
+export function formatTokens(value?: number, language = currentLanguage()): string {
+	if (value === undefined) return i18n.getFixedT(language, "conversation")("notProvided");
 	if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(2))}M`;
 	if (value >= 1_000) return `${Number((value / 1_000).toFixed(2))}k`;
-	return value.toLocaleString("zh-CN");
+	return formatNumber(value, language);
 }
 
 export function summarizeUsage(messages: ChatMessage[]) {
@@ -33,20 +35,19 @@ export function formatDuration(ms: number): string {
 	return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
 }
 
-/** Full Chinese elapsed time for reply headers; omit units whose value is zero. */
-export function formatElapsedSeconds(seconds: number): string {
+/** Elapsed time for reply headers; omit units whose value is zero. */
+export function formatElapsedSeconds(seconds: number, language = currentLanguage()): string {
+	const t = i18n.getFixedT(language, "conversation");
 	let remaining = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-	const units = [[86400, "天"], [3600, "小时"], [60, "分钟"], [1, "秒"]] as const;
+	const units = [[86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]] as const;
 	const parts: string[] = [];
 	for (const [size, label] of units) {
 		const value = Math.floor(remaining / size);
-		if (value > 0) parts.push(`${value}${label}`);
+		if (value > 0) parts.push(t(label, { count: value }));
 		remaining %= size;
 	}
-	return parts.join(" ") || "0秒";
+	return parts.join(" ") || t("second", { count: 0 });
 }
-
-const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 /** Compact turn completion clock; the full local date lives in the tooltip. */
 export function formatCompletedAt(value: number): string {
@@ -56,9 +57,9 @@ export function formatCompletedAt(value: number): string {
 	return `${hours}:${minutes}`;
 }
 
-export function completedAtTooltip(value: number): string {
+export function completedAtTooltip(value: number, language = currentLanguage()): string {
 	const date = new Date(value);
 	const month = String(date.getMonth() + 1).padStart(2, "0");
 	const day = String(date.getDate()).padStart(2, "0");
-	return `${date.getFullYear()}-${month}-${day} ${WEEKDAYS[date.getDay()]} ${formatCompletedAt(value)}`;
+	return `${date.getFullYear()}-${month}-${day} ${formatDate(date, language, { weekday: "short" })} ${formatCompletedAt(value)}`;
 }

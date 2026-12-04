@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { drafts, draftAttachments, mergeDraftAttachments, type DraftAttachment, type DraftRecord } from "./drafts";
 import type { ImageAttachment } from "./types";
@@ -45,7 +46,7 @@ export function useDraft(target?: DraftTarget) {
 	}), [attachments]);
 	const status = target ? drafts.status(target.chatId) : undefined;
 	const problem = target ? drafts.problem(target.chatId) : undefined;
-	const notice = drafts.loadFailed ? "草稿存储无法读取，当前输入仍可使用；请保留需要的内容。" : !compatible ? "项目路径已变化，旧草稿未自动应用。" : status === "error" ? "本次草稿未能持久化，请重试保存；当前内容仍可使用，刷新或关闭后可能丢失。" : status === "limited" && problem?.reason !== "missing" ? `${problem?.reason === "quota" ? "本地存储配额不足" : "附件超出草稿保存上限"}，未完整保存：${problem?.names.join("、") ?? "附件"}。当前内存中的附件仍可使用，刷新或关闭后需重新添加。` : undefined;
+	const notice = drafts.loadFailed ? productMessage("runtimeContent:draftStorageCouldNotBeReadYourCurrent") : !compatible ? productMessage("runtimeContent:theProjectPathChangedThePreviousDraftWas") : status === "error" ? productMessage("runtimeContent:theDraftCouldNotBeSavedRetrySaving") : status === "limited" && problem?.reason !== "missing" ? productMessage("flow:draftLimit", { reason: productMessage(problem?.reason === "quota" ? "flow:storageQuota" : "flow:attachmentQuota"), names: problem?.names.join(", ") ?? productMessage("flow:attachments") }) : undefined;
 	const retry = () => { if (target && compatible) void drafts.retry(target.chatId); };
 	const rebase = (sessionFile?: string) => {
 		if (!target) return;
@@ -53,5 +54,5 @@ export function useDraft(target?: DraftTarget) {
 		const current = drafts.get(target.chatId);
 		if (current?.cwd === target.cwd) drafts.save({ ...current, sessionFile, edit: undefined });
 	};
-	return { record: compatible ? record : undefined, rebase, update, restored, text: compatible ? record?.text ?? "" : "", attachments, onText: (text: string) => update({ text }), onAttachments, removeMissing: (id: string) => update({ attachments: attachments.filter((attachment) => attachment.id !== id) }), notice, retry, canRetry: compatible && !drafts.loadFailed && ((status === "limited" && problem?.reason !== "missing") || status === "error"), recoveryNotice: restoredTarget === targetKey && restoredTarget ? "已恢复上次输入" : undefined, ready: drafts.ready };
+	return { record: compatible ? record : undefined, rebase, update, restored, text: compatible ? record?.text ?? "" : "", attachments, onText: (text: string) => update({ text }), onAttachments, removeMissing: (id: string) => update({ attachments: attachments.filter((attachment) => attachment.id !== id) }), notice, retry, canRetry: compatible && !drafts.loadFailed && ((status === "limited" && problem?.reason !== "missing") || status === "error"), recoveryNotice: restoredTarget === targetKey && restoredTarget ? productMessage("runtimeContent:previousInputRestored") : undefined, ready: drafts.ready };
 }

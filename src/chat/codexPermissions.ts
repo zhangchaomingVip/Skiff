@@ -1,3 +1,5 @@
+import { message as productMessage, renderMessage } from "../i18n/message";
+import { i18n as uiI18n } from "../i18n/core";
 import { CodexRpcError, type CodexRpc } from "../rpc/CodexRpc";
 
 export type CodexPermissionMode = "ask" | "full";
@@ -41,19 +43,19 @@ export function permissionMatches(effective: EffectiveCodexPermissions | undefin
 	return effective.sandbox === "workspaceWrite" && effective.network === false && effective.approval === "on-request" && effective.reviewer === "user" && effective.writableRoots.every(root => pathKey(root) === pathKey(cwd));
 }
 export function effectivePermissionLabel(effective?: EffectiveCodexPermissions, cwd = ""): string {
-	if (!effective) return "尚未确认";
-	if (effective.sandbox === "dangerFullAccess" && effective.approval === "never") return "完全访问";
-	if (effective.reviewer === "auto_review" || effective.reviewer === "guardian_subagent") return "自动审查";
-	if (effective.sandbox === "readOnly") return "只读";
-	if (permissionMatches(effective, "ask", cwd)) return "请求批准";
-	return "自定义权限";
+	if (!effective) return uiI18n.t("permissionsContent:notYetConfirmed");
+	if (effective.sandbox === "dangerFullAccess" && effective.approval === "never") return uiI18n.t("permissionsContent:fullAccess");
+	if (effective.reviewer === "auto_review" || effective.reviewer === "guardian_subagent") return uiI18n.t("permissionsContent:automaticReview");
+	if (effective.sandbox === "readOnly") return uiI18n.t("permissionsContent:readonly");
+	if (permissionMatches(effective, "ask", cwd)) return uiI18n.t("permissionsContent:askForApproval");
+	return uiI18n.t("permissionsContent:customPermissions");
 }
 export function permissionBlockReason(state: CodexPermissionsState | undefined, cwd: string): string | undefined {
-	if (!state || state.changing) return "正在确认 Codex 权限，请稍候。";
-	if (state.uncertain || !state.effective) return state.error || "无法确认 Codex 实际权限，请重新连接后再发送。";
-	if (state.mode && !permissionMatches(state.effective, state.mode, cwd)) return "Codex 实际权限与所选模式不一致，请重新选择权限或重新连接。";
-	if (state.mode && state.support?.disallowed[state.mode]) return state.support.disallowed[state.mode];
-	if (state.mode === "ask" && state.support?.windowsSandbox && state.support.windowsSandbox !== "ready") return "Windows 沙箱尚未就绪，请在 Codex CLI 完成沙箱配置后重新检测。";
+	if (!state || state.changing) return uiI18n.t("permissionsContent:confirmingCodexPermissionsPleaseWait");
+	if (state.uncertain || !state.effective) return renderMessage(state.error) || uiI18n.t("permissionsContent:couldNotConfirmEffectiveCodexPermissionsReconnectBeforeSending");
+	if (state.mode && !permissionMatches(state.effective, state.mode, cwd)) return uiI18n.t("permissionsContent:effectiveCodexPermissionsDoNotMatchTheSelectedMode");
+	if (state.mode && state.support?.disallowed[state.mode]) return renderMessage(state.support.disallowed[state.mode]);
+	if (state.mode === "ask" && state.support?.windowsSandbox && state.support.windowsSandbox !== "ready") return uiI18n.t("permissionsContent:theWindowsSandboxIsNotReadySetItUp2");
 }
 type PermissionRpc = Pick<CodexRpc, "request" | "onEvent">;
 export async function readPermissionSupport(rpc: Pick<CodexRpc, "request">, windows: boolean): Promise<CodexPermissionSupport> {
@@ -62,14 +64,14 @@ export async function readPermissionSupport(rpc: Pick<CodexRpc, "request">, wind
 	]);
 	const support: CodexPermissionSupport = { disallowed: {} };
 	if (requirements.status === "rejected" || profiles.status === "rejected") {
-		support.warning = "无法读取可用权限模式，请检查 Codex 版本或重新检测。";
+		support.warning = productMessage("permissionsContent:couldNotReadAvailablePermissionModesCheckTheCodex");
 		support.disallowed = { ask: support.warning, full: support.warning };
 	} else {
 		const constraints = object(object(requirements.value).requirements), data = object(profiles.value).data;
 		for (const mode of ["ask", "full"] as const) {
 			const profile = Array.isArray(data) ? data.map(object).find(item => item.id === permissionProfile(mode)) : undefined;
 			const approvals = constraints.allowedApprovalPolicies, sandboxes = constraints.allowedSandboxModes;
-			if (!profile || profile.allowed !== true || (Array.isArray(approvals) && !approvals.includes(mode === "ask" ? "on-request" : "never")) || (Array.isArray(sandboxes) && !sandboxes.includes(mode === "ask" ? "workspace-write" : "danger-full-access"))) support.disallowed[mode] = "当前 Codex 配置或管理策略不允许此模式。";
+			if (!profile || profile.allowed !== true || (Array.isArray(approvals) && !approvals.includes(mode === "ask" ? "on-request" : "never")) || (Array.isArray(sandboxes) && !sandboxes.includes(mode === "ask" ? "workspace-write" : "danger-full-access"))) support.disallowed[mode] = productMessage("permissionsContent:theCurrentCodexConfigurationOrManagedPolicyDoesNot");
 		}
 	}
 	if (windows) {
@@ -84,7 +86,7 @@ export async function applyCodexPermissionMode(rpc: PermissionRpc, threadId: str
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let off: (() => void) | undefined;
 	const changed = new Promise<EffectiveCodexPermissions>((resolve, reject) => {
-		timer = setTimeout(() => reject(new Error("Codex 未确认实际权限，结果不明，请重新连接。")), timeout);
+		timer = setTimeout(() => reject(new Error(productMessage("permissionsContent:codexDidNotConfirmEffectivePermissionsTheOutcomeIs"))), timeout);
 		off = rpc.onEvent(event => {
 			if (event.method !== "thread/settings/updated" || event.params.threadId !== threadId) return;
 			const effective = readEffectivePermissions(event.params.threadSettings);
@@ -97,5 +99,5 @@ export async function applyCodexPermissionMode(rpc: PermissionRpc, threadId: str
 	} finally { clearTimeout(timer); off?.(); }
 }
 export function permissionError(error: unknown): string {
-	return error instanceof CodexRpcError && error.code === -32601 ? "当前 Codex 版本不支持权限切换，请升级 Codex CLI 后重新连接。" : error instanceof Error ? error.message : String(error);
+	return error instanceof CodexRpcError && error.code === -32601 ? productMessage("permissionsContent:thisCodexVersionDoesNotSupportSwitchingPermissionsUpgrade") : error instanceof Error ? error.message : String(error);
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import type { GenerationKind, GenerationStudio } from "../workbench/useGenerationStudio";
 import { GenerationControls } from "./GenerationWorkspace";
 import "./generation-workspace.css";
@@ -11,7 +12,8 @@ export function StudioPromptHero({ kind, studio, onConfigure, onOpenHistory }: {
 	onConfigure: () => void;
 	onOpenHistory?: () => void;
 }) {
-	return <section className="studio-home" aria-label="创作台">
+	const { t } = useTranslation("media");
+	return <section className="studio-home" aria-label={t("workspace.studio")}>
 		<div className="design-composer" data-variant="hero">
 			<GenerationControls
 				kind={kind}

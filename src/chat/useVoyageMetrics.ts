@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { advanceVoyageContext, contextPressure, contextReminder, currentTurnMessages, currentTurnStats, sampleVoyage, startVoyage, turnOutput, visibleOutputUnits, visibleReplyUnits, voyageStatus, type VoyageActivity, type VoyageContext, type VoyagePhase, type VoyageSample } from "./sailing";
 import { advanceTimeline, refreshTimeline, startTimeline, toolFailureStatus, type VoyageTimeline, type VoyageTool } from "./voyageTimeline";
@@ -55,6 +56,7 @@ export interface VoyageMetrics {
 }
 
 export function useVoyageMetrics(messages: ChatMessage[], model: ModelInfo | undefined, streaming: boolean, pricingModels: ModelInfo[] = [], activeRun?: SessionState["activeRun"], error?: string, abortedRunKey?: string, eventTimeline?: VoyageTimeline, contextUsage?: ContextUsage): VoyageMetrics {
+	useTranslation();
 	const user = [...messages].reverse().find((message) => message.role === "user");
 	const transcriptId = `turn:${user?.id ?? messages[0]?.id ?? "empty"}`;
 	const run = useRef<{ key: string; identity: string; turnId?: string; baseline: string }>();

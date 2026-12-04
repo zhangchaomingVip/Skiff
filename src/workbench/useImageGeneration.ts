@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { imageGenerationNative, imageJobPending, prepareImageReference, type ImageGenerationConfig, type ImageJob } from "./imageGeneration";
 
@@ -39,7 +40,7 @@ export function useImageGeneration() {
 		let timer: ReturnType<typeof setTimeout>;
 		const poll = async () => {
 			try { const revision = jobRevision.current; const next = await imageGenerationNative.jobs(); if (!stopped && !requestPending.current && revision === jobRevision.current) { setJobs(next); setError(undefined); } }
-			catch (reason) { if (!stopped) setError(`无法更新生成状态：${String(reason)}`); }
+			catch (reason) { if (!stopped) setError(productMessage("flow:imageStatusFailed", { detail: String(reason) })); }
 			if (!stopped) timer = setTimeout(() => void poll(), 1000);
 		};
 		timer = setTimeout(() => void poll(), 600);

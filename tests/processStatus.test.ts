@@ -241,14 +241,14 @@ test("stalled actions including pure thinking show total action time only after 
 	const first = processActivity(groupFor([{ kind: "thinking", text: "分析" }]));
 	let clock = advanceProcessClock(undefined, first, 1000);
 	assert.equal(processElapsedLabel(clock, 10_999), "");
-	assert.equal(processElapsedLabel(clock, 11_000), " · 已运行 10 秒");
+	assert.equal(processElapsedLabel(clock, 11_000), " · 已运行 10秒");
 	const progressed = processActivity(groupFor([{ kind: "thinking", text: "分析更多" }]));
 	clock = advanceProcessClock(clock, progressed, 12_000);
 	assert.equal(processElapsedLabel(clock, 12_001), "");
-	assert.equal(processElapsedLabel(clock, 22_000), " · 已运行 21 秒");
+	assert.equal(processElapsedLabel(clock, 22_000), " · 已运行 21秒");
 	clock = advanceProcessClock(clock, processActivity(groupFor([tool("next")])), 23_000);
-	assert.equal(processElapsedLabel(clock, 33_000), " · 已运行 10 秒");
-	assert.equal(processElapsedLabel(clock, 93_000), " · 已运行 1 分 10 秒");
+	assert.equal(processElapsedLabel(clock, 33_000), " · 已运行 10秒");
+	assert.equal(processElapsedLabel(clock, 93_000), " · 已运行 1分钟 10秒");
 });
 
 test("status targets allow human actions while keeping command secrets, queries and prompts private", () => {

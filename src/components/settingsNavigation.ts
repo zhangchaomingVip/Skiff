@@ -2,21 +2,21 @@ export type SettingsCategory = "appearance" | "chat" | "harness" | "providers" |
 
 // Order here is the order inside each navigation group.
 export const settingsCategories = [
-	{ id: "appearance", label: "外观", icon: "palette" },
-	{ id: "chat", label: "对话", icon: "spark" },
-	{ id: "harness", label: "应用", icon: "grid" },
-	{ id: "providers", label: "供应商", icon: "anchor" },
-	{ id: "websearch", label: "联网与浏览器", icon: "search" },
-	{ id: "images", label: "图片生成", icon: "imageSpark" },
-	{ id: "videos", label: "视频生成", icon: "video" },
-	{ id: "statistics", label: "对话统计", icon: "chart" },
-	{ id: "archives", label: "已归档对话", icon: "archive" },
-	{ id: "about", label: "关于", icon: "info" },
+	{ id: "appearance", labelKey: "categories.appearance", icon: "palette" },
+	{ id: "chat", labelKey: "categories.chat", icon: "spark" },
+	{ id: "harness", labelKey: "categories.harness", icon: "grid" },
+	{ id: "providers", labelKey: "categories.providers", icon: "anchor" },
+	{ id: "websearch", labelKey: "categories.websearch", icon: "search" },
+	{ id: "images", labelKey: "categories.images", icon: "imageSpark" },
+	{ id: "videos", labelKey: "categories.videos", icon: "video" },
+	{ id: "statistics", labelKey: "categories.statistics", icon: "chart" },
+	{ id: "archives", labelKey: "categories.archives", icon: "archive" },
+	{ id: "about", labelKey: "categories.about", icon: "info" },
 ] as const;
 
 // Keep leaf destinations stable for workspace shortcuts and remembered pages.
 export const settingsSections = [
-	{ label: "图片与视频", categories: ["images", "videos"] },
+	{ labelKey: "media", categories: ["images", "videos"] },
 ] as const;
 
 export const settingsSectionFor = (category: SettingsCategory) => settingsSections.find((section) => (section.categories as readonly SettingsCategory[]).includes(category));

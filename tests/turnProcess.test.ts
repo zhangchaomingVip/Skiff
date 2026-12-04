@@ -169,7 +169,7 @@ test("mixed actions and failures aggregate across messages without branding succ
 		assistant("a", [read("a", "a.md"), result("a"), read("b", "b.md"), result("b", true)]),
 		assistant("b", [call("s", "search"), result("s"), call("c"), result("c"), text("完成")]),
 	]);
-	assert.equal(processCountLabel(groups[0]), "调用 4 次工具");
+	assert.equal(processCountLabel(groups[0]), "调用 4 次工具（1 失败）");
 });
 
 test("reasoning omits counts and yields to tools in compact summaries", () => {

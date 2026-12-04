@@ -33,7 +33,7 @@ test("route test display keeps performance and relative time visible while detai
 	const now = Date.now();
 	const test: SettingsTestRecord = { relayId: "a", modelId: "actual/model", completedAt: now - 11 * 60 * 60 * 1000, ok: true, latencyMs: 1364, status: 200, errorCategory: null, configVersion: "v1", configChanged: false };
 	const display = settingsTestDisplay(test, now);
-	assert.equal(display.label, "✓ 1364 ms · 11 小时前");
+	assert.equal(display.label, "✓ 1364 ms · 11小时前");
 	assert.match(display.title, /HTTP 200.*actual\/model/);
 	assert.match(display.title, /最近测试成功.*1364 ms/);
 	assert.equal(display.tone, "success");
@@ -43,6 +43,11 @@ test("route test display keeps performance and relative time visible while detai
 	assert.equal(changed.tone, "muted");
 	assert.equal(changed.label, "需重新测试");
 	assert.match(changed.title, /配置已变化.*复测/);
+	const english = settingsTestDisplay(test, now, "en");
+	assert.equal(english.label, "✓ 1364 ms · 11 hours ago");
+	assert.match(english.title, /Last test passed.*1364 ms.*actual\/model/);
+	assert.equal(settingsTestDisplay({ ...test, completedAt: now + 60000 }, now, "en").label, "✓ 1364 ms · in 1 minute");
+	assert.match(settingsTestSummary({ ...test, configChanged: true }, now, "en"), /Configuration changed; retest recommended/);
 });
 
 test("batch impact counts enabled and disabled models without changing their switches", () => {

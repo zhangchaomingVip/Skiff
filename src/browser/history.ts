@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import type { BrowserStatus } from "./native";
 
 export const browserHistoryKey = "skiff.browser.history.v1";
@@ -10,16 +11,16 @@ export function isNewTab(url?: string | null) {
 
 export function browserDestination(input: string): string {
 	const text = input.trim();
-	if (!text) throw new Error("请输入网址或搜索词");
+	if (!text) throw new Error(productMessage("runtimeContent:enterAUrlOrSearchTerm"));
 	const local = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?=[:/]|$)/i.test(text);
 	const address = local || /^(\[[\da-f:]+\]|[^\s/:]+\.[^\s/:]+)(?=[:/]|$)/i.test(text);
 	const explicit = /^[a-z][a-z\d+.-]*:/i.test(text) && !local && !/^[^\s/:]+\.([^\s/:]+):\d+(?:\/|$)/.test(text);
 	if (!explicit && !address) return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
 	let url: URL;
 	try { url = new URL(explicit ? text : `${local ? "http" : "https"}://${text}`); }
-	catch { throw new Error("请输入有效的网址"); }
-	if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("只支持不含凭据的 http/https 网址");
-	if (url.href.length > 8192) throw new Error("网址过长");
+	catch { throw new Error(productMessage("runtimeContent:enterAValidUrl")); }
+	if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error(productMessage("runtimeContent:onlyHttphttpsUrlsWithoutCredentialsAreSupported"));
+	if (url.href.length > 8192) throw new Error(productMessage("runtimeContent:urlIsTooLong"));
 	return url.href;
 }
 

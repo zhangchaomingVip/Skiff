@@ -1,3 +1,4 @@
+import { i18n } from "../i18n/core";
 import type { ContentBlock } from "./types";
 
 type Tool = Extract<ContentBlock, { kind: "tool" }>;
@@ -89,21 +90,21 @@ function isTestCommand(name: string, args: string[]): boolean {
 
 function mappedTitle(program: string, args: string[]): string | undefined {
 	const name = program.toLowerCase();
-	if (name === "cd") return "切换工作目录";
-	if (name === "ls" || name === "dir") return "查看目录内容";
-	if (name === "find" || name === "fd") return "查找文件";
-	if (name === "rg" || name === "grep") return "搜索文件内容";
-	if (name === "cat" || name === "head" || name === "tail") return "读取文件";
-	if (HIGH_RISK_PROGRAMS.has(name)) return "删除文件或目录";
+	if (name === "cd") return i18n.t("tools:changeDirectory");
+	if (name === "ls" || name === "dir") return i18n.t("tools:listDirectory");
+	if (name === "find" || name === "fd") return i18n.t("tools:find");
+	if (name === "rg" || name === "grep") return i18n.t("tools:searchFiles");
+	if (name === "cat" || name === "head" || name === "tail") return i18n.t("tools:read");
+	if (HIGH_RISK_PROGRAMS.has(name)) return i18n.t("tools:deletePaths");
 	if (name === "git") {
 		const sub = args[0]?.toLowerCase();
 		if (sub && !args[0].startsWith("-")) {
-			if (sub === "status") return "查看仓库状态";
-			if (sub === "diff") return "查看代码变更";
+			if (sub === "status") return i18n.t("tools:repositoryStatus");
+			if (sub === "diff") return i18n.t("tools:codeChanges");
 		}
 		return undefined;
 	}
-	if (isTestCommand(name, args)) return "运行测试";
+	if (isTestCommand(name, args)) return i18n.t("tools:tests");
 	return undefined;
 }
 
@@ -119,7 +120,7 @@ function programDisplay(parsed: ParsedCommand): string {
 /** Deterministic collapsed-row title for one shell tool call; no model calls, no guessing. */
 export function commandRowTitle(toolName: string, argsText: string): CommandRowTitle {
 	const shell = shellLabel(toolName);
-	const fallback: CommandRowTitle = { title: `执行 ${shell} 命令`, source: "fallback" };
+	const fallback: CommandRowTitle = { title: i18n.t("tools:shellCommand", { shell }), source: "fallback" };
 	let command: string | undefined;
 	try {
 		const parsed: unknown = JSON.parse(argsText);
@@ -140,7 +141,7 @@ export function commandRowTitle(toolName: string, argsText: string): CommandRowT
 		const risk = HIGH_RISK_PROGRAMS.has(parsed.program.toLowerCase()) ? ` · ${parsed.program}` : "";
 		return { title: `${mapped}${risk}`, source: "mapped" };
 	}
-	return { title: `执行 ${shell} · ${programDisplay(parsed)}`, source: "program" };
+	return { title: i18n.t("tools:shellProgram", { shell, program: programDisplay(parsed) }), source: "program" };
 }
 
 /** One collapsed title for a run of shell calls, or undefined to keep the count summary. */

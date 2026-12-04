@@ -40,6 +40,13 @@ test("same file names in different projects get distinct preview identities", ()
 	assert.notEqual(second.tabs[0].id, second.tabs[1].id);
 });
 
+test("reopening a Markdown file retains source preference while explicit Git opens still show Diff", () => {
+	const first = openPreviewTab([], { ...incoming("README.md"), mode: "source" });
+	const reopened = openPreviewTab(first.tabs, incoming("README.md"));
+	assert.equal(reopened.tabs[0].mode, "source");
+	assert.equal(openPreviewTab(reopened.tabs, { ...incoming("README.md"), mode: "diff" }).tabs[0].mode, "diff");
+});
+
 test("manual browse selection survives chat changes and invalid selection falls back", () => {
 	const projects = [{ id: "one", name: "One", path: "C:\\one" }, { id: "two", name: "Two", path: "C:\\two" }];
 	assert.equal(resolveBrowseProject(projects, "two", "one").project?.id, "one");

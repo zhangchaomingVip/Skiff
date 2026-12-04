@@ -1,3 +1,4 @@
+import { i18n as uiI18n } from "../i18n/core";
 import type { VoyageTimeline } from "./voyageTimeline";
 import type { ChatMessage } from "./types";
 import { averageOutputSpeed, currentTurnStats, estimateContextTokens, turnOutput, visibleReplyUnits } from "./sailing";
@@ -88,7 +89,7 @@ export function formatLatency(ms?: number): string {
 }
 
 export function formatPeakSpeed(speed?: number): string {
-	return speed !== undefined && Number.isFinite(speed) && speed > 0 ? `速率峰值 ${Math.round(speed)} tok/s` : "峰值暂无";
+	return speed !== undefined && Number.isFinite(speed) && speed > 0 ? uiI18n.t("flow:peak", { speed: Math.round(speed) }) : uiI18n.t("telemetryContent:noPeakData");
 }
 
 /** Display usage excludes cache reads; it is not a deduplicated content count or a price. */

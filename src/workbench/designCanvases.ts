@@ -1,7 +1,9 @@
+import { i18n, currentLanguage } from "../i18n/core";
 /** Design conversations group image and video jobs and imported works. */
 export interface DesignCanvas {
 	id: string;
 	name: string;
+	nameSource?: "default" | "content" | "user";
 	createdAt: number;
 	updatedAt: number;
 	archivedAt?: number;
@@ -40,7 +42,7 @@ export function readDesignCanvases(storage: Pick<Storage, "getItem">): DesignCan
 			const createdAt = Number(item.createdAt) || Date.now();
 			const { archivedAt } = item;
 			const hasArchiveTime = typeof archivedAt === "number" && Number.isSafeInteger(archivedAt) && archivedAt > 0 && archivedAt <= 8.64e15;
-			canvases.push({ id: item.id, name, createdAt, updatedAt: Number(item.updatedAt) || createdAt, ...(hasArchiveTime ? { archivedAt } : {}) });
+			canvases.push({ id: item.id, name, ...(["default", "content", "user"].includes(item.nameSource ?? "") ? { nameSource: item.nameSource } : {}), createdAt, updatedAt: Number(item.updatedAt) || createdAt, ...(hasArchiveTime ? { archivedAt } : {}) });
 			if (canvases.length === maxDesignCanvases) break;
 		}
 		const activeId = typeof saved.activeId === "string" && canvases.some((canvas) => canvas.id === saved.activeId && !isArchivedDesignCanvas(canvas)) ? saved.activeId : ungroupedCanvasId;
@@ -52,7 +54,7 @@ export function readDesignCanvases(storage: Pick<Storage, "getItem">): DesignCan
 
 export function addDesignCanvas(state: DesignCanvasState, name: string, id = crypto.randomUUID()): DesignCanvasState {
 	if (state.canvases.length >= maxDesignCanvases) return state;
-	const canvas: DesignCanvas = { id, name: cleanName(name) || "新对话", createdAt: Date.now(), updatedAt: Date.now() };
+	const canvas: DesignCanvas = { id, name: cleanName(name) || "新对话", nameSource: cleanName(name) ? "content" : "default", createdAt: Date.now(), updatedAt: Date.now() };
 	return { ...state, canvases: [...state.canvases, canvas], activeId: canvas.id };
 }
 
@@ -76,7 +78,7 @@ export function restoreDesignCanvas(state: DesignCanvasState, id: string): Desig
 export function renameDesignCanvas(state: DesignCanvasState, id: string, name: string): DesignCanvasState {
 	const next = cleanName(name);
 	if (!next) return state;
-	return { ...state, canvases: state.canvases.map((canvas) => canvas.id === id ? { ...canvas, name: next, updatedAt: Date.now() } : canvas) };
+	return { ...state, canvases: state.canvases.map((canvas) => canvas.id === id ? { ...canvas, name: next, nameSource: "user", updatedAt: Date.now() } : canvas) };
 }
 
 /** Removing a canvas never removes files: its works fall back to ungrouped. */
@@ -89,8 +91,13 @@ export function assetCanvasId(asset: { canvasId?: string }, canvases: readonly D
 	return asset.canvasId && canvases.some((canvas) => canvas.id === asset.canvasId) ? asset.canvasId : ungroupedCanvasId;
 }
 
-export function canvasLabel(canvases: readonly DesignCanvas[], id: string): string {
-	return canvases.find((canvas) => canvas.id === id)?.name ?? "早期作品";
+export function designCanvasLabel(canvas: DesignCanvas, language = currentLanguage()): string {
+	return canvas.nameSource === "default" ? i18n.getFixedT(language, "conversation")("newChat") : canvas.name;
+}
+
+export function canvasLabel(canvases: readonly DesignCanvas[], id: string, language = currentLanguage()): string {
+	const canvas = canvases.find((canvas) => canvas.id === id);
+	return canvas ? designCanvasLabel(canvas, language) : i18n.getFixedT(language, "conversation")("earlyWorks");
 }
 
 /** Conversations name themselves after their first prompt: the opening clause, capped short. */

@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import type { DiffPreview } from "./projectWorkbench";
 
 type Entry = { root: string; value?: DiffPreview; pending?: Promise<DiffPreview>; bytes: number };
@@ -94,7 +95,7 @@ export class DiffPreviewCache {
 	}
 
 	load(root: string, path: string): Promise<DiffPreview> {
-		if (this.roots && !this.roots.has(root)) return Promise.reject(new Error("项目已移出列表，请重新添加后查看 Diff"));
+		if (this.roots && !this.roots.has(root)) return Promise.reject(new Error(productMessage("runtimeContent:theProjectWasRemovedFromTheListAdd")));
 		const key = keyFor(root, path);
 		const existing = this.entries.get(key);
 		if (existing) {

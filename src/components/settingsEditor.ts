@@ -4,18 +4,18 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 export type SettingsEditorHandle = { pending: boolean; editing: boolean; dirty?: boolean; back: () => void };
 
 /** A destructive action awaiting confirmation inside a settings form. */
-export type SettingsRemoval = { title: string; description: string; action: () => Promise<boolean> };
+export type SettingsRemoval<M = string> = { title: string | M; description: string | M; action: () => Promise<boolean> };
 
-type SettingsEditor<D> = {
+type SettingsEditor<D, M> = {
 	draft: D | undefined;
 	dirty: boolean;
 	setDraft: Dispatch<SetStateAction<D | undefined>>;
 	pending: boolean;
 	setPending: (pending: boolean) => void;
-	error: string | undefined;
-	setError: (error: string | undefined) => void;
-	removing: SettingsRemoval | undefined;
-	setRemoving: (removal: SettingsRemoval | undefined) => void;
+	error: string | M | undefined;
+	setError: (error: string | M | undefined) => void;
+	removing: SettingsRemoval<M> | undefined;
+	setRemoving: (removal: SettingsRemoval<M> | undefined) => void;
 	contentRef: RefObject<HTMLDivElement>;
 	closeDraft: () => void;
 	mutate: (action: () => Promise<boolean>) => Promise<void>;
@@ -46,24 +46,26 @@ export function useSettingsListFocus(content: RefObject<HTMLDivElement>, editing
  * between the triggering row and the form, and the lock the shell reads.
  * `onClose` lets a page reset state it owns, such as a running connection test.
  */
-export function useSettingsEditor<D extends { kind: string }>({ ref, onLockChange, onClose, isDirty }: {
+export function useSettingsEditor<D extends { kind: string }, M = string>({ ref, onLockChange, onClose, isDirty }: {
 	ref: Ref<SettingsEditorHandle>;
 	onLockChange: (locked: boolean, pending: boolean) => void;
 	onClose?: () => void;
 	isDirty?: (draft: D) => boolean;
-}): SettingsEditor<D> {
+}): SettingsEditor<D, M> {
 	const [draft, setDraft] = useState<D>();
 	const [pending, setPending] = useState(false);
 	const mutationPending = useRef(false);
-	const [error, setError] = useState<string>();
-	const [removing, setRemoving] = useState<SettingsRemoval>();
+	const [error, setError] = useState<string | M>();
+	const [removing, setRemoving] = useState<SettingsRemoval<M>>();
 	const contentRef = useRef<HTMLDivElement>(null);
 	const editorTrigger = useRef<HTMLElement | null>(null);
 	const editorTriggerLabel = useRef<string | null>(null);
+	const editorTriggerKey = useRef<string>();
 	const rememberEditorTrigger = () => {
 		if (!editorTrigger.current && document.activeElement instanceof HTMLElement) {
 			editorTrigger.current = document.activeElement;
 			editorTriggerLabel.current = document.activeElement.getAttribute("aria-label");
+			editorTriggerKey.current = document.activeElement.dataset.settingsFocus;
 		}
 	};
 	const closeDraft = () => { onClose?.(); setDraft(undefined); setError(undefined); };
@@ -75,9 +77,10 @@ export function useSettingsEditor<D extends { kind: string }>({ ref, onLockChang
 			(contentRef.current?.querySelector<HTMLElement>("input:not([type=checkbox]):not(:disabled), select:not(:disabled)") ?? contentRef.current?.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
 		} else if (editorTrigger.current) {
 			const target = editorTrigger.current;
-			const replacement = Array.from(contentRef.current?.querySelectorAll<HTMLElement>("button[aria-label]") ?? []).find((element) => element.getAttribute("aria-label") === editorTriggerLabel.current);
+			const replacement = Array.from(contentRef.current?.querySelectorAll<HTMLElement>("button[data-settings-focus], button[aria-label]") ?? []).find((element) => editorTriggerKey.current ? element.dataset.settingsFocus === editorTriggerKey.current : element.getAttribute("aria-label") === editorTriggerLabel.current);
 			editorTrigger.current = null;
 			editorTriggerLabel.current = null;
+			editorTriggerKey.current = undefined;
 			(target.isConnected ? target : replacement ?? contentRef.current?.querySelector<HTMLElement>(".settings-toolbar input, .settings-toolbar button") ?? contentRef.current?.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
 		}
 	}, [draft?.kind]);

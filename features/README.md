@@ -27,6 +27,7 @@
 | 007 | [UI 系统硬化](007-ui-system-hardening/design.md)：设计 token、cascade layers、组件原语 | 已完成（Tauri 交互验收遗留） |
 | 015 | [航行台与对话页视觉收敛](015-voyage-visual-convergence/task.md) | 已完成 |
 | 021 | [聊天阅读体验](021-chat-reading-experience/DESIGN.md)：过程摘要、思考折叠；含对话页视觉与交互修改（原 031） | 已完成 |
+| 042 | [简体中文与英文界面](042-bilingual-ui/DESIGN.md)：语言切换、文案资源、格式化、工具摘要与原生错误国际化 | 已完成（正式入口与三引擎验收通过） |
 
 ## Voyage 航行台
 
@@ -63,6 +64,8 @@
 | --- | --- | --- |
 | 022 | [项目工作台](022-project-workbench/task.md)：双层侧栏、文件树、Commit/Diff | 已完成 |
 | 023 | [Git 历史树](023-git-tree/DESIGN.md) | 已完成 |
+| 040 | [Markdown 阅读器](040-markdown-reader/README.md)：阅读/源码、目录与查找、相对链接、阅读位置恢复 | 已完成（前端验证） |
+| 041 | [只读代码阅读器](041-code-reader/README.md)：CodeMirror 6、高亮、查找/跳行、折叠、虚拟滚动 | 已完成（前端验证） |
 
 ## Agent 能力
 

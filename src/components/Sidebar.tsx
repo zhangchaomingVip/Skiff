@@ -1,3 +1,5 @@
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { Button, Dialog, Input, IconButton } from "./ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
@@ -5,7 +7,7 @@ import { isHarnessLocked, type Conversation, type Project } from "../chat/worksp
 import { Icon } from "./Icon";
 import { HarnessMark } from "./HarnessIcon";
 import { calendarGroup, conversationLabel, conversationTime, conversationTooltip } from "../chat/conversationDisplay";
-import { statusLabels, statusSymbols, type ConversationStatus } from "../chat/sessionStatus";
+import { statusLabel, statusSymbols, type ConversationStatus } from "../chat/sessionStatus";
 import type { MessageLocation, SearchProgress } from "../chat/historySearch";
 import { SearchText } from "./SearchText";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -28,11 +30,12 @@ const CHAT_PREVIEW_LIMIT = 5;
 /** Count only peers rendered in the same list, not hidden history or other groups. */
 const duplicateChatTitles = (list: readonly Conversation[]) => {
 	const counts = new Map<string, number>();
-	for (const chat of list) counts.set(chat.title, (counts.get(chat.title) ?? 0) + 1);
-	return new Set(list.filter((chat) => (counts.get(chat.title) ?? 0) > 1).map((chat) => chat.id));
+	for (const chat of list) counts.set(conversationLabel(chat), (counts.get(conversationLabel(chat)) ?? 0) + 1);
+	return new Set(list.filter((chat) => (counts.get(conversationLabel(chat)) ?? 0) > 1).map((chat) => chat.id));
 };
 
 export function SidebarCollapse({ open, id, children }: { open: boolean; id?: string; children: () => ReactNode }) {
+	useTranslation("shellContent");
 	const [retained, setRetained] = useState(open);
 	const container = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -88,6 +91,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	onPurgeChat?: (id: string) => void;
 	onTogglePinChat: (id: string, pinned: boolean) => void;
 }) {
+	useTranslation("shellContent");
 	const projectsListId = useId();
 	const [projectsExpanded, setProjectsExpanded] = useState(() => { try { return localStorage.getItem("skiff.sidebar.projects-expanded") !== "false"; } catch { return true; } });
 	useEffect(() => { try { localStorage.setItem("skiff.sidebar.projects-expanded", String(projectsExpanded)); } catch { /* Optional layout preference. */ } }, [projectsExpanded]);
@@ -184,7 +188,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	};
 	const startEdit = (next: { id: string; kind: "chat" | "project"; text: string; scope?: string }) => { skipBlur.current = false; setEditing(next); };
 	const cancelRename = () => { skipBlur.current = true; setEditing(undefined); };
-	const renameInput = () => editing && <Input className="rename-input" autoFocus aria-label="新名称" value={editing.text} onChange={(event) => setEditing({ ...editing, text: event.target.value })} onBlur={() => { if (skipBlur.current) { skipBlur.current = false; return; } commitRename(); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancelRename(); } if (event.key === "Enter") { event.preventDefault(); commitRename(); } }} />;
+	const renameInput = () => editing && <Input className="rename-input" autoFocus aria-label={uiI18n.t("shellContent:newName")} value={editing.text} onChange={(event) => setEditing({ ...editing, text: event.target.value })} onBlur={() => { if (skipBlur.current) { skipBlur.current = false; return; } commitRename(); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); cancelRename(); } if (event.key === "Enter") { event.preventDefault(); commitRename(); } }} />;
 
 	const sortedChats = useMemo(() => {
 		const rank = new Map(order.map((id, index) => [id, index]));
@@ -211,7 +215,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 			else histories.set(chat.projectId, [chat]);
 		}
 		return { histories, recent };
-	}, [sortedChats, projects, search, activeId]);
+	}, [sortedChats, projects, search, activeId, uiI18n.resolvedLanguage]);
 
 	// A chat opened from 最近 or search can sit past the preview window; grow its
 	// project's page until the selection is visible instead of leaving it hidden.
@@ -261,7 +265,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 	const bulkCount = bulkIds.size;
 	const bulkAll = bulkCount > 0 && bulkCount >= chats.length;
 	const bulkBlocked = [...bulkIds].some((id) => canCloseChat?.(id) === false);
-	const bulkHint = bulkBlocked ? "有对话正在生成或等待确认，暂时无法批量操作" : undefined;
+	const bulkHint = bulkBlocked ? uiI18n.t("shellContent:bulkActionsAreUnavailableWhileAChatIsRunning") : undefined;
 	const bulkActionsDisabled = disabled || !bulkCount || bulkBlocked;
 	const bulkArchive = async () => { for (const id of bulkIds) await onArchiveChat(id); exitBulkSelection(); };
 	const bulkRemove = async () => { for (const id of bulkIds) await onDeleteChat(id); exitBulkSelection(); };
@@ -271,7 +275,7 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 
 	/** Cross-project quick access stays independent of project expansion. */
 	const recentChats = useMemo(() => [...chats].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40), [chats]);
-	const recentDuplicateTitles = useMemo(() => duplicateChatTitles(recentChats), [recentChats]);
+	const recentDuplicateTitles = useMemo(() => duplicateChatTitles(recentChats), [recentChats, uiI18n.resolvedLanguage]);
 	const activeChat = chats.find((chat) => chat.id === activeId);
 	const activeProjectHistory = activeChat ? projectHistory.histories.get(activeChat.projectId) ?? [] : [];
 	const activeProjectIndex = activeProjectHistory.findIndex((chat) => chat.id === activeId);
@@ -291,50 +295,50 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 		const checked = selecting && bulkIds.has(chat.id);
 		const showDrop = !selecting && !!dragId && dragId !== chat.id && dropTarget?.id === chat.id && dropTarget.scope === scope;
 		return <div key={chat.id} className={`chat-row ${selected ? "selected" : ""} ${checked ? "checked" : ""} ${showDrop ? (dropTarget.before ? "drop-above" : "drop-below") : ""}`} draggable={!disabled && !search && editing?.id !== chat.id && !selecting} onDragStart={(event) => { setDragId(chat.id); event.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { setDragId(undefined); setDropTarget(undefined); }} onDragOver={(event) => { if (!dragId || dragId === chat.id) return; const source = list.find((item) => item.id === dragId); if (!source || !!source.pinned !== !!chat.pinned) return; event.preventDefault(); event.dataTransfer.dropEffect = "move"; const rect = event.currentTarget.getBoundingClientRect(); setDropTarget({ id: chat.id, before: event.clientY < rect.top + rect.height / 2, scope }); }} onDrop={(event) => { event.preventDefault(); handleDrop(list, chat.id, event.clientY < event.currentTarget.getBoundingClientRect().top + event.currentTarget.getBoundingClientRect().height / 2); }} onContextMenu={selecting ? undefined : (event) => openChatMenu(event, chat, scope)}>
-			{selecting && <button type="button" className="chat-check" role="checkbox" aria-checked={checked} aria-label={`${checked ? "取消选择" : "选择"}对话 ${conversationLabel(chat)}`} disabled={disabled} onClick={() => toggleBulk(chat.id)}>{checked && <Icon name="check" size={16} />}</button>}
+			{selecting && <button type="button" className="chat-check" role="checkbox" aria-checked={checked} aria-label={uiI18n.t(checked ? "shellMessages:deselectChat" : "shellMessages:selectChat", { name: conversationLabel(chat) })} disabled={disabled} onClick={() => toggleBulk(chat.id)}>{checked && <Icon name="check" size={16} />}</button>}
 			{editing?.id === chat.id && editing.scope === scope ? renameInput() : <button className="chat-link" disabled={navigationDisabled} aria-pressed={selecting ? checked : undefined} onClick={() => { if (selecting) toggleBulk(chat.id); else selectChatRow(chat.id, scope); }} title={selecting ? undefined : conversationTooltip(chat)} aria-current={selected ? "page" : undefined}>
 				<HarnessMark engine={chat.engine ?? "pi"} pending={!isHarnessLocked(chat)} label size={14} /><span className="chat-title">{highlight(conversationLabel(chat), search)}</span>
-				{status !== "idle" && <span className={`session-status ${status}`} role="status" aria-label={statusLabels[status]} title={statusLabels[status]}>{status === "running" ? <span className="session-spinner" aria-hidden="true" /> : statusSymbols[status]}</span>}
-				{chat.hasDraft && <span className="chat-draft">草稿</span>}
+				{status !== "idle" && <span className={`session-status ${status}`} role="status" aria-label={statusLabel(status)} title={statusLabel(status)}>{status === "running" ? <span className="session-spinner" aria-hidden="true" /> : statusSymbols[status]}</span>}
+				{chat.hasDraft && <span className="chat-draft">{uiI18n.t("shellContent:draft")}</span>}
 				{!search && duplicateTitles?.has(chat.id) && <time className="chat-disambiguator" dateTime={new Date(chat.createdAt ?? chat.updatedAt).toISOString()}>{conversationTime(chat)}</time>}
 				{!!search && <time dateTime={new Date(chat.updatedAt).toISOString()}>{calendarGroup(chat.updatedAt)}</time>}
-				{chat.pinned && !selecting && <span className="chat-pinned" role="img" aria-label="已固定" title="已固定"><Icon name="pin" size={13} /></span>}
+				{chat.pinned && !selecting && <span className="chat-pinned" role="img" aria-label={uiI18n.t("shellContent:pinned")} title={uiI18n.t("shellContent:pinned")}><Icon name="pin" size={13} /></span>}
 			</button>}
 			{!selecting && <div className="sidebar-row-actions">
-				<IconButton size="compact"  disabled={disabled} aria-label={`${chat.pinned ? "取消固定" : "固定"}对话 ${chat.title}`} title={chat.pinned ? "取消固定" : "固定到顶部"} onClick={() => onTogglePinChat(chat.id, !chat.pinned)}><Icon name="pin" size={13} /></IconButton>
-				<IconButton size="compact" disabled={disabled || canCloseChat?.(chat.id) === false} aria-label={`归档对话 ${chat.title}`} title="归档对话" onClick={() => onArchiveChat(chat.id)}><Icon name="archive" size={13} /></IconButton>
+				<IconButton size="compact"  disabled={disabled} aria-label={uiI18n.t(chat.pinned ? "shellMessages:unpinChat" : "shellMessages:pinChat", { name: conversationLabel(chat) })} title={chat.pinned ? uiI18n.t("shellContent:unpin") : uiI18n.t("shellContent:pinToTop")} onClick={() => onTogglePinChat(chat.id, !chat.pinned)}><Icon name="pin" size={13} /></IconButton>
+				<IconButton size="compact" disabled={disabled || canCloseChat?.(chat.id) === false} aria-label={uiI18n.t("shellMessages:archiveChat", { name: conversationLabel(chat) })} title={uiI18n.t("shellContent:archiveChat")} onClick={() => onArchiveChat(chat.id)}><Icon name="archive" size={13} /></IconButton>
 			</div>}
 		</div>;
 	};
 
 	const menuChat = menu?.kind === "chat" ? chats.find((chat) => chat.id === menu.chatId) : undefined;
 	const menuProject = menu?.kind === "project" ? projects.find((project) => project.id === menu.projectId) : undefined;
-	const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(search.toLowerCase()) || chats.some((chat) => chat.projectId === project.id && chat.title.toLowerCase().includes(search.toLowerCase()))), [projects, chats, search]);
+	const visibleProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(search.toLowerCase()) || chats.some((chat) => chat.projectId === project.id && conversationLabel(chat).toLowerCase().includes(search.toLowerCase()))), [projects, chats, search]);
 	return (
-		<aside className="sidebar" aria-label="项目与对话导航" data-connected={connected}>
-			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? "永久删除对话" : "删除对话"} description={deleting.kind === "purge" ? `永久删除 ${deleting.name}？${deleting.nativeEngine ? `仅移除 Skiff 索引，${deleting.nativeEngine} 历史仍会保留。` : deleting.hasFile ? "将直接删除会话目录中的对话文件，无法恢复。" : "该对话还没有会话文件，只会移除侧栏索引。"}` : `从侧栏删除 ${deleting.name} 及其专用浏览器登录数据，会话文件会保留。`} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
+		<aside className="sidebar" aria-label={uiI18n.t("shellContent:projectsAndChats")} data-connected={connected}>
+			{deleting && <ConfirmDialog title={deleting.kind === "purge" ? uiI18n.t("shellContent:permanentlyDeleteChat") : uiI18n.t("shellContent:deleteChat")} description={deleting.kind === "purge" ? uiI18n.t("shellMessages:purgeChat", { name: deleting.name, detail: deleting.nativeEngine ? uiI18n.t("shellMessages:nativeHistory", { engine: deleting.nativeEngine }) : deleting.hasFile ? uiI18n.t("shellContent:theConversationFileWillBePermanentlyDeletedFromThe") : uiI18n.t("shellContent:thisChatHasNoSessionFileOnlyItsSidebar") }) : uiI18n.t("shellMessages:removeChat", { name: deleting.name })} onConfirm={() => { if (deleting.kind === "purge") void onPurgeChat?.(deleting.id); else onDeleteChat(deleting.id); }} onClose={() => setDeleting(undefined)} />}
 			{removingProject && <ProjectRemoveDialog name={removingProject.name} chatCount={removingProject.chatCount} sessionCount={removingProject.sessionCount} onHide={() => onHideProject(removingProject.id)} onPurge={() => void onPurgeProject(removingProject.id)} onClose={() => setRemovingProject(undefined)} />}
-			{bulkDeleting && <Dialog className="project-dialog" aria-label="批量删除对话" onClose={() => setBulkDeleting(false)}>
-				<div className="dialog-heading"><h2>删除 {bulkCount} 个对话</h2><IconButton aria-label="关闭批量删除确认" onClick={() => setBulkDeleting(false)}><Icon name="close" /></IconButton></div>
-				<p>从侧栏移除：删除侧栏索引及专用浏览器登录数据，会话文件保留。永久删除：同时删除 pi 对话文件，无法恢复。Codex 对话仅移除 Skiff 索引，其历史仍会保留。</p>
+			{bulkDeleting && <Dialog className="project-dialog" aria-label={uiI18n.t("shellContent:deleteSelectedChats")} onClose={() => setBulkDeleting(false)}>
+				<div className="dialog-heading"><h2>{uiI18n.t("shellMessages:deleteChats", { count: bulkCount })}</h2><IconButton aria-label={uiI18n.t("shellContent:closeBulkDeletionConfirmation")} onClick={() => setBulkDeleting(false)}><Icon name="close" /></IconButton></div>
+				<p>{uiI18n.t("shellContent:removeFromSidebarDeletesTheIndexAndDedicatedBrowser")}</p>
 				<div className="dialog-actions">
-					<Button aria-label="取消批量删除" onClick={() => setBulkDeleting(false)}>取消</Button>
-					<Button disabled={bulkActionsDisabled} title={bulkHint} aria-label="从侧栏移除所选对话" onClick={() => { setBulkDeleting(false); bulkRemove(); }}>从侧栏移除</Button>
-					<Button variant="danger" disabled={bulkActionsDisabled} title={bulkHint} aria-label="永久删除所选对话" onClick={() => { setBulkDeleting(false); void bulkPurge(); }}>永久删除</Button>
+					<Button aria-label={uiI18n.t("shellContent:cancelBulkDeletion")} onClick={() => setBulkDeleting(false)}>{uiI18n.t("shellContent:cancel")}</Button>
+					<Button disabled={bulkActionsDisabled} title={bulkHint} aria-label={uiI18n.t("shellContent:removeSelectedChatsFromSidebar")} onClick={() => { setBulkDeleting(false); bulkRemove(); }}>{uiI18n.t("shellContent:removeFromSidebar")}</Button>
+					<Button variant="danger" disabled={bulkActionsDisabled} title={bulkHint} aria-label={uiI18n.t("shellContent:permanentlyDeleteSelectedChats")} onClick={() => { setBulkDeleting(false); void bulkPurge(); }}>{uiI18n.t("shellContent:permanentlyDelete")}</Button>
 				</div>
 			</Dialog>}
 			<div className="sidebar-header">
 				<h1 className="sidebar-brand">Skiff</h1>
-				<span className="sidebar-notifications" role="img" aria-label="消息" title="消息"><Icon name="bell" size={16} /></span>
-				<IconButton size="compact" className="sidebar-search-toggle" onClick={() => setSearchOpen((open) => !open)} aria-label="搜索项目与对话" aria-expanded={searchOpen} title="搜索项目与对话"><Icon name="search" size={16} /></IconButton>
+				<span className="sidebar-notifications" role="img" aria-label={uiI18n.t("shellContent:message")} title={uiI18n.t("shellContent:message")}><Icon name="bell" size={16} /></span>
+				<IconButton size="compact" className="sidebar-search-toggle" onClick={() => setSearchOpen((open) => !open)} aria-label={uiI18n.t("shellContent:searchProjectsAndChats")} aria-expanded={searchOpen} title={uiI18n.t("shellContent:searchProjectsAndChats")}><Icon name="search" size={16} /></IconButton>
 			</div>
-			<button className="new-chat" onClick={onNewChat} disabled={!projects.length}><Icon name="squarePen" size={16} /><span>新对话</span><span className="shortcut">{isMacPlatform() ? "Cmd+N" : "Ctrl+N"}</span></button>
-			{searchOpen && <div className="sidebar-search"><Icon name="search" size={14} /><Input autoFocus aria-label="搜索项目与对话" placeholder="搜索项目与对话" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setSearch(""); setSearchOpen(false); } }} /><IconButton size="compact"  onClick={() => { setSearch(""); setSearchOpen(false); }} aria-label="关闭搜索" title="关闭搜索"><Icon name="close" size={13} /></IconButton></div>}
+			<button className="new-chat" onClick={onNewChat} disabled={!projects.length}><Icon name="squarePen" size={16} /><span>{uiI18n.t("shellContent:newChat")}</span><span className="shortcut">{isMacPlatform() ? "Cmd+N" : "Ctrl+N"}</span></button>
+			{searchOpen && <div className="sidebar-search"><Icon name="search" size={14} /><Input autoFocus aria-label={uiI18n.t("shellContent:searchProjectsAndChats")} placeholder={uiI18n.t("shellContent:searchProjectsAndChats")} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setSearch(""); setSearchOpen(false); } }} /><IconButton size="compact"  onClick={() => { setSearch(""); setSearchOpen(false); }} aria-label={uiI18n.t("shellContent:closeSearch")} title={uiI18n.t("shellContent:closeSearch")}><Icon name="close" size={13} /></IconButton></div>}
 			<div className="sidebar-scroll" ref={scrollRef} onScroll={updateScrollFades} onTransitionEnd={updateScrollFades}>
-				{!!search.trim() && <section className="sidebar-search-results" aria-label="对话搜索结果"><h2>标题命中</h2>{projectHistory.recent.length ? projectHistory.recent.map((chat) => renderChatRow(chat, projectHistory.recent)) : <p>无标题命中</p>}<h2>正文命中</h2><p role="status">{searchProgress?.loading ? `正在搜索 ${searchProgress.scanned}/${searchProgress.total}` : searchProgress ? `已搜索 ${searchProgress.scanned}/${searchProgress.total} · ${searchProgress.matches.length} 条命中` : "等待搜索…"}{!!searchProgress?.failures.length && ` · ${searchProgress.failures.length} 个历史无法读取，结果不完整`}</p>{searchProgress?.matches.slice(0, resultLimit).map((match, index) => { const chat = chats.find((item) => item.id === match.location.chatId); return chat && <button className="body-search-match" key={`${match.location.chatId}:${index}`} disabled={navigationDisabled} onClick={() => onSearchMatch?.(match.location)}><strong>{conversationLabel(chat)}</strong><span><SearchText text={match.snippet} query={search} /></span></button>; })}{searchProgress && searchProgress.matches.length > resultLimit && <button className="body-search-match" onClick={() => setResultLimit((value) => value + 200)}>显示更多正文命中（共 {searchProgress.matches.length} 条）</button>}{searchProgress && !searchProgress.loading && !searchProgress.matches.length && <p>无正文命中</p>}</section>}
-				{!search.trim() && <><div className="section-label"><button type="button" className="section-name" onClick={() => setProjectsExpanded((expanded) => !expanded)} aria-expanded={projectsExpanded} aria-controls={projectsListId} title={projectsExpanded ? "收起项目" : "展开项目"}>项目<span className={`section-toggle ${projectsExpanded ? "expanded" : ""}`}><Icon name="chevron" size={13} /></span></button><div className="section-actions"><IconButton size="compact"  onClick={() => { if (selecting) exitBulkSelection(); else { setSelecting(true); setBulkIds(new Set()); } }} disabled={disabled || !chats.length} aria-label="批量选择对话" aria-pressed={selecting} title="批量选择对话"><Icon name="checkbox" size={16} /></IconButton><IconButton size="compact"  onClick={onAddProject} disabled={disabled} aria-label="添加项目" title="添加项目"><Icon name="plus" size={16} /></IconButton></div></div>
+				{!!search.trim() && <section className="sidebar-search-results" aria-label={uiI18n.t("shellContent:chatSearchResults")}><h2>{uiI18n.t("shellContent:titleMatches")}</h2>{projectHistory.recent.length ? projectHistory.recent.map((chat) => renderChatRow(chat, projectHistory.recent)) : <p>{uiI18n.t("shellContent:noTitleMatches")}</p>}<h2>{uiI18n.t("shellContent:contentMatches")}</h2><p role="status">{searchProgress?.loading ? uiI18n.t("shellMessages:searching", { scanned: searchProgress.scanned, total: searchProgress.total }) : searchProgress ? uiI18n.t("shellMessages:searched", { scanned: searchProgress.scanned, total: searchProgress.total, count: searchProgress.matches.length }) : uiI18n.t("shellContent:waitingToSearch")}{!!searchProgress?.failures.length && uiI18n.t("shellMessages:searchFailures", { count: searchProgress.failures.length })}</p>{searchProgress?.matches.slice(0, resultLimit).map((match, index) => { const chat = chats.find((item) => item.id === match.location.chatId); return chat && <button className="body-search-match" key={`${match.location.chatId}:${index}`} disabled={navigationDisabled} onClick={() => onSearchMatch?.(match.location)}><strong>{conversationLabel(chat)}</strong><span><SearchText text={match.snippet} query={search} /></span></button>; })}{searchProgress && searchProgress.matches.length > resultLimit && <button className="body-search-match" onClick={() => setResultLimit((value) => value + 200)}>{uiI18n.t("shellMessages:moreMatches", { count: searchProgress.matches.length })}</button>}{searchProgress && !searchProgress.loading && !searchProgress.matches.length && <p>{uiI18n.t("shellContent:noContentMatches")}</p>}</section>}
+				{!search.trim() && <><div className="section-label"><button type="button" className="section-name" onClick={() => setProjectsExpanded((expanded) => !expanded)} aria-expanded={projectsExpanded} aria-controls={projectsListId} title={projectsExpanded ? uiI18n.t("shellContent:collapseProjects") : uiI18n.t("shellContent:expandProjects")}>{uiI18n.t("shellContent:projects")}<span className={`section-toggle ${projectsExpanded ? "expanded" : ""}`}><Icon name="chevron" size={13} /></span></button><div className="section-actions"><IconButton size="compact"  onClick={() => { if (selecting) exitBulkSelection(); else { setSelecting(true); setBulkIds(new Set()); } }} disabled={disabled || !chats.length} aria-label={uiI18n.t("shellContent:selectMultipleChats")} aria-pressed={selecting} title={uiI18n.t("shellContent:selectMultipleChats")}><Icon name="checkbox" size={16} /></IconButton><IconButton size="compact"  onClick={onAddProject} disabled={disabled} aria-label={uiI18n.t("shellContent:addProject")} title={uiI18n.t("shellContent:addProject")}><Icon name="plus" size={16} /></IconButton></div></div>
 				<SidebarCollapse open={projectsExpanded} id={projectsListId}>
-					{() => <nav aria-label="项目列表">
+					{() => <nav aria-label={uiI18n.t("shellContent:projectList")}>
 						{visibleProjects.map((project) => {
 							const isCollapsed = collapsed.has(project.id);
 							const history = projectHistory.histories.get(project.id) ?? [];
@@ -350,14 +354,14 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 								const complete = shown.length >= history.length;
 								const rows: ReactNode[] = [];
 								const pinnedChats = history.filter((chat) => chat.pinned);
-								if (pinnedChats.length) rows.push(<div className="chat-group-label" key="pinned">已固定 · {pinnedChats.length}</div>);
+								if (pinnedChats.length) rows.push(<div className="chat-group-label" key="pinned">{uiI18n.t("shellMessages:pinned", { count: pinnedChats.length })}</div>);
 								rows.push(...shown.map((chat) => renderChatRow(chat, history, project.id, duplicates)));
-								if (history.length > CHAT_PREVIEW_LIMIT) rows.push(<button type="button" key="more-chats" className="chat-more" aria-expanded={complete} title={`共 ${history.length} 条对话`} onClick={() => setChatLimits((previous) => {
+								if (history.length > CHAT_PREVIEW_LIMIT) rows.push(<button type="button" key="more-chats" className="chat-more" aria-expanded={complete} title={uiI18n.t("shellMessages:chats", { count: history.length })} onClick={() => setChatLimits((previous) => {
 									const next = new Map(previous);
 									if (complete) next.delete(project.id);
 									else next.set(project.id, limit + CHAT_PREVIEW_LIMIT);
 									return next;
-								})}><Icon name="chevron" size={13} /><span>{complete ? "收起" : `展开更多 (${history.length - shown.length})`}</span></button>);
+								})}><Icon name="chevron" size={13} /><span>{complete ? uiI18n.t("shellContent:collapse") : uiI18n.t("shellMessages:more", { count: history.length - shown.length })}</span></button>);
 								return rows;
 							};
 							const isSelected = project.id === selectedProjectId;
@@ -375,47 +379,47 @@ export function Sidebar({ projects, chats, activeId, selectedProjectId, disabled
 							return <div className="project-group" key={project.id}>
 								<div className={`project-row ${isSelected ? "selected" : ""}`} onContextMenu={(event) => openProjectMenu(event, project)}>
 									{editing?.id === project.id ? renameInput() : <button className="project-select" disabled={navigationDisabled} onClick={selectAndToggleProject} aria-current={isSelected ? "true" : undefined} aria-expanded={projectExpanded} aria-controls={`${projectsListId}-${project.id}`} title={project.path}><Icon name={projectExpanded ? "folderOpen" : "folder"} size={15} /><span>{project.name}</span></button>}
-									{bulk && !!bulk.ids.length && <button type="button" className={`project-check ${bulk.all ? "checked" : bulk.some ? "partial" : ""}`} role="checkbox" aria-checked={bulk.all ? "true" : bulk.some ? "mixed" : "false"} aria-label={`${bulk.all ? "取消全选" : "全选"} ${project.name} 的对话`} title={bulk.all ? `取消全选 ${project.name} 的对话` : `全选 ${project.name} 的对话`} disabled={disabled} onClick={() => toggleProjectBulk(project.id)}>{bulk.all ? <Icon name="check" size={14} /> : bulk.some ? <Icon name="minus" size={14} /> : null}</button>}
+									{bulk && !!bulk.ids.length && <button type="button" className={`project-check ${bulk.all ? "checked" : bulk.some ? "partial" : ""}`} role="checkbox" aria-checked={bulk.all ? "true" : bulk.some ? "mixed" : "false"} aria-label={uiI18n.t(bulk.all ? "shellMessages:deselectProjectChats" : "shellMessages:selectProjectChats", { name: project.name })} title={bulk.all ? uiI18n.t("shellMessages:deselectProjectChats", { name: project.name }) : uiI18n.t("shellMessages:selectProjectChats", { name: project.name })} disabled={disabled} onClick={() => toggleProjectBulk(project.id)}>{bulk.all ? <Icon name="check" size={14} /> : bulk.some ? <Icon name="minus" size={14} /> : null}</button>}
 								</div>
 								<SidebarCollapse open={projectExpanded} id={`${projectsListId}-${project.id}`}>
 									{() => <div className="project-chats">
 										{renderRows()}
-										{!history.length && <span className="no-chats">还没有对话</span>}
+										{!history.length && <span className="no-chats">{uiI18n.t("shellContent:noChatsYet")}</span>}
 									</div>}
 								</SidebarCollapse>
 							</div>;
 						})}
 					</nav>}
 				</SidebarCollapse>
-				{!!recentChats.length && <section className="sidebar-recent" aria-label="最近对话">
-					<div className="section-label"><button type="button" className="section-name" onClick={() => setRecentExpanded((expanded) => !expanded)} aria-expanded={recentExpanded} aria-controls={recentListId} title={recentExpanded ? "收起最近" : "展开最近"}>最近<span className={`section-toggle ${recentExpanded ? "expanded" : ""}`}><Icon name="chevron" size={13} /></span></button></div>
+				{!!recentChats.length && <section className="sidebar-recent" aria-label={uiI18n.t("shellContent:recentChats")}>
+					<div className="section-label"><button type="button" className="section-name" onClick={() => setRecentExpanded((expanded) => !expanded)} aria-expanded={recentExpanded} aria-controls={recentListId} title={recentExpanded ? uiI18n.t("shellContent:collapseRecentChats") : uiI18n.t("shellContent:expandRecentChats")}>{uiI18n.t("shellContent:recent")}<span className={`section-toggle ${recentExpanded ? "expanded" : ""}`}><Icon name="chevron" size={13} /></span></button></div>
 					<SidebarCollapse open={recentExpanded} id={recentListId}>{() => <>{recentChats.map((chat) => renderChatRow(chat, [], "recent", recentDuplicateTitles))}</>}</SidebarCollapse>
 				</section>}
 				</>}
 			</div>
-			{selecting && <div className="sidebar-bulk" role="group" aria-label="批量管理对话">
+			{selecting && <div className="sidebar-bulk" role="group" aria-label={uiI18n.t("shellContent:manageSelectedChats")}>
 				<div className="sidebar-bulk-meta">
-					<span className="sidebar-bulk-count" role="status">已选 {bulkCount} / {chats.length}</span>
-					<Button size="compact" variant="ghost" disabled={disabled || !chats.length} onClick={() => setBulkIds(bulkAll ? new Set() : new Set(chats.map((chat) => chat.id)))}>{bulkAll ? "取消全选" : "全选"}</Button>
-					<IconButton size="compact" onClick={exitBulkSelection} aria-label="退出批量选择" title="退出批量选择"><Icon name="close" size={13} /></IconButton>
+					<span className="sidebar-bulk-count" role="status">{uiI18n.t("shellMessages:selected", { count: bulkCount, total: chats.length })}</span>
+					<Button size="compact" variant="ghost" disabled={disabled || !chats.length} onClick={() => setBulkIds(bulkAll ? new Set() : new Set(chats.map((chat) => chat.id)))}>{bulkAll ? uiI18n.t("shellContent:deselectAll") : uiI18n.t("shellContent:selectAll")}</Button>
+					<IconButton size="compact" onClick={exitBulkSelection} aria-label={uiI18n.t("shellContent:exitSelection")} title={uiI18n.t("shellContent:exitSelection")}><Icon name="close" size={13} /></IconButton>
 				</div>
 				<div className="sidebar-bulk-actions">
-					<Button size="compact" variant="ghost" disabled={bulkActionsDisabled} title={bulkHint} onClick={bulkArchive}><Icon name="archive" size={14} />归档</Button>
-					<Button size="compact" variant="ghost" disabled={bulkActionsDisabled} title={bulkHint} onClick={() => setBulkDeleting(true)}><Icon name="trash" size={14} />删除</Button>
+					<Button size="compact" variant="ghost" disabled={bulkActionsDisabled} title={bulkHint} onClick={bulkArchive}><Icon name="archive" size={14} />{uiI18n.t("shellContent:archive")}</Button>
+					<Button size="compact" variant="ghost" disabled={bulkActionsDisabled} title={bulkHint} onClick={() => setBulkDeleting(true)}><Icon name="trash" size={14} />{uiI18n.t("shellContent:delete")}</Button>
 				</div>
 			</div>}
 			{menu?.kind === "chat" && menuChat && <div className="sidebar-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu">
-				<button disabled={navigationDisabled} onClick={() => { selectChatRow(menu.chatId, menu.scope); closeMenu(); }}><Icon name="message" size={14} />打开</button>
-				<button disabled={disabled} onClick={() => { startEdit({ id: menu.chatId, kind: "chat", text: menuChat.title, scope: menu.scope }); closeMenu(); }}><Icon name="edit" size={14} />重命名</button>
-				<button disabled={disabled} onClick={() => { onTogglePinChat(menu.chatId, !menuChat.pinned); closeMenu(); }}><Icon name="pin" size={14} />{menuChat.pinned ? "取消固定" : "固定到顶部"}</button>
-				<button disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { onArchiveChat(menu.chatId); closeMenu(); }}><Icon name="archive" size={14} />归档</button>
+				<button disabled={navigationDisabled} onClick={() => { selectChatRow(menu.chatId, menu.scope); closeMenu(); }}><Icon name="message" size={14} />{uiI18n.t("shellContent:open")}</button>
+				<button disabled={disabled} onClick={() => { startEdit({ id: menu.chatId, kind: "chat", text: menuChat.title, scope: menu.scope }); closeMenu(); }}><Icon name="edit" size={14} />{uiI18n.t("shellContent:rename")}</button>
+				<button disabled={disabled} onClick={() => { onTogglePinChat(menu.chatId, !menuChat.pinned); closeMenu(); }}><Icon name="pin" size={14} />{menuChat.pinned ? uiI18n.t("shellContent:unpin") : uiI18n.t("shellContent:pinToTop")}</button>
+				<button disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { onArchiveChat(menu.chatId); closeMenu(); }}><Icon name="archive" size={14} />{uiI18n.t("shellContent:archive")}</button>
 				<div className="sidebar-menu-divider" role="separator" />
-				<button disabled={disabled} onClick={() => { setDeleting({ id: menu.chatId, kind: "chat", name: menuChat.title }); closeMenu(); }}><Icon name="close" size={14} />从侧栏移除</button>
-				<button className="danger" disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { setDeleting({ id: menu.chatId, kind: "purge", name: menuChat.title, nativeEngine: menuChat.engine === "claude" ? "Claude" : menuChat.engine === "codex" ? "Codex" : undefined, hasFile: !!menuChat.sessionFile && menuChat.hasMessages }); closeMenu(); }}><Icon name="trash" size={14} />永久删除</button>
+				<button disabled={disabled} onClick={() => { setDeleting({ id: menu.chatId, kind: "chat", name: menuChat.title }); closeMenu(); }}><Icon name="close" size={14} />{uiI18n.t("shellContent:removeFromSidebar")}</button>
+				<button className="danger" disabled={disabled || canCloseChat?.(menu.chatId) === false} onClick={() => { setDeleting({ id: menu.chatId, kind: "purge", name: menuChat.title, nativeEngine: menuChat.engine === "claude" ? "Claude" : menuChat.engine === "codex" ? "Codex" : undefined, hasFile: !!menuChat.sessionFile && menuChat.hasMessages }); closeMenu(); }}><Icon name="trash" size={14} />{uiI18n.t("shellContent:permanentlyDelete")}</button>
 			</div>}
-			{menu?.kind === "project" && menuProject && <div className="sidebar-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu" aria-label={`项目 ${menuProject.name}`}>
-				<button disabled={disabled} onClick={() => { startEdit({ id: menuProject.id, kind: "project", text: menuProject.name }); closeMenu(); }}><Icon name="edit" size={14} />重命名项目</button>
-				<button disabled={disabled || projects.length <= 1 || chats.some((chat) => chat.projectId === menuProject.id && canCloseChat?.(chat.id) === false)} title={projects.length <= 1 ? "至少保留一个项目" : undefined} onClick={() => { removeProject(menuProject); closeMenu(); }}><Icon name="trash" size={14} />移除项目</button>
+			{menu?.kind === "project" && menuProject && <div className="sidebar-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} role="menu" aria-label={uiI18n.t("shellMessages:project", { name: menuProject.name })}>
+				<button disabled={disabled} onClick={() => { startEdit({ id: menuProject.id, kind: "project", text: menuProject.name }); closeMenu(); }}><Icon name="edit" size={14} />{uiI18n.t("shellContent:renameProject")}</button>
+				<button disabled={disabled || projects.length <= 1 || chats.some((chat) => chat.projectId === menuProject.id && canCloseChat?.(chat.id) === false)} title={projects.length <= 1 ? uiI18n.t("shellContent:keepAtLeastOneProject") : undefined} onClick={() => { removeProject(menuProject); closeMenu(); }}><Icon name="trash" size={14} />{uiI18n.t("shellContent:removeProject")}</button>
 			</div>}
 		</aside>
 	);

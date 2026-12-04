@@ -1,3 +1,4 @@
+import { message as productMessage } from "../i18n/message";
 import type { Currency } from "./types";
 import { modelIdMatchesCatalog } from "./priceIdentity";
 
@@ -64,13 +65,13 @@ function inputColumnIndexes(header: string[]): { input: number; cacheRead: numbe
 }
 
 const STATUS_NOTES: Record<string, string> = {
-	testing: "测试中",
-	beta: "内测",
-	alpha: "内测",
-	preview: "预览",
-	deprecated: "已弃用",
-	retired: "已下线",
-	maintenance: "维护中",
+	testing: productMessage("conversation:statusTesting"),
+	beta: productMessage("conversation:statusBeta"),
+	alpha: productMessage("conversation:statusBeta"),
+	preview: productMessage("conversation:statusPreview"),
+	deprecated: productMessage("runtimeContent:deprecated"),
+	retired: productMessage("conversation:statusRetired"),
+	maintenance: productMessage("conversation:statusMaintenance"),
 };
 
 function firstString(record: Record<string, unknown>, keys: string[]): string | undefined {
@@ -403,7 +404,7 @@ export async function importPricedModels(pageUrl: string, fetchPage: (url: strin
 			// Try the next candidate endpoint.
 		}
 	}
-	throw new Error("未能从该页面识别出模型与价格，请换个地址试试，或手动填写");
+	throw new Error(productMessage("flow:pricingFailed"));
 }
 
 /**
@@ -526,19 +527,19 @@ export function parsePricedTable(text: string): { models: PricedModel[]; errors:
 		const at = (index: number) => (index >= 0 ? row.cells[index] : undefined);
 		const normalized = row.cells[idIdx] ? normalizeModelId(row.cells[idIdx]) : null;
 		if (!normalized) {
-			errors.push({ line: row.line, text: row.cells.join(" | "), reason: "模型 ID 缺失或无效" });
+			errors.push({ line: row.line, text: row.cells.join(" | "), reason: productMessage("runtimeContent:modelIdIsMissingOrInvalid") });
 			continue;
 		}
 		const { modelId, slugged } = normalized;
 		const input = looseNumber(at(hasHeader ? inIdx : 1) ?? "");
 		const output = looseNumber(at(hasHeader ? outIdx : 2) ?? "");
 		if (input === undefined && output === undefined) {
-			errors.push({ line: row.line, text: modelId, reason: "缺少可识别的单价" });
+			errors.push({ line: row.line, text: modelId, reason: productMessage("runtimeContent:noRecognizablePrice") });
 			continue;
 		}
 		const key = modelId.toLowerCase();
 		if (seen.has(key)) {
-			errors.push({ line: row.line, text: modelId, reason: "与前面行重复，已忽略" });
+			errors.push({ line: row.line, text: modelId, reason: productMessage("runtimeContent:duplicateOfAnEarlierRowIgnored") });
 			continue;
 		}
 		seen.add(key);
@@ -555,7 +556,7 @@ export function parsePricedTable(text: string): { models: PricedModel[]; errors:
 			tools: true,
 			vision: false,
 			reasoning: false,
-			note: slugged ? "ID 已格式化" : null,
+			note: slugged ? productMessage("runtimeContent:idFormatted") : null,
 		});
 	}
 	return { models: dedupe(models), errors };
@@ -609,7 +610,7 @@ export function catalogEntryToPriced(entry: CatalogEntryLike, usdCnyRate: number
 		tools: entry.tools,
 		vision: entry.vision,
 		reasoning: entry.reasoning,
-		note: entry.status && /deprecated|retired/i.test(entry.status) ? "已弃用" : "官方牌价",
+		note: entry.status && /deprecated|retired/i.test(entry.status) ? productMessage("runtimeContent:deprecated") : productMessage("runtimeContent:officialPrice"),
 	};
 }
 

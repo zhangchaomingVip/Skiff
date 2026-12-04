@@ -1,3 +1,6 @@
+import { renderMessage } from "../i18n/message";
+import { i18n as uiI18n } from "../i18n/core";
+import { useTranslation } from "../i18n/react";
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { browserNative, type BrowserDependencies, type BrowserStatus, type BrowserTab } from "../browser/native";
 import { browserControlLabels, browserHost, browserTabLabel, canWatchBrowser } from "../browser/model";
@@ -20,6 +23,7 @@ interface BrowserPageHandle {
 }
 
 function BrowserFavicon({ url }: { url: string }) {
+	useTranslation("workspaceContent");
 	const [failed, setFailed] = useState(false);
 	const host = browserHost(url);
 	useEffect(() => { setFailed(false); }, [host]);
@@ -32,6 +36,7 @@ const checkModifiers = (event: MouseEvent) => (event.altKey ? 1 : 0) | (event.ct
 /** The page is live but the AI owns it: the first human gesture interrupts the task and is
  * then replayed into the page, so taking over never costs the click that requested it. */
 function TakeoverLayer({ canvas, viewer, takeOver, inputHandle }: { canvas: RefObject<HTMLCanvasElement>; viewer: MutableRefObject<BrowserViewer | undefined>; takeOver: () => Promise<BrowserStatus | undefined>; inputHandle: MutableRefObject<BrowserInputHandle | undefined> }) {
+	useTranslation("workspaceContent");
 	const layer = useRef<HTMLDivElement>(null);
 	const takeover = useRef(takeOver); takeover.current = takeOver;
 	useEffect(() => {
@@ -93,7 +98,7 @@ function TakeoverLayer({ canvas, viewer, takeOver, inputHandle }: { canvas: RefO
 			element.removeEventListener("contextmenu", contextmenu);
 		};
 	}, [canvas, viewer, inputHandle]);
-	return <div ref={layer} className="browser-takeover" data-label="点击画面即接管浏览器" aria-hidden="true" />;
+	return <div ref={layer} className="browser-takeover" data-label={uiI18n.t("workspaceContent:clickTheViewToTakeControl")} aria-hidden="true" />;
 }
 
 function BrowserScreen({ status, controls, actions, inputHandle, pageHandle, onReload, onAction, zoom, onPhase, takeOver }: {
@@ -108,6 +113,7 @@ function BrowserScreen({ status, controls, actions, inputHandle, pageHandle, onR
 	onPhase: (phase: BrowserStreamPhase) => void;
 	takeOver: () => Promise<BrowserStatus | undefined>;
 }) {
+	useTranslation("workspaceContent");
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const screen = useRef<HTMLDivElement>(null);
 	const keyboard = useRef<HTMLTextAreaElement>(null);
@@ -183,10 +189,10 @@ function BrowserScreen({ status, controls, actions, inputHandle, pageHandle, onR
 	}, [interactive, status.controlVersion, status.generation, attempt]);
 	const takeover = status.control === "ai" || status.control === "stopped";
 	return <div className="browser-screen" data-phase={phase} ref={screen}>
-		<canvas ref={canvas} role="img" aria-label="当前对话的浏览器画面" />
-		{interactive && <textarea ref={keyboard} className="browser-input" aria-label="浏览器键盘输入" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />}
+		<canvas ref={canvas} role="img" aria-label={uiI18n.t("workspaceContent:browserViewForThisChat")} />
+		{interactive && <textarea ref={keyboard} className="browser-input" aria-label={uiI18n.t("workspaceContent:browserKeyboardInput")} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />}
 		{phase === "live" && takeover && !actions.pending && <TakeoverLayer canvas={canvas} viewer={viewer} takeOver={takeOver} inputHandle={inputHandle} />}
-		{phase !== "live" && <div className="browser-screen-message" role="status"><Icon name={phase === "disconnected" ? "wifi" : "clock"} size={24} /><strong>{phase === "disconnected" ? "画面连接已断开" : phase === "waiting" ? "等待浏览器画面…" : "正在连接画面…"}</strong><p>{phase === "disconnected" ? "当前画面已失效。重新连接会读取最新页面，不会重复执行操作。" : "连接到当前对话的浏览器。"}</p>{phase === "disconnected" && <Button onClick={() => { current.current.refresh(); retry((value) => value + 1); }}>重新连接画面</Button>}</div>}
+		{phase !== "live" && <div className="browser-screen-message" role="status"><Icon name={phase === "disconnected" ? "wifi" : "clock"} size={24} /><strong>{phase === "disconnected" ? uiI18n.t("workspaceContent:viewDisconnected") : phase === "waiting" ? uiI18n.t("workspaceContent:waitingForTheBrowserView") : uiI18n.t("workspaceContent:connectingToTheView")}</strong><p>{phase === "disconnected" ? uiI18n.t("workspaceContent:thisViewHasExpiredReconnectToLoadTheLatest") : uiI18n.t("workspaceContent:connectToThisChatsBrowser")}</p>{phase === "disconnected" && <Button onClick={() => { current.current.refresh(); retry((value) => value + 1); }}>{uiI18n.t("workspaceContent:reconnectView")}</Button>}</div>}
 	</div>;
 }
 
@@ -203,6 +209,7 @@ export function BrowserPanel({ chatId, controls, browserActions, compact, maximi
 	onCollapse: () => void;
 	onMaximize: () => void;
 }) {
+	useTranslation("workspaceContent");
 	const { status, error } = controls;
 	const inputHandle = useRef<BrowserInputHandle>();
 	const pageHandle = useRef<BrowserPageHandle>();
@@ -296,16 +303,16 @@ export function BrowserPanel({ chatId, controls, browserActions, compact, maximi
 	const history = async (direction: "back" | "forward") => {
 		const next = await ensureHuman();
 		if (!next) return;
-		if (!pageHandle.current?.history(direction, next)) setActionError("画面尚未连接，暂时无法浏览历史");
+		if (!pageHandle.current?.history(direction, next)) setActionError(uiI18n.t("workspaceContent:connectTheViewToBrowseHistory"));
 	};
 	const reloadPage = async () => {
 		const next = await ensureHuman();
 		if (!next) return;
 		setActionError(undefined);
-		if (!pageHandle.current?.reload(next)) setActionError("画面尚未连接，暂时无法刷新网页");
+		if (!pageHandle.current?.reload(next)) setActionError(uiI18n.t("workspaceContent:connectTheViewToRefreshThePage"));
 	};
-	const reloadResult = (ok: boolean, failure?: string) => { if (!ok) setActionError(failure ?? "刷新网页失败，请重新连接画面"); };
-	const actionResult = (name: string, ok: boolean, failure?: string) => { if (!ok) setActionError(failure ?? `${name === "navigate" ? "网页跳转" : "浏览历史"}失败`); else setActionError(undefined); };
+	const reloadResult = (ok: boolean, failure?: string) => { if (!ok) setActionError(failure ?? uiI18n.t("workspaceContent:couldNotRefreshThePageReconnectTheView")); };
+	const actionResult = (name: string, ok: boolean, failure?: string) => { if (!ok) setActionError(failure ?? uiI18n.t("details:browserActionFailed", { action: name === "navigate" ? uiI18n.t("workspaceContent:navigation") : uiI18n.t("workspaceContent:history") })); else setActionError(undefined); };
 	const returnToAi = () => { setMenu(false); void browserActions.run("return", inputHandle.current?.flush); };
 	const readCurrentPage = () => { setMenu(false); void browserActions.run("read", inputHandle.current?.flush); };
 	const continueTask = () => void browserActions.run("continue");
@@ -332,65 +339,65 @@ export function BrowserPanel({ chatId, controls, browserActions, compact, maximi
 	const host = browserHost(status?.url);
 	const tabs: BrowserTab[] = status?.tabs.length && !["closed", "closing"].includes(status.control)
 		? status.tabs
-		: [{ id: "", title: status?.control === "closed" ? "浏览器" : status?.title ?? "浏览器", url: status?.control === "closed" ? "" : status?.url ?? "", active: true }];
+		: [{ id: "", title: status?.control === "closed" ? uiI18n.t("workspaceContent:browser") : status?.title ?? uiI18n.t("workspaceContent:browser"), url: status?.control === "closed" ? "" : status?.url ?? "", active: true }];
 	const tabsAvailable = !!status && ["ai", "human", "stopped"].includes(status.control) && !browserActions.pending && !tabPending;
 	const blank = watch && !!status?.activeTabId && isNewTab(status.url);
 	const returnable = status?.control === "human" || status?.control === "stopped";
 	const manualAvailable = !!dependencies?.enabled && dependencies.ready && !busy && !checking;
-	return <section className="browser-panel" ref={panel} tabIndex={-1} aria-label="浏览器画面" aria-description={browserActions.pending ? "正在处理控制请求" : browserControlLabels[status?.control ?? "closed"]} data-chat-id={chatId} data-generation={status?.generation ?? ""} data-control={status?.control ?? "none"} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); collapse(); } }}>
+	return <section className="browser-panel" ref={panel} tabIndex={-1} aria-label={uiI18n.t("workspaceContent:browserView")} aria-description={browserActions.pending ? uiI18n.t("workspaceContent:processingControlRequest") : browserControlLabels[status?.control ?? "closed"]} data-chat-id={chatId} data-generation={status?.generation ?? ""} data-control={status?.control ?? "none"} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); collapse(); } }}>
 		<header className="browser-panel-header">
-			<div className="browser-tabs" role="tablist" aria-label="浏览器标签页">
+			<div className="browser-tabs" role="tablist" aria-label={uiI18n.t("workspaceContent:browserTabs")}>
 				{tabs.map((tab) => {
 					const label = browserTabLabel(tab);
 					return <div key={tab.id || "current"} className={`browser-tab${tab.active ? " is-active" : ""}`} role="tab" aria-selected={tab.active} aria-label={label} tabIndex={tab.active ? 0 : -1} title={tab.url || label} onClick={() => { if (tab.active || !tab.id) return; void manageTab({ type: "select", tabId: tab.id }); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (!tab.active && tab.id) void manageTab({ type: "select", tabId: tab.id }); } }}>
 						<BrowserFavicon url={tab.url} />
 						<span className="browser-tab-title">{label}</span>
-						<button type="button" className="browser-tab-close" aria-label={`关闭 ${label}`} title="关闭标签页" disabled={!tabsAvailable} onClick={(event) => { event.stopPropagation(); void closeTab(tab); }}><Icon name="close" size={12} /></button>
+						<button type="button" className="browser-tab-close" aria-label={uiI18n.t("details:closeTab", { name: label })} title={uiI18n.t("workspaceContent:closeTab")} disabled={!tabsAvailable} onClick={(event) => { event.stopPropagation(); void closeTab(tab); }}><Icon name="close" size={12} /></button>
 					</div>;
 				})}
-				<button type="button" className="browser-new-tab" aria-label="新建标签页" title="新建标签页" disabled={!tabsAvailable} onClick={() => void manageTab({ type: "new" })}><Icon name="plus" size={14} /></button>
+				<button type="button" className="browser-new-tab" aria-label={uiI18n.t("workspaceContent:newTab")} title={uiI18n.t("workspaceContent:newTab")} disabled={!tabsAvailable} onClick={() => void manageTab({ type: "new" })}><Icon name="plus" size={14} /></button>
 			</div>
 			<div className="browser-panel-header-actions">
-				<IconButton size="compact" aria-label={maximized ? "还原浏览器宽度" : "最大化浏览器"} title={maximized ? "还原浏览器宽度" : "最大化浏览器"} disabled={compact} onClick={onMaximize}><Icon name={maximized ? "collapse" : "expand"} size={16} /></IconButton>
-				<IconButton size="compact" aria-label={compact ? "返回对话" : "收起浏览器"} title={compact ? "返回对话" : "收起浏览器"} onClick={collapse}><Icon name={compact ? "arrowLeft" : "panel"} size={16} /></IconButton>
+				<IconButton size="compact" aria-label={maximized ? uiI18n.t("workspaceContent:restoreBrowserWidth") : uiI18n.t("workspaceContent:maximizeBrowser")} title={maximized ? uiI18n.t("workspaceContent:restoreBrowserWidth") : uiI18n.t("workspaceContent:maximizeBrowser")} disabled={compact} onClick={onMaximize}><Icon name={maximized ? "collapse" : "expand"} size={16} /></IconButton>
+				<IconButton size="compact" aria-label={compact ? uiI18n.t("workspaceContent:backToChat") : uiI18n.t("workspaceContent:collapseBrowser")} title={compact ? uiI18n.t("workspaceContent:backToChat") : uiI18n.t("workspaceContent:collapseBrowser")} onClick={collapse}><Icon name={compact ? "arrowLeft" : "panel"} size={16} /></IconButton>
 			</div>
 		</header>
 		{!blank && <div className="browser-toolbar">
-			<div className="browser-nav" role="group" aria-label="网页导航">
-				<IconButton size="compact" aria-label="后退" title={status?.canGoBack ? "后退" : "没有可后退的页面"} disabled={!live || !status?.canGoBack || !!browserActions.pending} onClick={() => void history("back")}><Icon name="arrowLeft" size={16} /></IconButton>
-				<IconButton size="compact" aria-label="前进" title={status?.canGoForward ? "前进" : "没有可前进的页面"} disabled={!live || !status?.canGoForward || !!browserActions.pending} onClick={() => void history("forward")}><Icon name="arrowRight" size={16} /></IconButton>
-				<IconButton size="compact" aria-label="刷新网页" title="重新加载当前网页" disabled={!live || !!browserActions.pending} onClick={() => void reloadPage()}><Icon name="refresh" size={16} /></IconButton>
+			<div className="browser-nav" role="group" aria-label={uiI18n.t("workspaceContent:pageNavigation")}>
+				<IconButton size="compact" aria-label={uiI18n.t("workspaceContent:back")} title={status?.canGoBack ? uiI18n.t("workspaceContent:back") : uiI18n.t("workspaceContent:noPreviousPage")} disabled={!live || !status?.canGoBack || !!browserActions.pending} onClick={() => void history("back")}><Icon name="arrowLeft" size={16} /></IconButton>
+				<IconButton size="compact" aria-label={uiI18n.t("workspaceContent:forward")} title={status?.canGoForward ? uiI18n.t("workspaceContent:forward") : uiI18n.t("workspaceContent:noNextPage")} disabled={!live || !status?.canGoForward || !!browserActions.pending} onClick={() => void history("forward")}><Icon name="arrowRight" size={16} /></IconButton>
+				<IconButton size="compact" aria-label={uiI18n.t("workspaceContent:refreshPage")} title={uiI18n.t("workspaceContent:reloadCurrentPage")} disabled={!live || !!browserActions.pending} onClick={() => void reloadPage()}><Icon name="refresh" size={16} /></IconButton>
 			</div>
 			<div className={`browser-address${editing !== undefined ? " is-editing" : ""}`}>
 				{editing !== undefined
 					? <BrowserAddress initialValue={editing} onSubmit={(text) => void commitAddress(text)} onCancel={() => setEditing(undefined)} disabled={!tabsAvailable} />
-					: <button type="button" className="browser-address-display" aria-label="地址栏" title={status?.url ?? "尚未打开网页"} onClick={() => void editAddress()}>{host || "新标签页"}</button>}
+					: <button type="button" className="browser-address-display" aria-label={uiI18n.t("workspaceContent:addressBar")} title={status?.url ?? uiI18n.t("workspaceContent:noPageOpen")} onClick={() => void editAddress()}>{host || uiI18n.t("workspaceContent:newTab2")}</button>}
 			</div>
-			<IconButton ref={menuAnchor} size="compact" aria-label="更多浏览器操作" aria-haspopup="menu" aria-expanded={menu} title="更多浏览器操作" disabled={!status} onClick={() => setMenu((value) => !value)}><Icon name="more" size={16} /></IconButton>
-			{menu && <Popover anchor={menuAnchor} onClose={() => setMenu(false)} className="browser-menu" role="menu" aria-label="浏览器菜单">
-				<div className="browser-menu-zoom" role="group" aria-label="网页缩放">
-					<IconButton size="compact" aria-label="缩小网页" title={zoomable ? "缩小网页" : "浏览器画面就绪后可缩放"} disabled={!zoomable || zoom <= browserZoomLevels[0]} onClick={() => changeZoom(nextBrowserZoom(zoom, -1))}><Icon name="minus" size={16} /></IconButton>
-					<button type="button" className="browser-zoom-value" disabled={!zoomable} aria-label={`网页缩放 ${zoomPercent}%，点击恢复 100%`} title="点击恢复 100%" onClick={() => changeZoom(defaultBrowserZoom)}>{zoomPercent}%</button>
-					<IconButton size="compact" aria-label="放大网页" title={zoomable ? "放大网页" : "浏览器画面就绪后可缩放"} disabled={!zoomable || zoom >= browserZoomLevels[browserZoomLevels.length - 1]} onClick={() => changeZoom(nextBrowserZoom(zoom, 1))}><Icon name="plus" size={16} /></IconButton>
+			<IconButton ref={menuAnchor} size="compact" aria-label={uiI18n.t("workspaceContent:moreBrowserActions")} aria-haspopup="menu" aria-expanded={menu} title={uiI18n.t("workspaceContent:moreBrowserActions")} disabled={!status} onClick={() => setMenu((value) => !value)}><Icon name="more" size={16} /></IconButton>
+			{menu && <Popover anchor={menuAnchor} onClose={() => setMenu(false)} className="browser-menu" role="menu" aria-label={uiI18n.t("workspaceContent:browserMenu")}>
+				<div className="browser-menu-zoom" role="group" aria-label={uiI18n.t("workspaceContent:pageZoom")}>
+					<IconButton size="compact" aria-label={uiI18n.t("workspaceContent:zoomOut")} title={zoomable ? uiI18n.t("workspaceContent:zoomOut") : uiI18n.t("workspaceContent:zoomIsAvailableWhenTheViewIsReady")} disabled={!zoomable || zoom <= browserZoomLevels[0]} onClick={() => changeZoom(nextBrowserZoom(zoom, -1))}><Icon name="minus" size={16} /></IconButton>
+					<button type="button" className="browser-zoom-value" disabled={!zoomable} aria-label={uiI18n.t("details:zoom", { percent: zoomPercent })} title={uiI18n.t("workspaceContent:clickToResetTo100")} onClick={() => changeZoom(defaultBrowserZoom)}>{zoomPercent}%</button>
+					<IconButton size="compact" aria-label={uiI18n.t("workspaceContent:zoomIn")} title={zoomable ? uiI18n.t("workspaceContent:zoomIn") : uiI18n.t("workspaceContent:zoomIsAvailableWhenTheViewIsReady")} disabled={!zoomable || zoom >= browserZoomLevels[browserZoomLevels.length - 1]} onClick={() => changeZoom(nextBrowserZoom(zoom, 1))}><Icon name="plus" size={16} /></IconButton>
 				</div>
 				{(returnable || status?.requiresSnapshot) && <span className="browser-menu-separator" role="presentation" />}
-				{returnable && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "read"} onClick={readCurrentPage}><Icon name="globe" size={16} /><span>让 AI 读取当前页</span></Button>}
-				{returnable && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "return"} onClick={returnToAi}><Icon name="spark" size={16} /><span>交还 AI 继续任务</span></Button>}
-				{status?.requiresSnapshot && status.control === "ai" && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "continue"} onClick={continueTask}><Icon name="arrowRight" size={16} /><span>继续浏览任务</span></Button>}
+				{returnable && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "read"} onClick={readCurrentPage}><Icon name="globe" size={16} /><span>{uiI18n.t("workspaceContent:askAiToReadThisPage")}</span></Button>}
+				{returnable && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "return"} onClick={returnToAi}><Icon name="spark" size={16} /><span>{uiI18n.t("workspaceContent:handBackToAi")}</span></Button>}
+				{status?.requiresSnapshot && status.control === "ai" && <Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending || busy} loading={browserActions.pending === "continue"} onClick={continueTask}><Icon name="arrowRight" size={16} /><span>{uiI18n.t("workspaceContent:continueBrowsingTask")}</span></Button>}
 				<span className="browser-menu-separator" role="presentation" />
-				<Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending} loading={browserActions.pending === "close"} onClick={closeBrowser}><Icon name="close" size={16} /><span>关闭浏览器</span></Button>
+				<Button size="compact" variant="ghost" className="browser-menu-item" role="menuitem" disabled={!!browserActions.pending} loading={browserActions.pending === "close"} onClick={closeBrowser}><Icon name="close" size={16} /><span>{uiI18n.t("workspaceContent:closeBrowser")}</span></Button>
 			</Popover>}
 		</div>}
-		{browserActions.error && <p className="browser-panel-error" role="alert">{browserActions.error}</p>}
-		{blank ? <div className="browser-new-page"><BrowserAddress key={`${status?.generation}:${status?.activeTabId}`} initialValue="" newTab onSubmit={(text) => void commitAddress(text)} disabled={!tabsAvailable} /></div> : watch && status ? controls.visible ? <BrowserScreen key={`${status.chatId}:${status.generation}`} status={status} controls={controls} actions={browserActions} inputHandle={inputHandle} pageHandle={pageHandle} onReload={reloadResult} onAction={actionResult} zoom={zoom} onPhase={setPhase} takeOver={ensureHuman} /> : <div className="browser-empty"><Icon name="monitor" size={28} /><strong>画面已暂停</strong><p>返回此对话后显示最新画面，浏览器任务继续运行。</p></div> : <div className="browser-empty" role="status">
+		{browserActions.error && <p className="browser-panel-error" role="alert">{renderMessage(browserActions.error)}</p>}
+		{blank ? <div className="browser-new-page"><BrowserAddress key={`${status?.generation}:${status?.activeTabId}`} initialValue="" newTab onSubmit={(text) => void commitAddress(text)} disabled={!tabsAvailable} /></div> : watch && status ? controls.visible ? <BrowserScreen key={`${status.chatId}:${status.generation}`} status={status} controls={controls} actions={browserActions} inputHandle={inputHandle} pageHandle={pageHandle} onReload={reloadResult} onAction={actionResult} zoom={zoom} onPhase={setPhase} takeOver={ensureHuman} /> : <div className="browser-empty"><Icon name="monitor" size={28} /><strong>{uiI18n.t("workspaceContent:viewPaused")}</strong><p>{uiI18n.t("workspaceContent:returnToThisChatToSeeTheLatestView")}</p></div> : <div className="browser-empty" role="status">
 			<Icon name={error || dependencyError || failed ? "wifi" : status?.control === "starting" ? "clock" : "monitor"} size={28} />
-			<strong>{error ? "浏览器服务暂不可用" : status?.control === "starting" ? "正在启动浏览器…" : failed ? browserControlLabels[status.control] : status?.control === "closing" ? "正在关闭浏览器…" : status?.control === "closed" ? "浏览器已关闭" : !dependencies ? "正在检查浏览器…" : !dependencies.ready ? "浏览器尚未就绪" : !dependencies.enabled ? "AI 浏览器尚未启用" : "打开浏览器开始浏览"}</strong>
-			<p>{error ?? dependencyError ?? status?.error ?? (failed ? "重新打开会关闭当前页面，保留此对话的登录状态。" : status?.control === "starting" ? "首次启动可能需要几秒，画面就绪后会自动显示。" : status?.control === "closed" ? "当前页面已关闭。可以自己打开浏览器继续浏览，也可以让 AI 打开网页。" : dependencies && !dependencies.ready ? dependencies.message : dependencies && !dependencies.enabled ? "在设置中开启后，可以自己浏览或交给 AI。" : "先自己输入网址、开标签；需要 AI 时，把当前页面交给它。")}</p>
-			{failed && <><p>重新准备会关闭当前页面，保留此对话的登录状态。</p><div className="browser-empty-actions">{manualAvailable && <Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>重新打开浏览器</Button>}<Button disabled={busy || preparing} loading={preparing} title={busy ? "请等待当前轮次结束后再重新准备" : undefined} onClick={() => void prepare()}>关闭并重新准备</Button></div></>}
-			{error && <Button onClick={controls.refresh}>重新检测</Button>}
-			{status?.control === "closed" && manualAvailable && <div className="browser-empty-actions"><Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>打开浏览器</Button></div>}
-			{!status && <div className="browser-empty-actions">{manualAvailable && <Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>打开浏览器</Button>}<Button disabled={checking} onClick={() => { recheck((value) => value + 1); controls.refresh(); }}>{checking ? "正在检测…" : "重新检测"}</Button><Button onClick={onSettings}>浏览器设置</Button></div>}
+			<strong>{error ? uiI18n.t("workspaceContent:browserServiceUnavailable") : status?.control === "starting" ? uiI18n.t("workspaceContent:startingBrowser") : failed ? browserControlLabels[status.control] : status?.control === "closing" ? uiI18n.t("workspaceContent:closingBrowser") : status?.control === "closed" ? uiI18n.t("workspaceContent:browserClosed") : !dependencies ? uiI18n.t("workspaceContent:checkingBrowser") : !dependencies.ready ? uiI18n.t("workspaceContent:browserNotReady") : !dependencies.enabled ? uiI18n.t("workspaceContent:aiBrowserDisabled") : uiI18n.t("workspaceContent:openTheBrowserToGetStarted")}</strong>
+			<p>{renderMessage(error ?? dependencyError ?? status?.error ?? (failed ? uiI18n.t("workspaceContent:reopeningClosesCurrentPagesAndKeepsThisChatsSignin") : status?.control === "starting" ? uiI18n.t("workspaceContent:theFirstLaunchMayTakeAFewSecondsThe") : status?.control === "closed" ? uiI18n.t("workspaceContent:currentPagesAreClosedOpenTheBrowserYourselfOr") : dependencies && !dependencies.ready ? dependencies.message : dependencies && !dependencies.enabled ? uiI18n.t("workspaceContent:enableItInSettingsToBrowseYourselfOrLet") : uiI18n.t("workspaceContent:enterAUrlOrOpenATabHandThe")))}</p>
+			{failed && <><p>{uiI18n.t("workspaceContent:preparingAgainClosesCurrentPagesAndKeepsThisChats")}</p><div className="browser-empty-actions">{manualAvailable && <Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>{uiI18n.t("workspaceContent:reopenBrowser")}</Button>}<Button disabled={busy || preparing} loading={preparing} title={busy ? uiI18n.t("workspaceContent:waitForTheCurrentTurnToFinishBeforePreparing") : undefined} onClick={() => void prepare()}>{uiI18n.t("workspaceContent:closeAndPrepareAgain")}</Button></div></>}
+			{error && <Button onClick={controls.refresh}>{uiI18n.t("workspaceContent:checkAgain")}</Button>}
+			{status?.control === "closed" && manualAvailable && <div className="browser-empty-actions"><Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>{uiI18n.t("workspaceContent:openBrowser")}</Button></div>}
+			{!status && <div className="browser-empty-actions">{manualAvailable && <Button variant="primary" disabled={opening || busy} loading={opening} onClick={() => void openBrowser()}>{uiI18n.t("workspaceContent:openBrowser")}</Button>}<Button disabled={checking} onClick={() => { recheck((value) => value + 1); controls.refresh(); }}>{checking ? uiI18n.t("workspaceContent:checking") : uiI18n.t("workspaceContent:checkAgain")}</Button><Button onClick={onSettings}>{uiI18n.t("workspaceContent:browserSettings")}</Button></div>}
 		</div>}
-		{actionError && <p className="browser-panel-error" role="alert">{actionError}</p>}
+		{actionError && <p className="browser-panel-error" role="alert">{renderMessage(actionError)}</p>}
 	</section>;
 }

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { renderMessage } from "../src/i18n/message";
 import { billingAccountLabel, clearRouteAuthorization, createRouteAuthorizationState, requestRouteSwitch, resolveRouteAuthorization, type AuthorizationRoute } from "../src/chat/routeAuthorization.ts";
 
 const route = (relayName: string, billingAccountId: string | null | undefined, routeId = relayName): AuthorizationRoute => ({
@@ -27,7 +28,7 @@ test("different, empty, and unknown accounts require all three explicit actions"
 		const transition = requestRouteSwitch(createRouteAuthorizationState("chat-1"), route("当前", sourceAccount, "r1"), route("目标", targetAccount, "r2"));
 		assert.equal(transition.effect.kind, "prompt");
 		if (transition.effect.kind === "prompt") {
-			assert.deepEqual(transition.effect.prompt.actions.map((action) => [action.id, action.label]), [
+			assert.deepEqual(transition.effect.prompt.actions.map((action) => [action.id, renderMessage(action.label, "zh-CN")]), [
 				["once", "同意"], ["session", "本次对话都同意"], ["keep_failed", "保持失败"],
 			]);
 			assert.match(transition.effect.systemMessage, /目标/);
@@ -96,5 +97,6 @@ test("repeated errors reuse a pending prompt, and a changed target invalidates o
 });
 
 test("blank account labels are explicit", () => {
-	assert.equal(billingAccountLabel(route("目标", " ")), "未知账户");
+	assert.equal(renderMessage(billingAccountLabel(route("目标", " ")), "zh-CN"), "未知账户");
+	assert.equal(renderMessage(billingAccountLabel(route("目标", " ")), "en"), "Unknown account");
 });

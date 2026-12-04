@@ -1,3 +1,4 @@
+import { matchesMessage } from "./productMessage";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DiffPreviewCache } from "../src/workbench/diffPreviewCache";
@@ -123,7 +124,7 @@ test("failed reads can retry, and binary/empty Diffs are cached normally", async
 		if (++calls === 1) throw new Error("temporary failure");
 		return path === "binary" ? { path, kind: "binary", version: "1", truncated: false } : diff(path, "");
 	});
-	await assert.rejects(cache.load("a", "empty"), /temporary failure/);
+	await assert.rejects(cache.load("a", "empty"), matchesMessage(/temporary failure/));
 	assert.equal((await cache.load("a", "empty")).content, "");
 	await cache.load("a", "empty");
 	await cache.load("a", "binary");
@@ -158,5 +159,5 @@ test("removed projects release results, ignore pending reads, and cannot refill 
 	pending.resolve(diff("file"));
 	await read;
 	assert.equal(cache.get("a", "file"), undefined);
-	await assert.rejects(cache.load("a", "file"), /已移出列表/);
+	await assert.rejects(cache.load("a", "file"), matchesMessage(/已移出列表/));
 });
