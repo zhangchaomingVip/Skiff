@@ -1,0 +1,6541 @@
+[
+	{
+		"code": "mcbedf070ed51",
+		"zh": "无法创建 Skiff 文档目录: {{value0}}",
+		"en": "Could not create the Skiff documentation directory: {{value0}}",
+		"source": "无法创建 Skiff 文档目录: {error}",
+		"files": [
+			"agent_docs.rs"
+		]
+	},
+	{
+		"code": "m54eefabe7d78",
+		"zh": "无法写入 Skiff 文档 {{value0}}: {{value1}}",
+		"en": "Could not write Skiff document {{value0}}: {{value1}}",
+		"source": "无法写入 Skiff 文档 {name}: {error}",
+		"files": [
+			"agent_docs.rs"
+		]
+	},
+	{
+		"code": "m26dc6bbebd55",
+		"zh": "Claude 程序目录无效",
+		"en": "Invalid Claude application directory",
+		"source": "Claude 程序目录无效",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m58d37804a3a3",
+		"zh": "无法解析 Claude 启动器，请选择 Claude 原生 exe",
+		"en": "Could not resolve the Claude launcher. Select the native Claude executable",
+		"source": "无法解析 Claude 启动器，请选择 Claude 原生 exe",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m9a1cdd2cf4bd",
+		"zh": "Claude 启动锁不可用",
+		"en": "Claude startup lock unavailable",
+		"source": "Claude 启动锁不可用",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m3149b9e111ec",
+		"zh": "项目目录不存在",
+		"en": "Project directory does not exist",
+		"source": "项目目录不存在",
+		"files": [
+			"claude.rs",
+			"history.rs"
+		]
+	},
+	{
+		"code": "mfaeb537c058b",
+		"zh": "进程锁不可用",
+		"en": "Process lock unavailable",
+		"source": "进程锁不可用",
+		"files": [
+			"claude.rs",
+			"codex.rs"
+		]
+	},
+	{
+		"code": "m022225bacc6d",
+		"zh": "无法定位 Claude 运行时",
+		"en": "Could not locate the Claude runtime",
+		"source": "无法定位 Claude 运行时",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m450d7f053a61",
+		"zh": "缺少 Claude SDK 运行时，请运行 npm run prepare:claude 或重新安装 Skiff",
+		"en": "Claude SDK runtime missing. Run npm run prepare:claude or reinstall Skiff",
+		"source": "缺少 Claude SDK 运行时，请运行 npm run prepare:claude 或重新安装 Skiff",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m71f38fc0a8a2",
+		"zh": "无法启动 Claude SDK helper",
+		"en": "Could not start the Claude SDK helper",
+		"source": "无法启动 Claude SDK helper",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m73eafca13351",
+		"zh": "Claude stdin 不可用",
+		"en": "Claude stdin unavailable",
+		"source": "Claude stdin 不可用",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m4e11eee2ea06",
+		"zh": "Claude stdout 不可用",
+		"en": "Claude stdout unavailable",
+		"source": "Claude stdout 不可用",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "med0f51b472ae",
+		"zh": "Claude stderr 不可用",
+		"en": "Claude stderr unavailable",
+		"source": "Claude stderr 不可用",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "mebc7a7f86d81",
+		"zh": "Claude 连接已断开，请重新连接。",
+		"en": "Claude disconnected. Reconnect.",
+		"source": "Claude 连接已断开，请重新连接。",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m6558746e2cdd",
+		"zh": "Claude 连接已断开（{{value0}}），请重新连接。",
+		"en": "Claude disconnected ({{value0}}). Reconnect.",
+		"source": "Claude 连接已断开（{reason}），请重新连接。",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m0227c0b249e8",
+		"zh": "Claude 启动失败",
+		"en": "Claude failed to start",
+		"source": "Claude 启动失败",
+		"files": [
+			"claude.rs"
+		]
+	},
+	{
+		"code": "m8290492e9f45",
+		"zh": "无法解析 Codex 启动器，请指定 codex.exe 或 npm 的 codex.cmd",
+		"en": "Could not resolve the Codex launcher. Select codex.exe or npm's codex.cmd",
+		"source": "无法解析 Codex 启动器，请指定 codex.exe 或 npm 的 codex.cmd",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "mb39547ef182e",
+		"zh": "请选择 codex.exe 或 npm 的 codex.cmd",
+		"en": "Select codex.exe or npm's codex.cmd",
+		"source": "请选择 codex.exe 或 npm 的 codex.cmd",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "mdd44be4f17f7",
+		"zh": "启动锁不可用",
+		"en": "Startup lock unavailable",
+		"source": "启动锁不可用",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "mb032a55cefc3",
+		"zh": "项目目录不存在或不是文件夹",
+		"en": "Project directory does not exist or is not a folder",
+		"source": "项目目录不存在或不是文件夹",
+		"files": [
+			"codex.rs",
+			"lib.rs"
+		]
+	},
+	{
+		"code": "m8c47f7b86eba",
+		"zh": "无法启动 Codex CLI，请检查安装与配置",
+		"en": "Could not start Codex CLI. Check its installation and configuration",
+		"source": "无法启动 Codex CLI，请检查安装与配置",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "m39cd8da9aa9a",
+		"zh": "Codex stdin 不可用",
+		"en": "Codex stdin unavailable",
+		"source": "Codex stdin 不可用",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "m7db36849c1dc",
+		"zh": "Codex stdout 不可用",
+		"en": "Codex stdout unavailable",
+		"source": "Codex stdout 不可用",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "mc834809da896",
+		"zh": "Codex stderr 不可用",
+		"en": "Codex stderr unavailable",
+		"source": "Codex stderr 不可用",
+		"files": [
+			"codex.rs"
+		]
+	},
+	{
+		"code": "m148c09025605",
+		"zh": "Codex 用量保存失败，本轮统计可能不完整。",
+		"en": "Could not save Codex usage. Statistics for this turn may be incomplete.",
+		"source": "Codex 用量保存失败，本轮统计可能不完整。",
+		"files": [
+			"codex_usage.rs"
+		]
+	},
+	{
+		"code": "m6aae47db86f2",
+		"zh": "无法加密 API Key（DPAPI 调用失败）",
+		"en": "Could not encrypt the API key (DPAPI call failed)",
+		"source": "无法加密 API Key（DPAPI 调用失败）",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "m62fe4062a803",
+		"zh": "无法解密 API Key（可能换过 Windows 账户或配置文件被复制到其他机器）",
+		"en": "Could not decrypt the API key (the Windows account may have changed or the configuration was copied from another computer)",
+		"source": "无法解密 API Key（可能换过 Windows 账户或配置文件被复制到其他机器）",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "md86005358607",
+		"zh": "API Key 内容损坏",
+		"en": "API key content is corrupted",
+		"source": "API Key 内容损坏",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "m56122b34190a",
+		"zh": "当前平台尚未支持密钥加密存储",
+		"en": "Encrypted key storage is not supported on this platform yet",
+		"source": "当前平台尚未支持密钥加密存储",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "m06fbf812a024",
+		"zh": "当前平台尚未支持密钥解密",
+		"en": "Key decryption is not supported on this platform yet",
+		"source": "当前平台尚未支持密钥解密",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "m1bb5eebc1c67",
+		"zh": "API Key 存储格式损坏",
+		"en": "API key storage format is corrupted",
+		"source": "API Key 存储格式损坏",
+		"files": [
+			"crypto.rs"
+		]
+	},
+	{
+		"code": "mac70be5a7c91",
+		"zh": "资产 ID 无效",
+		"en": "Invalid asset ID",
+		"source": "资产 ID 无效",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mad0847afb612",
+		"zh": "无法读取导入作品",
+		"en": "Could not read imported assets",
+		"source": "无法读取导入作品",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m738da2be283b",
+		"zh": "导入作品记录损坏",
+		"en": "Imported asset records are corrupted",
+		"source": "导入作品记录损坏",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "md4ad5054b66b",
+		"zh": "无法创建导入作品目录",
+		"en": "Could not create the imported assets directory",
+		"source": "无法创建导入作品目录",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m2ad29ee890cd",
+		"zh": "无法编码导入作品",
+		"en": "Could not encode imported assets",
+		"source": "无法编码导入作品",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m037ba0f43fd8",
+		"zh": "无法保存导入作品记录",
+		"en": "Could not save imported asset records",
+		"source": "无法保存导入作品记录",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "md7aa321e3e6f",
+		"zh": "仅支持常见图片或视频格式",
+		"en": "Only common image and video formats are supported",
+		"source": "仅支持常见图片或视频格式",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mb2b6af35211f",
+		"zh": "导入作品",
+		"en": "Imported asset",
+		"source": "导入作品",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m6b05cc828f9b",
+		"zh": "文件类型与作品类型不匹配",
+		"en": "File type does not match the asset type",
+		"source": "文件类型与作品类型不匹配",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m258a5d876813",
+		"zh": "导入内容与文件格式不匹配",
+		"en": "Imported content does not match the file format",
+		"source": "导入内容与文件格式不匹配",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m82deb43e33db",
+		"zh": "文件超过 {{value0}} MB 导入上限",
+		"en": "File exceeds the {{value0}} MB import limit",
+		"source": "文件超过 {} MB 导入上限",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "me3d985ab09c9",
+		"zh": "导入内容编码无效",
+		"en": "Invalid imported content encoding",
+		"source": "导入内容编码无效",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m20a3c0a7f5d9",
+		"zh": "文件为空或超过 {{value0}} MB 导入上限",
+		"en": "File is empty or exceeds the {{value0}} MB import limit",
+		"source": "文件为空或超过 {} MB 导入上限",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mcbfc9d8d0bce",
+		"zh": "无法识别导入的图片格式",
+		"en": "Could not identify the imported image format",
+		"source": "无法识别导入的图片格式",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mcdd5aa57eac1",
+		"zh": "图片格式与文件内容不符",
+		"en": "Image format does not match the file content",
+		"source": "图片格式与文件内容不符",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m0a0fb9d3574e",
+		"zh": "导入图片尺寸无效",
+		"en": "Invalid imported image dimensions",
+		"source": "导入图片尺寸无效",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "ma5ab64e4459f",
+		"zh": "图片尺寸无效或超过 8192 像素",
+		"en": "Image dimensions are invalid or exceed 8192 pixels",
+		"source": "图片尺寸无效或超过 8192 像素",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mb96cc6f37c06",
+		"zh": "无法创建资产目录",
+		"en": "Could not create the assets directory",
+		"source": "无法创建资产目录",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m0c69bdbe4e20",
+		"zh": "无法写入导入文件，请检查磁盘空间",
+		"en": "Could not write the imported file. Check disk space",
+		"source": "无法写入导入文件，请检查磁盘空间",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mf24ffd3dcc43",
+		"zh": "无法导入作品",
+		"en": "Could not import the asset",
+		"source": "无法导入作品",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m663f22dcbac5",
+		"zh": "生成资产目录不可用",
+		"en": "Generated assets directory unavailable",
+		"source": "生成资产目录不可用",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "me6728b07dbe5",
+		"zh": "资产文件已不存在",
+		"en": "Asset file no longer exists",
+		"source": "资产文件已不存在",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m9275a1ec73b0",
+		"zh": "只能保存设计资产库中的图片或视频",
+		"en": "Only images and videos from the design asset library can be saved",
+		"source": "只能保存设计资产库中的图片或视频",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m235cf90c4493",
+		"zh": "无法读取资产文件",
+		"en": "Could not read the asset file",
+		"source": "无法读取资产文件",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m8df0e9a0f143",
+		"zh": "无法读取资产信息",
+		"en": "Could not read asset information",
+		"source": "无法读取资产信息",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m8d5869776fbb",
+		"zh": "资产超过 256 MB 保存上限",
+		"en": "Asset exceeds the 256 MB save limit",
+		"source": "资产超过 256 MB 保存上限",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m274df72fb9d1",
+		"zh": "无法创建项目 assets 目录",
+		"en": "Could not create the project's assets directory",
+		"source": "无法创建项目 assets 目录",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m2eda2c942878",
+		"zh": "项目 assets 不是文件夹",
+		"en": "The project's assets path is not a folder",
+		"source": "项目 assets 不是文件夹",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "mf0a2ea47e778",
+		"zh": "无法保存项目资产，文件为空、过大或磁盘不可写",
+		"en": "Could not save the project asset. The file is empty, too large, or the disk is not writable",
+		"source": "无法保存项目资产，文件为空、过大或磁盘不可写",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m4ad9dd0b8a01",
+		"zh": "无法写入项目 assets 目录",
+		"en": "Could not write to the project's assets directory",
+		"source": "无法写入项目 assets 目录",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "me1a9d9b7006f",
+		"zh": "同名资产过多，请更换文件名",
+		"en": "Too many assets have this name. Choose another filename",
+		"source": "同名资产过多，请更换文件名",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m82b8c5494fe9",
+		"zh": "无法保存项目资产",
+		"en": "Could not save the project asset",
+		"source": "无法保存项目资产",
+		"files": [
+			"design_assets.rs"
+		]
+	},
+	{
+		"code": "m963dac22ef18",
+		"zh": "[已脱敏]",
+		"en": "[Redacted]",
+		"source": "[已脱敏]",
+		"files": [
+			"engine_log.rs"
+		]
+	},
+	{
+		"code": "m460b3574e4bd",
+		"zh": "不可用",
+		"en": "Unavailable",
+		"source": "不可用",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mf064d4520311",
+		"zh": "无法定位图片生成目录",
+		"en": "Could not locate the image generation directory",
+		"source": "无法定位图片生成目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mebc95e290a83",
+		"zh": "无法创建图片目录",
+		"en": "Could not create the images directory",
+		"source": "无法创建图片目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m8e91d43dfadb",
+		"zh": "无法授权图片预览",
+		"en": "Could not authorize image previews",
+		"source": "无法授权图片预览",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "ma7480a990bf5",
+		"zh": "无法读取图片生成配置",
+		"en": "Could not read image generation settings",
+		"source": "无法读取图片生成配置",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mbb5cea55f200",
+		"zh": "图片生成配置损坏，请恢复配置文件",
+		"en": "Image generation settings are corrupted. Restore the configuration file",
+		"source": "图片生成配置损坏，请恢复配置文件",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m200b8dd96abd",
+		"zh": "图片服务「{{value0}}」",
+		"en": "Image service “{{value0}}”",
+		"source": "图片服务「{}」",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb52bea77aa5d",
+		"zh": "保存路径无效",
+		"en": "Invalid save path",
+		"source": "保存路径无效",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mf70b1f9afbe4",
+		"zh": "无法创建图片生成目录",
+		"en": "Could not create the image generation directory",
+		"source": "无法创建图片生成目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m72f6edae15af",
+		"zh": "无法编码图片生成数据",
+		"en": "Could not encode image generation data",
+		"source": "无法编码图片生成数据",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m85369ea31c15",
+		"zh": "无法保存图片生成数据，请检查目录权限和磁盘空间",
+		"en": "Could not save image generation data. Check directory permissions and disk space",
+		"source": "无法保存图片生成数据，请检查目录权限和磁盘空间",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m396b28d84691",
+		"zh": "作品 ID 无效",
+		"en": "Invalid work ID",
+		"source": "作品 ID 无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb975feac2d32",
+		"zh": "请输入有效的 API 地址",
+		"en": "Enter a valid API URL",
+		"source": "请输入有效的 API 地址",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m4dea9592ad44",
+		"zh": "API 地址须为 HTTP(S) 地址，不包含凭据、查询参数或片段",
+		"en": "The API URL must use HTTP(S) without credentials, query parameters, or a fragment",
+		"source": "API 地址须为 HTTP(S) 地址，不包含凭据、查询参数或片段",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mc1ee2d281f47",
+		"zh": "生成服务已被删除，请重新读取",
+		"en": "The generation service was deleted. Reload",
+		"source": "生成服务已被删除，请重新读取",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m44648775fc4a",
+		"zh": "服务名称须为 1–64 个字符",
+		"en": "Service names must contain 1–64 characters",
+		"source": "服务名称须为 1–64 个字符",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m6130f3373f4a",
+		"zh": "请配置 1–32 个图片模型",
+		"en": "Configure 1–32 image models",
+		"source": "请配置 1–32 个图片模型",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m371037e26c17",
+		"zh": "模型 ID 不能为空、包含控制字符或重复",
+		"en": "Model IDs must be nonempty, unique, and free of control characters",
+		"source": "模型 ID 不能为空、包含控制字符或重复",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb3def439024b",
+		"zh": "每个模型请填写 1–32 个有效尺寸，例如 1024x1024；边长须为 256–4096 的 16 倍数，宽高比在 1:3 到 3:1 之间",
+		"en": "Provide 1–32 valid sizes per model, such as 1024x1024. Sides must be multiples of 16 between 256 and 4096 pixels, with aspect ratios between 1:3 and 3:1",
+		"source": "每个模型请填写 1–32 个有效尺寸，例如 1024x1024；边长须为 256–4096 的 16 倍数，宽高比在 1:3 到 3:1 之间",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "ma93a7f92c4e7",
+		"zh": "默认模型必须在模型列表中",
+		"en": "The default model must be in the model list",
+		"source": "默认模型必须在模型列表中",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m8acbf3c5ce76",
+		"zh": "API Key 格式无效",
+		"en": "Invalid API key format",
+		"source": "API Key 格式无效",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m914828295efa",
+		"zh": "API Key 不能为空",
+		"en": "API key cannot be empty",
+		"source": "API Key 不能为空",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mf9f28ad2a42c",
+		"zh": "配置锁异常",
+		"en": "Configuration lock error",
+		"source": "配置锁异常",
+		"files": [
+			"generation.rs",
+			"provider_config.rs",
+			"settings_metadata.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m8a075f376610",
+		"zh": "图片配置正在使用",
+		"en": "Image settings are in use",
+		"source": "图片配置正在使用",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m1f074af57a3a",
+		"zh": "图片并发数须为 3、5、10 或不限",
+		"en": "Image concurrency must be 3, 5, 10, or unlimited",
+		"source": "图片并发数须为 3、5、10 或不限",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "med3c00f104ee",
+		"zh": "已有 {{value0}} 个图片任务进行中，已达到并发上限 {{value1}}；请等待完成或在图片生成设置中调整",
+		"en": "{{value0}} image jobs are running, reaching the concurrency limit of {{value1}}. Wait for completion or change the limit in image generation settings",
+		"source": "已有 {active_count} 个图片任务进行中，已达到并发上限 {limit}；请等待完成或在图片生成设置中调整",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb4a8afdf6a1b",
+		"zh": "参考图仅支持 PNG、JPEG 或 WebP",
+		"en": "Reference images must use PNG, JPEG, or WebP",
+		"source": "参考图仅支持 PNG、JPEG 或 WebP",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m1fba18ee51af",
+		"zh": "参考图编码无效",
+		"en": "Invalid reference image encoding",
+		"source": "参考图编码无效",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m6615931a1267",
+		"zh": "参考图须为本机图片数据",
+		"en": "The reference image must contain local image data",
+		"source": "参考图须为本机图片数据",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m0164cba3f77d",
+		"zh": "参考图超过 20 MB，请使用较小图片",
+		"en": "Reference image exceeds 20 MB. Use a smaller image",
+		"source": "参考图超过 20 MB，请使用较小图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m36a503b6a889",
+		"zh": "参考图为空或超过 20 MB",
+		"en": "Reference image is empty or exceeds 20 MB",
+		"source": "参考图为空或超过 20 MB",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m6970ea694b27",
+		"zh": "无法识别参考图格式",
+		"en": "Could not identify the reference image format",
+		"source": "无法识别参考图格式",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m298590356db0",
+		"zh": "参考图格式与文件内容不符",
+		"en": "Reference image format does not match its content",
+		"source": "参考图格式与文件内容不符",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "me07f386d0ebc",
+		"zh": "参考图尺寸无效",
+		"en": "Invalid reference image dimensions",
+		"source": "参考图尺寸无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m66d9a4515322",
+		"zh": "参考图须不超过 1600 万像素，单边不超过 8192 像素",
+		"en": "Reference images must be at most 16 megapixels and 8192 pixels on either side",
+		"source": "参考图须不超过 1600 万像素，单边不超过 8192 像素",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m5e2dff677e46",
+		"zh": "参考图无法解码，请重新选择有效图片",
+		"en": "Could not decode the reference image. Choose a valid image",
+		"source": "参考图无法解码，请重新选择有效图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "me8a1ec993427",
+		"zh": "参考图",
+		"en": "Reference image",
+		"source": "参考图",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m1c0ad39109a4",
+		"zh": "任务没有参考图",
+		"en": "This job has no reference image",
+		"source": "任务没有参考图",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m7d78068ff4d0",
+		"zh": "无法创建参考图目录",
+		"en": "Could not create the reference images directory",
+		"source": "无法创建参考图目录",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mb0db87f5bed5",
+		"zh": "无法保存参考图快照",
+		"en": "Could not save the reference image snapshot",
+		"source": "无法保存参考图快照",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m67e89a1feaeb",
+		"zh": "无法完成参考图保存",
+		"en": "Could not finish saving the reference image",
+		"source": "无法完成参考图保存",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "ma64d27f0ac61",
+		"zh": "无法读取作品记录",
+		"en": "Could not read work records",
+		"source": "无法读取作品记录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m0897d5669249",
+		"zh": "作品记录损坏",
+		"en": "Work records are corrupted",
+		"source": "作品记录损坏",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m186d8d6e7667",
+		"zh": "无法读取作品目录",
+		"en": "Could not read the works directory",
+		"source": "无法读取作品目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m2baca3961b26",
+		"zh": "应用在生成过程中退出，服务端可能仍在处理；请确认后再重新生成。",
+		"en": "The app exited during generation. The server may still be processing; check before generating again.",
+		"source": "应用在生成过程中退出，服务端可能仍在处理；请确认后再重新生成。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m0a710287fa01",
+		"zh": "作品目录正在使用",
+		"en": "The works directory is in use",
+		"source": "作品目录正在使用",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "md85fe21990f4",
+		"zh": "生成状态不可用",
+		"en": "Generation status unavailable",
+		"source": "生成状态不可用",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mc6b0375a6db6",
+		"zh": "只能移除已结束的图片任务",
+		"en": "Only finished image jobs can be removed",
+		"source": "只能移除已结束的图片任务",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m023e46fe04f1",
+		"zh": "无法提交图片任务",
+		"en": "Could not submit the image job",
+		"source": "无法提交图片任务",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mfa7620e57a6b",
+		"zh": "生成服务正在使用",
+		"en": "Generation service is in use",
+		"source": "生成服务正在使用",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mf384da50bb49",
+		"zh": "请先配置图片生成服务",
+		"en": "Configure an image generation service first",
+		"source": "请先配置图片生成服务",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m921cb3c9af6f",
+		"zh": "请选择有效的图片模型",
+		"en": "Select a valid image model",
+		"source": "请选择有效的图片模型",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m93694e221232",
+		"zh": "所选模型未配置此尺寸",
+		"en": "This size is not configured for the selected model",
+		"source": "所选模型未配置此尺寸",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m94a43e0dcf4d",
+		"zh": "图片质量无效",
+		"en": "Invalid image quality",
+		"source": "图片质量无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb10ae17ee976",
+		"zh": "提示词须为 1–32000 个字符",
+		"en": "Prompts must contain 1–32000 characters",
+		"source": "提示词须为 1–32000 个字符",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "me123d1547ff8",
+		"zh": "已停止等待；服务端可能仍在生成并计费。",
+		"en": "Stopped waiting. The server may still be generating and charging.",
+		"source": "已停止等待；服务端可能仍在生成并计费。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m3d6f468ca1c2",
+		"zh": "无法创建图片请求",
+		"en": "Could not create the image request",
+		"source": "无法创建图片请求",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "me3d3b7b774ce",
+		"zh": "图片响应过大",
+		"en": "Image response is too large",
+		"source": "图片响应过大",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m8dfc25be2f32",
+		"zh": "读取图片响应失败，请确认服务状态后再试",
+		"en": "Could not read the image response. Check the service status before retrying",
+		"source": "读取图片响应失败，请确认服务状态后再试",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m5aa9e4282684",
+		"zh": "生成等待超时；服务端可能仍在生成并计费，请确认后再试。",
+		"en": "Generation wait timed out. The server may still be generating and charging; check before retrying.",
+		"source": "生成等待超时；服务端可能仍在生成并计费，请确认后再试。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m834101115db1",
+		"zh": "无法连接图片服务或连接中断，请检查地址与网络；未自动重试。",
+		"en": "Could not connect to the image service or the connection was interrupted. Check the URL and network. No automatic retry was made.",
+		"source": "无法连接图片服务或连接中断，请检查地址与网络；未自动重试。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m3c019359a396",
+		"zh": "[已隐藏]",
+		"en": "[Hidden]",
+		"source": "[已隐藏]",
+		"files": [
+			"generation.rs",
+			"providers.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7b79b70c5700",
+		"zh": "密钥无效、无权限或模型尚未开通",
+		"en": "Invalid key, insufficient permissions, or model access is not enabled",
+		"source": "密钥无效、无权限或模型尚未开通",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "md5c448139241",
+		"zh": "额度不足或请求过于频繁",
+		"en": "Insufficient quota or requests are too frequent",
+		"source": "额度不足或请求过于频繁",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m82834b030770",
+		"zh": "请检查模型、尺寸与接口地址",
+		"en": "Check the model, size, and API URL",
+		"source": "请检查模型、尺寸与接口地址",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "md70ce88066e3",
+		"zh": "图片服务请求失败；未自动重试",
+		"en": "Image service request failed. No automatic retry was made",
+		"source": "图片服务请求失败；未自动重试",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m4ed0117128a2",
+		"zh": "参考图快照丢失，未提交生成",
+		"en": "Reference image snapshot missing. Generation was not submitted",
+		"source": "参考图快照丢失，未提交生成",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "med6191267546",
+		"zh": "参考图快照超过 20 MB，未提交生成",
+		"en": "Reference image snapshot exceeds 20 MB. Generation was not submitted",
+		"source": "参考图快照超过 20 MB，未提交生成",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mdb299168e521",
+		"zh": "无法读取参考图快照，未提交生成",
+		"en": "Could not read the reference image snapshot. Generation was not submitted",
+		"source": "无法读取参考图快照，未提交生成",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m8c7d68391bd2",
+		"zh": "参考图类型无效",
+		"en": "Invalid reference image type",
+		"source": "参考图类型无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m07e6d7fc2afe",
+		"zh": "图生图失败：{{value0}}；请确认服务和模型支持图片编辑接口，未自动改为文生图。",
+		"en": "Image-to-image generation failed: {{value0}}. Check that the service and model support the image editing API. No fallback to text-to-image was made.",
+		"source": "图生图失败：{error}；请确认服务和模型支持图片编辑接口，未自动改为文生图。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m72b18a6db7e2",
+		"zh": "图片服务没有返回有效的 JSON 数据，请检查 API 地址",
+		"en": "The image service did not return valid JSON. Check the API URL",
+		"source": "图片服务没有返回有效的 JSON 数据，请检查 API 地址",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m85046d4b6cbb",
+		"zh": "图片服务未返回图片",
+		"en": "The image service returned no image",
+		"source": "图片服务未返回图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m8174a6ba159e",
+		"zh": "图片数据过大",
+		"en": "Image data is too large",
+		"source": "图片数据过大",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m02e95318f571",
+		"zh": "图片编码无效",
+		"en": "Invalid image encoding",
+		"source": "图片编码无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mc982ec40f5b7",
+		"zh": "图片下载地址无效",
+		"en": "Invalid image download URL",
+		"source": "图片下载地址无效",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m7b727186f7fb",
+		"zh": "生成已返回，但图片下载失败；未重新发起生成。",
+		"en": "Generation returned a result, but the image download failed. Generation was not restarted.",
+		"source": "生成已返回，但图片下载失败；未重新发起生成。",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mdf9a4ac2083a",
+		"zh": "图片响应缺少 b64_json 或下载地址",
+		"en": "Image response has neither b64_json nor a download URL",
+		"source": "图片响应缺少 b64_json 或下载地址",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "mb65c608895ea",
+		"zh": "图片文件超过 32 MB",
+		"en": "Image file exceeds 32 MB",
+		"source": "图片文件超过 32 MB",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m4f0994907b10",
+		"zh": "服务返回的文件不是有效的 PNG 图片",
+		"en": "The service returned an invalid PNG image",
+		"source": "服务返回的文件不是有效的 PNG 图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m01146010363e",
+		"zh": "返回的图片尺寸无效或过大",
+		"en": "Returned image dimensions are invalid or too large",
+		"source": "返回的图片尺寸无效或过大",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m162ae669374f",
+		"zh": "无法创建作品目录",
+		"en": "Could not create the works directory",
+		"source": "无法创建作品目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m6664ca484607",
+		"zh": "无法保存生成图片",
+		"en": "Could not save the generated image",
+		"source": "无法保存生成图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m125c2d35ffb1",
+		"zh": "无法完成图片保存",
+		"en": "Could not finish saving the image",
+		"source": "无法完成图片保存",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "ma6b1d13f220d",
+		"zh": "图片尚未保存完成",
+		"en": "Image has not finished saving",
+		"source": "图片尚未保存完成",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m678f36e6cb14",
+		"zh": "图片文件不存在",
+		"en": "Image file does not exist",
+		"source": "图片文件不存在",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m27c43a48a87d",
+		"zh": "无法打开图片所在目录",
+		"en": "Could not open the image's folder",
+		"source": "无法打开图片所在目录",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m981a6df8cf54",
+		"zh": "PNG 图片",
+		"en": "PNG image",
+		"source": "PNG 图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "m101ee9251df9",
+		"zh": "保存窗口已关闭",
+		"en": "Save dialog was closed",
+		"source": "保存窗口已关闭",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m95f34150632d",
+		"zh": "请选择本地保存位置",
+		"en": "Choose a local save location",
+		"source": "请选择本地保存位置",
+		"files": [
+			"generation.rs",
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m498a9853e51f",
+		"zh": "无法另存图片",
+		"en": "Could not save a copy of the image",
+		"source": "无法另存图片",
+		"files": [
+			"generation.rs"
+		]
+	},
+	{
+		"code": "ma9e29146df44",
+		"zh": "提交不存在或已被移除",
+		"en": "Commit does not exist or was removed",
+		"source": "提交不存在或已被移除",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mbbaf7feeb55f",
+		"zh": "提交标识必须是完整的 Git hash",
+		"en": "Commit ID must be a full Git hash",
+		"source": "提交标识必须是完整的 Git hash",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mc24d82c9e3ed",
+		"zh": "读取当前分支",
+		"en": "Read current branch",
+		"source": "读取当前分支",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "m069d1a40a959",
+		"zh": "读取分支与标签",
+		"en": "Read branches and tags",
+		"source": "读取分支与标签",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "m5a21efde3b15",
+		"zh": "分支或标签已不存在，请刷新后重试",
+		"en": "Branch or tag no longer exists. Refresh and try again",
+		"source": "分支或标签已不存在，请刷新后重试",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "me40d55f6da3c",
+		"zh": "读取提交历史",
+		"en": "Read commit history",
+		"source": "读取提交历史",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "m1e868a2cd26d",
+		"zh": "读取父提交",
+		"en": "Read parent commits",
+		"source": "读取父提交",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mfde7d2857b5f",
+		"zh": "读取提交说明",
+		"en": "Read commit message",
+		"source": "读取提交说明",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mf914e579c1f6",
+		"zh": "读取提交文件",
+		"en": "Read commit files",
+		"source": "读取提交文件",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mc664a1b9d327",
+		"zh": "该文件不在此提交的项目变更中",
+		"en": "This file is not among this commit's project changes",
+		"source": "该文件不在此提交的项目变更中",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "m878a0c236287",
+		"zh": "读取历史 Diff",
+		"en": "Read historical diff",
+		"source": "读取历史 Diff",
+		"files": [
+			"git_history.rs"
+		]
+	},
+	{
+		"code": "mfa9efa2b2b42",
+		"zh": "当前处于 detached HEAD，请先切换到本地分支",
+		"en": "HEAD is detached. Switch to a local branch first",
+		"source": "当前处于 detached HEAD，请先切换到本地分支",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m849607d5dbe5",
+		"zh": "读取推送目标",
+		"en": "Read push destination",
+		"source": "读取推送目标",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m69152fde620e",
+		"zh": "当前分支尚无提交，请先使用 Commit 创建提交并配置上游",
+		"en": "The current branch has no commits. Create a commit and configure its upstream first",
+		"source": "当前分支尚无提交，请先使用 Commit 创建提交并配置上游",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "me47172b9e4ad",
+		"zh": "当前分支没有配置远程上游，请先配置 upstream，或使用 Commit 仅创建本地提交",
+		"en": "The current branch has no remote upstream. Configure one or use Commit to create a local commit only",
+		"source": "当前分支没有配置远程上游，请先配置 upstream，或使用 Commit 仅创建本地提交",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "mf7daadee6524",
+		"zh": "推送前分支或上游配置发生变化，已停止推送",
+		"en": "The branch or upstream changed before pushing. Push was stopped",
+		"source": "推送前分支或上游配置发生变化，已停止推送",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m6ad6d1b50bcf",
+		"zh": "无法启动 Git 推送，请检查 Git 安装",
+		"en": "Could not start Git push. Check the Git installation",
+		"source": "无法启动 Git 推送，请检查 Git 安装",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m736ba06759a4",
+		"zh": "推送失败，请检查网络、Git 凭据或远程分支是否有新提交；处理后可使用 git push 重试",
+		"en": "Push failed. Check the network, Git credentials, and whether the remote has new commits. Then retry with git push",
+		"source": "推送失败，请检查网络、Git 凭据或远程分支是否有新提交；处理后可使用 git push 重试",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m9944dfe39bab",
+		"zh": "推送超时或中断，请检查远程分支状态后重试",
+		"en": "Push timed out or was interrupted. Check the remote branch before retrying",
+		"source": "推送超时或中断，请检查远程分支状态后重试",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "mf63e49bc7936",
+		"zh": "无法读取已创建的本地提交",
+		"en": "Could not read the local commit that was created",
+		"source": "无法读取已创建的本地提交",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "m622d17ddb73a",
+		"zh": "提交后 HEAD 已变化，已停止推送",
+		"en": "HEAD changed after committing. Push was stopped",
+		"source": "提交后 HEAD 已变化，已停止推送",
+		"files": [
+			"git_push.rs"
+		]
+	},
+	{
+		"code": "mce59659a9348",
+		"zh": "当前处于 detached HEAD，先切换到本地分支再更新",
+		"en": "HEAD is detached. Switch to a local branch before updating",
+		"source": "当前处于 detached HEAD，先切换到本地分支再更新",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m4066e3a78d21",
+		"zh": "仓库还没有提交，请先完成初始配置",
+		"en": "The repository has no commits. Finish initial setup first",
+		"source": "仓库还没有提交，请先完成初始配置",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m7e688aaf3e7b",
+		"zh": "读取跟踪分支",
+		"en": "Read tracking branch",
+		"source": "读取跟踪分支",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m2a42b3c143af",
+		"zh": "无法读取当前分支",
+		"en": "Could not read the current branch",
+		"source": "无法读取当前分支",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "mfa07dc0acf85",
+		"zh": "当前分支没有跟踪远程分支，请先在 Git 中配置 upstream 后重试",
+		"en": "The current branch has no remote tracking branch. Configure its upstream in Git and retry",
+		"source": "当前分支没有跟踪远程分支，请先在 Git 中配置 upstream 后重试",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m005c9699ba9a",
+		"zh": "Update Project 需要当前分支跟踪一个远程分支",
+		"en": "Update Project requires the current branch to track a remote branch",
+		"source": "Update Project 需要当前分支跟踪一个远程分支",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m973adab10bdd",
+		"zh": "仓库正在进行 {{value0}}，请先完成或取消该操作后再更新",
+		"en": "Repository operation {{value0}} is in progress. Complete or cancel it before updating",
+		"source": "仓库正在进行 {operation}，请先完成或取消该操作后再更新",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "ma1b5a0e91827",
+		"zh": "仓库有未完成的 Git 操作，请先处理后再更新",
+		"en": "The repository has an unfinished Git operation. Resolve it before updating",
+		"source": "仓库有未完成的 Git 操作，请先处理后再更新",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m852cbb19d83b",
+		"zh": "仓库存在未提交或未跟踪的改动，请先提交或自行保存改动后再更新；Skiff 不会自动暂存或丢弃文件",
+		"en": "The repository has uncommitted or untracked changes. Commit or save them before updating. Skiff will not stash or discard files automatically",
+		"source": "仓库存在未提交或未跟踪的改动，请先提交或自行保存改动后再更新；Skiff 不会自动暂存或丢弃文件",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m63b1084703d7",
+		"zh": "无法启动 Git 获取远程代码，请检查 Git 安装",
+		"en": "Could not start Git fetch. Check the Git installation",
+		"source": "无法启动 Git 获取远程代码，请检查 Git 安装",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m390ece95ccef",
+		"zh": "获取远程代码失败，请检查网络、Git 凭据和远程分支是否存在；本地分支未更新",
+		"en": "Fetch failed. Check the network, Git credentials, and remote branch. The local branch was not updated",
+		"source": "获取远程代码失败，请检查网络、Git 凭据和远程分支是否存在；本地分支未更新",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m2e9a558d55f3",
+		"zh": "获取远程代码超时或中断，请检查网络后重试；本地分支未更新",
+		"en": "Fetch timed out or was interrupted. Check the network and retry. The local branch was not updated",
+		"source": "获取远程代码超时或中断，请检查网络后重试；本地分支未更新",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "mec38ca3c559f",
+		"zh": "无法比较分支历史",
+		"en": "Could not compare branch history",
+		"source": "无法比较分支历史",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "ma692511f4871",
+		"zh": "无法比较分支历史，请检查仓库是否完整",
+		"en": "Could not compare branch history. Check that the repository is complete",
+		"source": "无法比较分支历史，请检查仓库是否完整",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m174ee2e51f93",
+		"zh": "获取远程期间当前分支、HEAD 或跟踪配置发生变化，已停止更新，请重试",
+		"en": "The current branch, HEAD, or tracking configuration changed during fetch. Update was stopped. Try again",
+		"source": "获取远程期间当前分支、HEAD 或跟踪配置发生变化，已停止更新，请重试",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "mb764c263c368",
+		"zh": "无法读取远程提交",
+		"en": "Could not read the remote commit",
+		"source": "无法读取远程提交",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "m41547629292d",
+		"zh": "无法快进更新；请检查仓库状态后重试",
+		"en": "Could not fast-forward. Check the repository state and try again",
+		"source": "无法快进更新；请检查仓库状态后重试",
+		"files": [
+			"git_update.rs"
+		]
+	},
+	{
+		"code": "mec86ba0f8d14",
+		"zh": "Git 写入锁不可用",
+		"en": "Git write lock unavailable",
+		"source": "Git 写入锁不可用",
+		"files": [
+			"git_update.rs",
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mec9ee471ef2e",
+		"zh": "无法检查新版本，请检查网络",
+		"en": "Could not check for updates. Check the network",
+		"source": "无法检查新版本，请检查网络",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m40185ae726d5",
+		"zh": "版本服务暂时不可用",
+		"en": "Version service temporarily unavailable",
+		"source": "版本服务暂时不可用",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "mec28b956e90d",
+		"zh": "版本服务返回了无效数据",
+		"en": "Version service returned invalid data",
+		"source": "版本服务返回了无效数据",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m73714ad23a3d",
+		"zh": "版本服务未返回稳定版本号",
+		"en": "Version service returned no stable version number",
+		"source": "版本服务未返回稳定版本号",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m095980dca4e0",
+		"zh": "无法启动 npm：{{value0}}",
+		"en": "Could not start npm: {{value0}}",
+		"source": "无法启动 npm：{error}",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m1f72273d7d29",
+		"zh": "npm 升级失败，请检查 npm 与网络配置",
+		"en": "npm upgrade failed. Check npm and network settings",
+		"source": "npm 升级失败，请检查 npm 与网络配置",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m30fdebe5dd30",
+		"zh": "npm 升级失败：{{value0}}",
+		"en": "npm upgrade failed: {{value0}}",
+		"source": "npm 升级失败：{}",
+		"files": [
+			"harness.rs"
+		]
+	},
+	{
+		"code": "m54115db2bb02",
+		"zh": "会话索引过大",
+		"en": "Chat index is too large",
+		"source": "会话索引过大",
+		"files": [
+			"history.rs",
+			"statistics.rs"
+		]
+	},
+	{
+		"code": "m7c424c24181c",
+		"zh": "历史索引不可用",
+		"en": "History index unavailable",
+		"source": "历史索引不可用",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m8f7fb4aec542",
+		"zh": "会话不在当前工作区索引中",
+		"en": "Chat is not in the current workspace index",
+		"source": "会话不在当前工作区索引中",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mf01a94cc7fa8",
+		"zh": "无法定位 pi 数据目录",
+		"en": "Could not locate the pi data directory",
+		"source": "无法定位 pi 数据目录",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m728dc70910cc",
+		"zh": "历史读取任务失败",
+		"en": "History read task failed",
+		"source": "历史读取任务失败",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m5db7307fc7e5",
+		"zh": "pi 会话目录不存在",
+		"en": "pi session directory does not exist",
+		"source": "pi 会话目录不存在",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mc22a252a0912",
+		"zh": "会话文件超出允许目录或格式不受支持",
+		"en": "Session file is outside the allowed directory or has an unsupported format",
+		"source": "会话文件超出允许目录或格式不受支持",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mcb177190bbf5",
+		"zh": "会话路径不是文件",
+		"en": "Session path is not a file",
+		"source": "会话路径不是文件",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m9d8f312a79da",
+		"zh": "删除会话文件失败：{{value0}}",
+		"en": "Could not delete the session file: {{value0}}",
+		"source": "删除会话文件失败：{error}",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m576b8831145f",
+		"zh": "pi 历史目录不存在",
+		"en": "pi history directory does not exist",
+		"source": "pi 历史目录不存在",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m0d4163a21fe4",
+		"zh": "历史文件不存在",
+		"en": "History file does not exist",
+		"source": "历史文件不存在",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m82eb021e6a84",
+		"zh": "历史文件超出允许目录或格式不受支持",
+		"en": "History file is outside the allowed directory or has an unsupported format",
+		"source": "历史文件超出允许目录或格式不受支持",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m19a8ff851e6d",
+		"zh": "无法读取历史文件",
+		"en": "Could not read the history file",
+		"source": "无法读取历史文件",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m075a1cf7f59a",
+		"zh": "无法检查历史文件",
+		"en": "Could not inspect the history file",
+		"source": "无法检查历史文件",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m89b2b165677c",
+		"zh": "历史不是普通文件或超过 64 MiB 读取上限",
+		"en": "History is not a regular file or exceeds the 64 MiB read limit",
+		"source": "历史不是普通文件或超过 64 MiB 读取上限",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m9d81ac7893e3",
+		"zh": "历史读取失败",
+		"en": "History read failed",
+		"source": "历史读取失败",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m54fc762b08bb",
+		"zh": "历史读取期间文件失效",
+		"en": "The history file became unavailable while reading",
+		"source": "历史读取期间文件失效",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m0d62e456f837",
+		"zh": "历史缺少完整会话头",
+		"en": "History has no complete session header",
+		"source": "历史缺少完整会话头",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m06cd3b63cb25",
+		"zh": "历史会话头无效",
+		"en": "Invalid history session header",
+		"source": "历史会话头无效",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m9e3d6926ab97",
+		"zh": "历史文件正在变化，请重试检索",
+		"en": "History file is changing. Search again",
+		"source": "历史文件正在变化，请重试检索",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m4ffd9d4a97c7",
+		"zh": "历史版本格式无效",
+		"en": "Invalid history version format",
+		"source": "历史版本格式无效",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m60603ff9cc82",
+		"zh": "历史会话头或版本不受支持",
+		"en": "Unsupported history session header or version",
+		"source": "历史会话头或版本不受支持",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m0ff0ec8c7993",
+		"zh": "历史会话缺少有效项目目录",
+		"en": "History session has no valid project directory",
+		"source": "历史会话缺少有效项目目录",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m00c158eb4050",
+		"zh": "历史会话的项目目录不匹配",
+		"en": "History session project directory does not match",
+		"source": "历史会话的项目目录不匹配",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m70b42b34cd03",
+		"zh": "历史不是有效 UTF-8",
+		"en": "History is not valid UTF-8",
+		"source": "历史不是有效 UTF-8",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m04fb64a5a924",
+		"zh": "历史包含损坏的完整 JSON 行",
+		"en": "History contains a corrupted complete JSON line",
+		"source": "历史包含损坏的完整 JSON 行",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mc15dbb5f3193",
+		"zh": "历史为空",
+		"en": "History is empty",
+		"source": "历史为空",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mf816370ada9c",
+		"zh": "历史条目格式无效",
+		"en": "Invalid history entry format",
+		"source": "历史条目格式无效",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mbc5d0695cf7c",
+		"zh": "历史条目缺少 ID",
+		"en": "History entry has no ID",
+		"source": "历史条目缺少 ID",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "mdd085c59a7fb",
+		"zh": "历史条目 ID 重复",
+		"en": "Duplicate history entry ID",
+		"source": "历史条目 ID 重复",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m7d8d49cd06ce",
+		"zh": "历史分支断链",
+		"en": "Broken history branch chain",
+		"source": "历史分支断链",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "me33b9ffcedb7",
+		"zh": "历史分支循环",
+		"en": "Cycle in history branch",
+		"source": "历史分支循环",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m2ca2d4c3d37d",
+		"zh": "历史消息缺少角色",
+		"en": "History message has no role",
+		"source": "历史消息缺少角色",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m47c6807fc7a2",
+		"zh": "历史消息正文格式无效",
+		"en": "Invalid history message body format",
+		"source": "历史消息正文格式无效",
+		"files": [
+			"history.rs"
+		]
+	},
+	{
+		"code": "m1097d95ae8c3",
+		"zh": "请选择 pi.exe 或 npm 的 pi.cmd",
+		"en": "Select pi.exe or npm's pi.cmd",
+		"source": "请选择 pi.exe 或 npm 的 pi.cmd",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "ma3d4bdc8a0b6",
+		"zh": "无法安装 Skiff 提示词扩展",
+		"en": "Could not install the Skiff prompt extension",
+		"source": "无法安装 Skiff 提示词扩展",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "m5425c07f851c",
+		"zh": "与后台引擎的连接已断开，请重新连接。若反复出现，请在「设置 · 关于」中复制引擎数据路径后反馈。",
+		"en": "The connection to the background engine was lost. Reconnect. If this repeats, copy the engine data path from Settings · About and include it in your report.",
+		"source": "与后台引擎的连接已断开，请重新连接。若反复出现，请在「设置 · 关于」中复制引擎数据路径后反馈。",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "m6562cd4322b6",
+		"zh": "请输入存在的文件夹的绝对路径",
+		"en": "Enter the absolute path of an existing folder",
+		"source": "请输入存在的文件夹的绝对路径",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "m5de9e2c2557c",
+		"zh": "无法读取系统提示词快照",
+		"en": "Could not read the system prompt snapshot",
+		"source": "无法读取系统提示词快照",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "mbcff5208d150",
+		"zh": "读取会话文件失败：{{value0}}",
+		"en": "Could not read the session file: {{value0}}",
+		"source": "读取会话文件失败：{e}",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "me91907cd653b",
+		"zh": "该会话还没有系统提示词快照",
+		"en": "This session has no system prompt snapshot yet",
+		"source": "该会话还没有系统提示词快照",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "mc0fa35adc2d0",
+		"zh": "仅支持 http/https 链接",
+		"en": "Only HTTP/HTTPS links are supported",
+		"source": "仅支持 http/https 链接",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "m1dd4a6cc9269",
+		"zh": "打开链接失败：{{value0}}",
+		"en": "Could not open the link: {{value0}}",
+		"source": "打开链接失败：{e}",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "md3f1780aa9b2",
+		"zh": "无法创建任务栏图标",
+		"en": "Could not create the taskbar icon",
+		"source": "无法创建任务栏图标",
+		"files": [
+			"lib.rs"
+		]
+	},
+	{
+		"code": "ma37994f778e3",
+		"zh": "项目目录不存在或不是绝对路径",
+		"en": "Project directory does not exist or is not an absolute path",
+		"source": "项目目录不存在或不是绝对路径",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m8f9c2693e2dc",
+		"zh": "无法访问项目目录：{{value0}}",
+		"en": "Could not access the project directory: {{value0}}",
+		"source": "无法访问项目目录：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mf4a47e263e93",
+		"zh": "路径必须是项目内的相对路径",
+		"en": "Path must be relative to the project directory",
+		"source": "路径必须是项目内的相对路径",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma63b008e5a74",
+		"zh": "路径不能离开项目目录",
+		"en": "Path cannot leave the project directory",
+		"source": "路径不能离开项目目录",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m72b2ecec3b64",
+		"zh": "路径不能为空",
+		"en": "Path cannot be empty",
+		"source": "路径不能为空",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m83a5c8f1f6f7",
+		"zh": "路径不可用：{{value0}}",
+		"en": "Path unavailable: {{value0}}",
+		"source": "路径不可用：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mc46f00855af0",
+		"zh": "路径越过项目边界",
+		"en": "Path crosses the project boundary",
+		"source": "路径越过项目边界",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mbeefaf34830b",
+		"zh": "路径不可用",
+		"en": "Path unavailable",
+		"source": "路径不可用",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m48c4a2daecbd",
+		"zh": "无法初始化资源管理器接口：{{value0}}",
+		"en": "Could not initialize the File Explorer interface: {{value0}}",
+		"source": "无法初始化资源管理器接口：{initialized:#x}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m416cf63d16d7",
+		"zh": "无法定位资源管理器中的文件",
+		"en": "Could not locate the file in File Explorer",
+		"source": "无法定位资源管理器中的文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "md8eda93566b8",
+		"zh": "无法打开资源管理器：{{value0}}",
+		"en": "Could not open File Explorer: {{value0}}",
+		"source": "无法打开资源管理器：{status:#x}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mad4ae473d3a6",
+		"zh": "无法打开文件管理器：{{value0}}",
+		"en": "Could not open the file manager: {{value0}}",
+		"source": "无法打开文件管理器：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m74b6c495155a",
+		"zh": "所选路径不是文件夹",
+		"en": "The selected path is not a folder",
+		"source": "所选路径不是文件夹",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m6d81762d0173",
+		"zh": "无法读取目录：{{value0}}",
+		"en": "Could not read the directory: {{value0}}",
+		"source": "无法读取目录：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "me1867e723cb9",
+		"zh": "无法读取目录项：{{value0}}",
+		"en": "Could not read the directory entry: {{value0}}",
+		"source": "无法读取目录项：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mdee74c89569a",
+		"zh": "所选路径不是文件",
+		"en": "The selected path is not a file",
+		"source": "所选路径不是文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mf4a50053b2dc",
+		"zh": "无法读取文件：{{value0}}",
+		"en": "Could not read the file: {{value0}}",
+		"source": "无法读取文件：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "md80641fe7a03",
+		"zh": "文件不是 UTF-8 文本，无法安全预览",
+		"en": "The file is not UTF-8 text and cannot be previewed safely",
+		"source": "文件不是 UTF-8 文本，无法安全预览",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "md6aefe90269c",
+		"zh": "未安装 Git，或 Git 不在 PATH 中",
+		"en": "Git is not installed or is not on PATH",
+		"source": "未安装 Git，或 Git 不在 PATH 中",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m828b42e01465",
+		"zh": "{{value0}}失败",
+		"en": "{{value0}} failed",
+		"source": "{context}失败",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m1ea1e6d66853",
+		"zh": "无法识别 Git 仓库",
+		"en": "Could not identify the Git repository",
+		"source": "无法识别 Git 仓库",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m528cd106feb0",
+		"zh": "仓库目录不可访问：{{value0}}",
+		"en": "Repository directory is inaccessible: {{value0}}",
+		"source": "仓库目录不可访问：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma70cf7d0f6e4",
+		"zh": "项目目录不在识别出的仓库内",
+		"en": "Project directory is outside the identified repository",
+		"source": "项目目录不在识别出的仓库内",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma06d5ad48772",
+		"zh": "项目目录不在仓库内",
+		"en": "Project directory is outside the repository",
+		"source": "项目目录不在仓库内",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m3e52e346d2a7",
+		"zh": "无法读取 Git 元数据",
+		"en": "Could not read Git metadata",
+		"source": "无法读取 Git 元数据",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma44b6cdaf55c",
+		"zh": "读取 Git 状态",
+		"en": "Read Git status",
+		"source": "读取 Git 状态",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mcd3a1355e26a",
+		"zh": "读取暂存区版本",
+		"en": "Read index version",
+		"source": "读取暂存区版本",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma60f0de82db3",
+		"zh": "无法校验文件 {{value0}}：{{value1}}",
+		"en": "Could not verify file {{value0}}: {{value1}}",
+		"source": "无法校验文件 {}：{error}",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mdd74f3009b44",
+		"zh": "读取分支",
+		"en": "Read branch",
+		"source": "读取分支",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m3069da29baa3",
+		"zh": "读取 HEAD 文件列表",
+		"en": "Read HEAD file list",
+		"source": "读取 HEAD 文件列表",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m3bf833a7b95b",
+		"zh": "路径不在仓库范围内",
+		"en": "Path is outside the repository",
+		"source": "路径不在仓库范围内",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m8599666292db",
+		"zh": "请至少选择一个文件",
+		"en": "Select at least one file",
+		"source": "请至少选择一个文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m8d0294c044e3",
+		"zh": "文件不是 UTF-8 文本",
+		"en": "File is not UTF-8 text",
+		"source": "文件不是 UTF-8 文本",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m0b08ce27d32c",
+		"zh": "读取文件 Diff",
+		"en": "Read file diff",
+		"source": "读取文件 Diff",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "ma9ed508a66ea",
+		"zh": "文件、HEAD 或暂存区已变化，请刷新后重试",
+		"en": "Files, HEAD, or the index changed. Refresh and try again",
+		"source": "文件、HEAD 或暂存区已变化，请刷新后重试",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m74af501215ec",
+		"zh": "仓库正在进行 {{value0}}，当前不能执行写操作",
+		"en": "Repository operation {{value0}} is in progress. Writes are currently disabled",
+		"source": "仓库正在进行 {operation}，当前不能执行写操作",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m85c32116c13d",
+		"zh": "读取提交结果",
+		"en": "Read commit result",
+		"source": "读取提交结果",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m76b94b677d9d",
+		"zh": "提交信息不能为空",
+		"en": "Commit message cannot be empty",
+		"source": "提交信息不能为空",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m74483a97f4cd",
+		"zh": "准备所选文件",
+		"en": "Prepare selected files",
+		"source": "准备所选文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m18805c71c98b",
+		"zh": "加入所选文件",
+		"en": "Stage selected files",
+		"source": "加入所选文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m15ad47f3ab34",
+		"zh": "所选文件没有可提交的改动",
+		"en": "Selected files have no changes to commit",
+		"source": "所选文件没有可提交的改动",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m56f65e29aceb",
+		"zh": "创建本地提交",
+		"en": "Create local commit",
+		"source": "创建本地提交",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m8ee71704c38f",
+		"zh": "协调提交后的暂存区",
+		"en": "Reconcile the index after committing",
+		"source": "协调提交后的暂存区",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m6924d2edd582",
+		"zh": "仓库还没有 HEAD，无法恢复文件",
+		"en": "The repository has no HEAD yet. Files cannot be restored",
+		"source": "仓库还没有 HEAD，无法恢复文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m20d8a763638b",
+		"zh": "{{value0}} 在 HEAD 中没有可恢复版本",
+		"en": "{{value0}} has no restorable version in HEAD",
+		"source": "{path} 在 HEAD 中没有可恢复版本",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "mc08ccc70e927",
+		"zh": "恢复所选文件",
+		"en": "Restore selected files",
+		"source": "恢复所选文件",
+		"files": [
+			"project_workbench.rs"
+		]
+	},
+	{
+		"code": "m45f0f768d5fe",
+		"zh": "无法读取 pi 配置文件",
+		"en": "Could not read the pi configuration file",
+		"source": "无法读取 pi 配置文件",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2d16f987645a",
+		"zh": "pi 配置不是有效 JSON，请先修复原文件",
+		"en": "pi configuration is not valid JSON. Repair the original file first",
+		"source": "pi 配置不是有效 JSON，请先修复原文件",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m65f3242a0e68",
+		"zh": "pi 配置根节点必须是对象",
+		"en": "The pi configuration root must be an object",
+		"source": "pi 配置根节点必须是对象",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mffa36f8958d6",
+		"zh": "无法写入 pi 配置",
+		"en": "Could not write pi configuration",
+		"source": "无法写入 pi 配置",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m3aa60ed64943",
+		"zh": "无法设置配置权限",
+		"en": "Could not set configuration permissions",
+		"source": "无法设置配置权限",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mc4b1b4262c6f",
+		"zh": "无法编码配置",
+		"en": "Could not encode configuration",
+		"source": "无法编码配置",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m1903386e0314",
+		"zh": "无法保存 pi 配置",
+		"en": "Could not save pi configuration",
+		"source": "无法保存 pi 配置",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "ma1bbeeb0cce9",
+		"zh": "无法替换 pi 配置，请确认文件未被锁定",
+		"en": "Could not replace pi configuration. Check whether the file is locked",
+		"source": "无法替换 pi 配置，请确认文件未被锁定",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "med2576bea247",
+		"zh": "Base URL 格式不正确",
+		"en": "Invalid base URL format",
+		"source": "Base URL 格式不正确",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mae0a9997aaee",
+		"zh": "请输入 HTTP(S) API 根地址，不包含凭据、查询参数或片段",
+		"en": "Enter an HTTP(S) API root URL without credentials, query parameters, or a fragment",
+		"source": "请输入 HTTP(S) API 根地址，不包含凭据、查询参数或片段",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m8ff5baa43780",
+		"zh": "API Key 必须是直接填写的密钥，不能是命令或变量表达式",
+		"en": "Enter the API key directly, not as a command or variable expression",
+		"source": "API Key 必须是直接填写的密钥，不能是命令或变量表达式",
+		"files": [
+			"providers.rs",
+			"provider_config.rs",
+			"search.rs"
+		]
+	},
+	{
+		"code": "me07c5728e390",
+		"zh": "无法初始化连接",
+		"en": "Could not initialize the connection",
+		"source": "无法初始化连接",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mff4680054bed",
+		"zh": "获取{{value0}}超时，请重试",
+		"en": "Timed out fetching {{value0}}. Try again",
+		"source": "获取{noun}超时，请重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m1afd8f0162c3",
+		"zh": "无法获取{{value0}}，请检查网络",
+		"en": "Could not fetch {{value0}}. Check the network",
+		"source": "无法获取{noun}，请检查网络",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "me89df47bb258",
+		"zh": "获取模型列表超时（10 秒），请重试或手动填写模型 ID",
+		"en": "Fetching the model list timed out after 10 seconds. Retry or enter a model ID manually",
+		"source": "获取模型列表超时（10 秒），请重试或手动填写模型 ID",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "md750b065a165",
+		"zh": "无法获取模型，请检查地址和网络；也可手动填写模型 ID",
+		"en": "Could not fetch models. Check the URL and network, or enter a model ID manually",
+		"source": "无法获取模型，请检查地址和网络；也可手动填写模型 ID",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2d86886c3220",
+		"zh": "密钥无效或未授权",
+		"en": "Invalid key or unauthorized",
+		"source": "密钥无效或未授权",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mfc6adf0c58c0",
+		"zh": "该地址不支持 /models 接口，请手动填写",
+		"en": "This URL does not support /models. Enter models manually",
+		"source": "该地址不支持 /models 接口，请手动填写",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mb6c38eb28388",
+		"zh": "接口请求失败，请重试或手动填写模型 ID",
+		"en": "API request failed. Retry or enter a model ID manually",
+		"source": "接口请求失败，请重试或手动填写模型 ID",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mbbb07f36e7e3",
+		"zh": "请先填写 API Key",
+		"en": "Enter an API key first",
+		"source": "请先填写 API Key",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "ma9a5a6fd0120",
+		"zh": "HTTP {{value0}} · 模型列表响应过大，请手动填写模型 ID",
+		"en": "HTTP {{value0}} · Model list response is too large. Enter model IDs manually",
+		"source": "HTTP {} · 模型列表响应过大，请手动填写模型 ID",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m64d14ba83c06",
+		"zh": "模型列表不是有效 JSON",
+		"en": "Model list is not valid JSON",
+		"source": "模型列表不是有效 JSON",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2cb2af0dcfdc",
+		"zh": "模型列表应包含 models 数组",
+		"en": "Model list must contain a models array",
+		"source": "模型列表应包含 models 数组",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m745f05b33879",
+		"zh": "模型列表应包含 data 数组",
+		"en": "Model list must contain a data array",
+		"source": "模型列表应包含 data 数组",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m9076c231700a",
+		"zh": "接口未返回模型，请手动填写模型 ID",
+		"en": "The API returned no models. Enter model IDs manually",
+		"source": "接口未返回模型，请手动填写模型 ID",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m866a5f8fee7d",
+		"zh": "网页地址格式不正确",
+		"en": "Invalid web page URL",
+		"source": "网页地址格式不正确",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m3a8cdedd5d6a",
+		"zh": "请输入 HTTP(S) 网页地址，不包含凭据",
+		"en": "Enter an HTTP(S) web page URL without credentials",
+		"source": "请输入 HTTP(S) 网页地址，不包含凭据",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m005074b65962",
+		"zh": "网页",
+		"en": "Web page",
+		"source": "网页",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mee604a8ca10a",
+		"zh": "HTTP {{value0}} · 网页获取失败，请确认地址可公开访问",
+		"en": "HTTP {{value0}} · Could not fetch the web page. Check that the URL is publicly accessible",
+		"source": "HTTP {} · 网页获取失败，请确认地址可公开访问",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2dcf65143b8e",
+		"zh": "读取网页内容失败，请重试",
+		"en": "Could not read the web page. Try again",
+		"source": "读取网页内容失败，请重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m04c02a262e70",
+		"zh": "网页内容过大（超过 2 MB），请改用接口地址",
+		"en": "Web page exceeds 2 MB. Use an API URL instead",
+		"source": "网页内容过大（超过 2 MB），请改用接口地址",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m8b23decd8bdc",
+		"zh": "仅支持 PNG/JPEG/WebP/GIF 图片",
+		"en": "Only PNG, JPEG, WebP, and GIF images are supported",
+		"source": "仅支持 PNG/JPEG/WebP/GIF 图片",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "md3d915eb8ad2",
+		"zh": "图片必须是 base64 编码的 data URL",
+		"en": "Image must be a base64-encoded data URL",
+		"source": "图片必须是 base64 编码的 data URL",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m552d644f2310",
+		"zh": "单张图片过大（超过 5 MB），请压缩后重试",
+		"en": "Image exceeds 5 MB. Compress it and try again",
+		"source": "单张图片过大（超过 5 MB），请压缩后重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "ma3823b6af1e4",
+		"zh": "模型 ID 无效",
+		"en": "Invalid model ID",
+		"source": "模型 ID 无效",
+		"files": [
+			"providers.rs",
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m4265a39d39bf",
+		"zh": "识别指令不能为空",
+		"en": "Recognition instructions cannot be empty",
+		"source": "识别指令不能为空",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m888a1134aaee",
+		"zh": "请提供 1~4 张图片",
+		"en": "Provide 1–4 images",
+		"source": "请提供 1~4 张图片",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m71fb8ae998dc",
+		"zh": "识别结果",
+		"en": "Recognition result",
+		"source": "识别结果",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m7814e58a2a9c",
+		"zh": "读取识别结果失败，请重试",
+		"en": "Could not read the recognition result. Try again",
+		"source": "读取识别结果失败，请重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m3d51a3aa1570",
+		"zh": "识别结果过大，请换用粘贴方式导入",
+		"en": "Recognition result is too large. Import by pasting instead",
+		"source": "识别结果过大，请换用粘贴方式导入",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m87da594ff0be",
+		"zh": "识别接口返回的不是有效 JSON",
+		"en": "Recognition API returned invalid JSON",
+		"source": "识别接口返回的不是有效 JSON",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mcb6d13ada15a",
+		"zh": "识别未返回内容，请换更清晰的截图重试",
+		"en": "Recognition returned no content. Retry with a clearer screenshot",
+		"source": "识别未返回内容，请换更清晰的截图重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2dac93dc3e04",
+		"zh": "公共目录未包含可用模型",
+		"en": "The public catalog contains no available models",
+		"source": "公共目录未包含可用模型",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "mc52f78bd2ccf",
+		"zh": "公共目录",
+		"en": "Public catalog",
+		"source": "公共目录",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m2a1e9e97bea8",
+		"zh": "读取公共目录失败，请重试",
+		"en": "Could not read the public catalog. Try again",
+		"source": "读取公共目录失败，请重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m1cd6d2126edd",
+		"zh": "公共目录响应过大，请稍后重试",
+		"en": "Public catalog response is too large. Try again later",
+		"source": "公共目录响应过大，请稍后重试",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m0e167a4347a8",
+		"zh": "HTTP {{value0}} · 公共目录获取失败",
+		"en": "HTTP {{value0}} · Could not fetch the public catalog",
+		"source": "HTTP {} · 公共目录获取失败",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m730d3e28ba0a",
+		"zh": "公共目录不是有效 JSON",
+		"en": "Public catalog is not valid JSON",
+		"source": "公共目录不是有效 JSON",
+		"files": [
+			"providers.rs"
+		]
+	},
+	{
+		"code": "m860b2b2987a7",
+		"zh": "不支持的推理等级：{{value0}}",
+		"en": "Unsupported reasoning level: {{value0}}",
+		"source": "不支持的推理等级：{level}",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "medefd8d82dc0",
+		"zh": "无法读取供应商配置",
+		"en": "Could not read provider configuration",
+		"source": "无法读取供应商配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mc43b0ce2bd75",
+		"zh": "供应商配置不是有效 JSON，请修复或删除 skiff-families.json",
+		"en": "Provider configuration is not valid JSON. Repair or remove skiff-families.json",
+		"source": "供应商配置不是有效 JSON，请修复或删除 skiff-families.json",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m44bfe5a5ca43",
+		"zh": "此配置早于当前配置版本，请先升级旧版配置；原文件已保留",
+		"en": "This configuration predates the current version. Upgrade the older configuration first. The original file was retained",
+		"source": "此配置早于当前配置版本，请先升级旧版配置；原文件已保留",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "madeefa6923d5",
+		"zh": "配置版本高于当前支持版本，原文件已保留",
+		"en": "Configuration version is newer than supported. The original file was retained",
+		"source": "配置版本高于当前支持版本，原文件已保留",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m3a5bb9f51a3b",
+		"zh": "无法读取原配置备份",
+		"en": "Could not read the original configuration backup",
+		"source": "无法读取原配置备份",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m96a37a9e7852",
+		"zh": "无法备份原配置",
+		"en": "Could not back up the original configuration",
+		"source": "无法备份原配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m8e1b4f916d9d",
+		"zh": "无法解密 {{value0}} 的密钥，请在原设备恢复配置",
+		"en": "Could not decrypt the key for {{value0}}. Restore the configuration on the original device",
+		"source": "无法解密 {} 的密钥，请在原设备恢复配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m26429aa61b7b",
+		"zh": "无法创建配置目录",
+		"en": "Could not create the configuration directory",
+		"source": "无法创建配置目录",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "ma037d49a84f1",
+		"zh": "无法编码供应商配置",
+		"en": "Could not encode provider configuration",
+		"source": "无法编码供应商配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m9d9e68e96de7",
+		"zh": "无法备份配置",
+		"en": "Could not back up configuration",
+		"source": "无法备份配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m954bce166d5f",
+		"zh": "{{value0}}；配置恢复失败，请检查配置目录",
+		"en": "{{value0}}; configuration recovery failed. Check the configuration directory",
+		"source": "{error}；配置恢复失败，请检查配置目录",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m7bbd71420f34",
+		"zh": "Base URL 必须以 http:// 或 https:// 开头",
+		"en": "Base URL must start with http:// or https://",
+		"source": "Base URL 必须以 http:// 或 https:// 开头",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m40faa49ac2aa",
+		"zh": "Base URL 不能包含凭据、查询参数或片段",
+		"en": "Base URL cannot contain credentials, query parameters, or a fragment",
+		"source": "Base URL 不能包含凭据、查询参数或片段",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6fc6d6884e7f",
+		"zh": "模型 ID 不能为空",
+		"en": "Model ID cannot be empty",
+		"source": "模型 ID 不能为空",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mcda88ba1397d",
+		"zh": "模型别名不能超过 64 个字符或包含控制字符",
+		"en": "Model alias must be at most 64 characters without control characters",
+		"source": "模型别名不能超过 64 个字符或包含控制字符",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m9cce12e788f0",
+		"zh": "显示名需为 1–32 个字符",
+		"en": "Display name must contain 1–32 characters",
+		"source": "显示名需为 1–32 个字符",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "md1b38d85aef8",
+		"zh": "显示名不能包含控制字符",
+		"en": "Display name cannot contain control characters",
+		"source": "显示名不能包含控制字符",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m3e779584e0e5",
+		"zh": "中转名称不能重复",
+		"en": "Relay names must be unique",
+		"source": "中转名称不能重复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m19cadec43f00",
+		"zh": "价格倍率必须为非负数",
+		"en": "Price multiplier must be nonnegative",
+		"source": "价格倍率必须为非负数",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m5d97ee70d3ae",
+		"zh": "同一供应商内模型 ID 不能重复",
+		"en": "Model IDs must be unique within a provider",
+		"source": "同一供应商内模型 ID 不能重复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m4b61c783978f",
+		"zh": "上下文窗口和默认最大输出必须为正整数，且最大输出不能超过上下文窗口",
+		"en": "Context window and default maximum output must be positive integers. Maximum output cannot exceed the context window",
+		"source": "上下文窗口和默认最大输出必须为正整数，且最大输出不能超过上下文窗口",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m4a8cbbdca1d4",
+		"zh": "供应商 ID 重复或无效，原配置已保留",
+		"en": "Duplicate or invalid provider ID. The original configuration was retained",
+		"source": "供应商 ID 重复或无效，原配置已保留",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "ma016393ba78d",
+		"zh": "模型单价与价格倍率的乘积超出范围",
+		"en": "Model price multiplied by the price multiplier is out of range",
+		"source": "模型单价与价格倍率的乘积超出范围",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mba212a0b618d",
+		"zh": "无法安装供应商请求适配器",
+		"en": "Could not install the provider request adapter",
+		"source": "无法安装供应商请求适配器",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m3681e90b9a07",
+		"zh": "无法安装请求体预算适配器",
+		"en": "Could not install the request body budget adapter",
+		"source": "无法安装请求体预算适配器",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mf05c17b72528",
+		"zh": "无法编码供应商运行时配置",
+		"en": "Could not encode provider runtime configuration",
+		"source": "无法编码供应商运行时配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6a25bc736c43",
+		"zh": "无法写入供应商运行时配置",
+		"en": "Could not write provider runtime configuration",
+		"source": "无法写入供应商运行时配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "ma944274adf02",
+		"zh": "pi 配置的 providers 必须是对象",
+		"en": "The providers field in pi configuration must be an object",
+		"source": "pi 配置的 providers 必须是对象",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m96a28d04b905",
+		"zh": "无法恢复模型配置",
+		"en": "Could not restore model configuration",
+		"source": "无法恢复模型配置",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "md499ea73e079",
+		"zh": "凭据保存失败，且无法恢复模型配置，请检查 pi 配置文件",
+		"en": "Credential saving failed and model configuration could not be restored. Check pi configuration",
+		"source": "凭据保存失败，且无法恢复模型配置，请检查 pi 配置文件",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m5dd8680860db",
+		"zh": "请选择供应商，且不能重复选择",
+		"en": "Select providers without duplicates",
+		"source": "请选择供应商，且不能重复选择",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mca16e8e2baae",
+		"zh": "所选供应商已不存在，请重新加载预览",
+		"en": "The selected provider no longer exists. Reload the preview",
+		"source": "所选供应商已不存在，请重新加载预览",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m1c75535b2cbd",
+		"zh": "无法生成确认预览",
+		"en": "Could not generate the confirmation preview",
+		"source": "无法生成确认预览",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6f142fe574ac",
+		"zh": "配置已变化，操作未提交，请重新确认影响预览",
+		"en": "Configuration changed. The operation was not submitted. Review its impact again",
+		"source": "配置已变化，操作未提交，请重新确认影响预览",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m69d23043c1a0",
+		"zh": "未知批量操作",
+		"en": "Unknown bulk operation",
+		"source": "未知批量操作",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m39f1a45fd5b2",
+		"zh": "找不到要删除的中转",
+		"en": "Could not find the relay to delete",
+		"source": "找不到要删除的中转",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m38cd7f017d15",
+		"zh": "找不到该中转",
+		"en": "Could not find this relay",
+		"source": "找不到该中转",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6ce743d85d26",
+		"zh": "无法确定 pi 配置目录",
+		"en": "Could not determine the pi configuration directory",
+		"source": "无法确定 pi 配置目录",
+		"files": [
+			"provider_config.rs",
+			"search.rs",
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "m0800a6025197",
+		"zh": "汇率必须在 0.01 到 100 之间",
+		"en": "Exchange rate must be between 0.01 and 100",
+		"source": "汇率必须在 0.01 到 100 之间",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mcff953e275a8",
+		"zh": "自建",
+		"en": "Self-hosted",
+		"source": "自建",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m04c309644398",
+		"zh": "序列化配置失败：{{value0}}",
+		"en": "Could not serialize configuration: {{value0}}",
+		"source": "序列化配置失败：{shown}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m223bf8be8871",
+		"zh": "配置路径无效：{{value0}}",
+		"en": "Invalid configuration path: {{value0}}",
+		"source": "配置路径无效：{shown}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mb333a2181c15",
+		"zh": "无法创建配置目录 {{value0}}：{{value1}}",
+		"en": "Could not create configuration directory {{value0}}: {{value1}}",
+		"source": "无法创建配置目录 {}：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mb582d22d8e35",
+		"zh": "写入临时文件失败 {{value0}}：{{value1}}",
+		"en": "Could not write temporary file {{value0}}: {{value1}}",
+		"source": "写入临时文件失败 {}：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "md76a22eb60b6",
+		"zh": "替换配置文件失败 {{value0}}：{{value1}}",
+		"en": "Could not replace configuration file {{value0}}: {{value1}}",
+		"source": "替换配置文件失败 {shown}：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m75e555f383f7",
+		"zh": "请填写自建接口地址，例如 http://127.0.0.1:8080",
+		"en": "Enter a self-hosted API URL, such as http://127.0.0.1:8080",
+		"source": "请填写自建接口地址，例如 http://127.0.0.1:8080",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mad130bb0aed4",
+		"zh": "自建接口地址不能包含空格",
+		"en": "Self-hosted API URL cannot contain spaces",
+		"source": "自建接口地址不能包含空格",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m13469208ee87",
+		"zh": "自建接口地址必须以 http:// 或 https:// 开头",
+		"en": "Self-hosted API URL must start with http:// or https://",
+		"source": "自建接口地址必须以 http:// 或 https:// 开头",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m07a6a3571489",
+		"zh": "自建接口地址缺少主机名",
+		"en": "Self-hosted API URL has no hostname",
+		"source": "自建接口地址缺少主机名",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mc769ceedcfbf",
+		"zh": "自建接口地址不能包含账号密码",
+		"en": "Self-hosted API URL cannot contain a username or password",
+		"source": "自建接口地址不能包含账号密码",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m4895076916d0",
+		"zh": "无法初始化 {{value0}} 请求：{{value1}}",
+		"en": "Could not initialize the {{value0}} request: {{value1}}",
+		"source": "无法初始化 {engine} 请求：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mb81f61475060",
+		"zh": "连接 {{value0}} 超时，请检查网络后重试",
+		"en": "Connection to {{value0}} timed out. Check the network and retry",
+		"source": "连接 {engine} 超时，请检查网络后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mf62529a116ce",
+		"zh": "无法连接到 {{value0}}，请检查网络后重试",
+		"en": "Could not connect to {{value0}}. Check the network and retry",
+		"source": "无法连接到 {engine}，请检查网络后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mc718caff82e3",
+		"zh": "API Key 无效或无权访问 Tavily，请检查密钥和账户权限",
+		"en": "Invalid API key or no access to Tavily. Check the key and account permissions",
+		"source": "API Key 无效或无权访问 Tavily，请检查密钥和账户权限",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mfa73a7702968",
+		"zh": "Tavily 请求过于频繁，请稍后重试",
+		"en": "Tavily requests are too frequent. Try again later",
+		"source": "Tavily 请求过于频繁，请稍后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m67ad0f732cd1",
+		"zh": "Tavily 验证请求失败（HTTP {{value0}}）",
+		"en": "Tavily validation request failed (HTTP {{value0}})",
+		"source": "Tavily 验证请求失败（HTTP {status}）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mf9a61d984f22",
+		"zh": "API Key 无效或无权访问 Exa，请检查密钥和账户权限",
+		"en": "Invalid API key or no access to Exa. Check the key and account permissions",
+		"source": "API Key 无效或无权访问 Exa，请检查密钥和账户权限",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mc8c7dd4678de",
+		"zh": "Exa 请求过于频繁，请稍后重试",
+		"en": "Exa requests are too frequent. Try again later",
+		"source": "Exa 请求过于频繁，请稍后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m5fe287f7b3ae",
+		"zh": "Exa 验证请求失败（HTTP {{value0}}）",
+		"en": "Exa validation request failed (HTTP {{value0}})",
+		"source": "Exa 验证请求失败（HTTP {status}）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m80d6cc47491d",
+		"zh": "API Key 无效或无权使用 DeepSeek 搜索，请检查密钥和账户权限",
+		"en": "Invalid API key or no access to DeepSeek search. Check the key and account permissions",
+		"source": "API Key 无效或无权使用 DeepSeek 搜索，请检查密钥和账户权限",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mdad73f0b34a1",
+		"zh": "DeepSeek 账户余额不足，请充值后重试",
+		"en": "Insufficient DeepSeek account balance. Add funds and retry",
+		"source": "DeepSeek 账户余额不足，请充值后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m790744407541",
+		"zh": "DeepSeek 请求过于频繁，请稍后重试",
+		"en": "DeepSeek requests are too frequent. Try again later",
+		"source": "DeepSeek 请求过于频繁，请稍后重试",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mde7bc11cb2ea",
+		"zh": "DeepSeek 验证请求失败（HTTP {{value0}}）",
+		"en": "DeepSeek validation request failed (HTTP {{value0}})",
+		"source": "DeepSeek 验证请求失败（HTTP {status}）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m2b27fc1125db",
+		"zh": "自建接口",
+		"en": "Self-hosted API",
+		"source": "自建接口",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m4ccfb18ec5da",
+		"zh": "连接自建接口超时（{{value0}}），请检查地址是否可访问",
+		"en": "Connection to the self-hosted API timed out ({{value0}}). Check that the URL is accessible",
+		"source": "连接自建接口超时（{base_url}），请检查地址是否可访问",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "ma5d85243c646",
+		"zh": "无法连接自建接口（{{value0}}），请检查地址、端口与服务是否在运行",
+		"en": "Could not connect to the self-hosted API ({{value0}}). Check the URL, port, and whether the service is running",
+		"source": "无法连接自建接口（{base_url}），请检查地址、端口与服务是否在运行",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m6697d57bbd8c",
+		"zh": "自建接口返回的不是搜索 JSON（{{value0}}/search?format=json）",
+		"en": "The self-hosted API did not return search JSON ({{value0}}/search?format=json)",
+		"source": "自建接口返回的不是搜索 JSON（{base_url}/search?format=json）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mb584103d5e62",
+		"zh": "自建接口拒绝访问：SearXNG 需在 settings.yml 的 search.formats 里加上 json，或检查 API Key",
+		"en": "The self-hosted API denied access. Add json to search.formats in SearXNG settings.yml, or check the API key",
+		"source": "自建接口拒绝访问：SearXNG 需在 settings.yml 的 search.formats 里加上 json，或检查 API Key",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m12aa8136f383",
+		"zh": "自建接口没有 /search 端点（{{value0}}）",
+		"en": "The self-hosted API has no /search endpoint ({{value0}})",
+		"source": "自建接口没有 /search 端点（{base_url}）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m655596042b7f",
+		"zh": "自建接口验证请求失败（HTTP {{value0}}）",
+		"en": "Self-hosted API validation failed (HTTP {{value0}})",
+		"source": "自建接口验证请求失败（HTTP {status}）",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m87d1b49167d6",
+		"zh": "不支持的搜索引擎",
+		"en": "Unsupported search engine",
+		"source": "不支持的搜索引擎",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "me39379a786a4",
+		"zh": "尚未配置{{value0}}接口地址",
+		"en": "No API URL configured for {{value0}}",
+		"source": "尚未配置{}接口地址",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m9e0471a2d8f1",
+		"zh": "尚未配置 {{value0}} API Key",
+		"en": "No API key configured for {{value0}}",
+		"source": "尚未配置 {} API Key",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m4ae98a9a9bbb",
+		"zh": "尚未配置自建接口地址",
+		"en": "No self-hosted API URL configured",
+		"source": "尚未配置自建接口地址",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "md329bd46c627",
+		"zh": "自建接口连接正常",
+		"en": "Self-hosted API connection succeeded",
+		"source": "自建接口连接正常",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mb292bd3b4a48",
+		"zh": "{{value0}} API Key 验证通过",
+		"en": "{{value0}} API key verified",
+		"source": "{} API Key 验证通过",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m73b39be94b72",
+		"zh": "请填写 {{value0}} API Key",
+		"en": "Enter the {{value0}} API key",
+		"source": "请填写 {} API Key",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mc32d7e6adeca",
+		"zh": "{{value0}} 尚未配置，无法切换",
+		"en": "{{value0}} is not configured and cannot be selected",
+		"source": "{} 尚未配置，无法切换",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "mbc241dcd63d3",
+		"zh": "无法创建扩展目录 {{value0}}：{{value1}}",
+		"en": "Could not create extension directory {{value0}}: {{value1}}",
+		"source": "无法创建扩展目录 {}：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m6eacf0b87388",
+		"zh": "写入扩展文件失败 {{value0}}：{{value1}}",
+		"en": "Could not write extension file {{value0}}: {{value1}}",
+		"source": "写入扩展文件失败 {}：{e}",
+		"files": [
+			"search.rs"
+		]
+	},
+	{
+		"code": "m28be390b3c1e",
+		"zh": "无法定位引用的供应商，请检查 pi 配置目录",
+		"en": "Could not locate the referenced provider. Check the pi configuration directory",
+		"source": "无法定位引用的供应商，请检查 pi 配置目录",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "md8972724dc39",
+		"zh": "引用的供应商已不存在，请重新选择连接",
+		"en": "The referenced provider no longer exists. Select another connection",
+		"source": "引用的供应商已不存在，请重新选择连接",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "m2cb1f21b67c2",
+		"zh": "引用的供应商已停用，请启用供应商或改用独立配置",
+		"en": "The referenced provider is disabled. Enable it or use independent settings",
+		"source": "引用的供应商已停用，请启用供应商或改用独立配置",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "ma8f0cc062027",
+		"zh": "连接地址无效，请检查服务配置",
+		"en": "Invalid connection URL. Check service settings",
+		"source": "连接地址无效，请检查服务配置",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "m410047b10620",
+		"zh": "连接地址须为 HTTP(S)，不包含凭据、查询参数或片段",
+		"en": "Connection URL must use HTTP(S) without credentials, query parameters, or a fragment",
+		"source": "连接地址须为 HTTP(S)，不包含凭据、查询参数或片段",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "m99b0d58f455d",
+		"zh": "无法读取连接密钥，请在连接来源中重新配置",
+		"en": "Could not read the connection key. Configure it again at the connection source",
+		"source": "无法读取连接密钥，请在连接来源中重新配置",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "m4780b47597db",
+		"zh": "连接未配置 API Key，请在连接来源中填写",
+		"en": "Connection has no API key. Enter one at the connection source",
+		"source": "连接未配置 API Key，请在连接来源中填写",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "me66b57e12a81",
+		"zh": "供应商仍被 {{value0}} 引用；请先在图片与视频设置中更换连接或删除对应服务",
+		"en": "The provider is still referenced by {{value0}}. Change the connection or delete the corresponding service in image and video settings first",
+		"source": "供应商仍被 {} 引用；请先在图片与视频设置中更换连接或删除对应服务",
+		"files": [
+			"service_connection.rs"
+		]
+	},
+	{
+		"code": "md4c994077357",
+		"zh": "无法创建本地记录目录",
+		"en": "Could not create the local records directory",
+		"source": "无法创建本地记录目录",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "mb62da5bc9847",
+		"zh": "无法编码本地记录",
+		"en": "Could not encode local records",
+		"source": "无法编码本地记录",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "m8b7f52f0dbb6",
+		"zh": "请求超时",
+		"en": "Request timed out",
+		"source": "请求超时",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "md2a53fb15045",
+		"zh": "模型回复无效",
+		"en": "Invalid model response",
+		"source": "模型回复无效",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "m1514ef879447",
+		"zh": "HTTP 请求失败",
+		"en": "HTTP request failed",
+		"source": "HTTP 请求失败",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "m89c4766afc85",
+		"zh": "连接失败",
+		"en": "Connection failed",
+		"source": "连接失败",
+		"files": [
+			"settings_metadata.rs"
+		]
+	},
+	{
+		"code": "mc8e5046b5837",
+		"zh": "无法读取会话统计",
+		"en": "Could not read chat statistics",
+		"source": "无法读取会话统计",
+		"files": [
+			"statistics.rs"
+		]
+	},
+	{
+		"code": "m50734bc2bd1f",
+		"zh": "无法创建视频目录",
+		"en": "Could not create the videos directory",
+		"source": "无法创建视频目录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m1eb9bf0b46a5",
+		"zh": "无法编码视频数据",
+		"en": "Could not encode video data",
+		"source": "无法编码视频数据",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m0ebfbb5cf381",
+		"zh": "无法保存视频数据，请检查磁盘空间和权限",
+		"en": "Could not save video data. Check disk space and permissions",
+		"source": "无法保存视频数据，请检查磁盘空间和权限",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mcfe232b83b94",
+		"zh": "无法读取视频配置",
+		"en": "Could not read video settings",
+		"source": "无法读取视频配置",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m67041f00d26c",
+		"zh": "视频配置损坏，请恢复配置文件",
+		"en": "Video settings are corrupted. Restore the configuration file",
+		"source": "视频配置损坏，请恢复配置文件",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m6a624148d873",
+		"zh": "视频任务 ID 无效",
+		"en": "Invalid video job ID",
+		"source": "视频任务 ID 无效",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7374d4d6bb0f",
+		"zh": "API 地址须为 HTTP(S)，不包含凭据、查询参数或片段",
+		"en": "API URL must use HTTP(S) without credentials, query parameters, or a fragment",
+		"source": "API 地址须为 HTTP(S)，不包含凭据、查询参数或片段",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mf3227f3b532b",
+		"zh": "请填写 API 根地址，不包含 /videos",
+		"en": "Enter the API root URL without /videos",
+		"source": "请填写 API 根地址，不包含 /videos",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m38fc8b2b22cf",
+		"zh": "服务已删除，请重新读取",
+		"en": "Service was deleted. Reload",
+		"source": "服务已删除，请重新读取",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mb568262b9033",
+		"zh": "请配置 1–32 个视频模型",
+		"en": "Configure 1–32 video models",
+		"source": "请配置 1–32 个视频模型",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m5abb33c26b72",
+		"zh": "模型 ID 无效或重复",
+		"en": "Invalid or duplicate model ID",
+		"source": "模型 ID 无效或重复",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m776f93fa0692",
+		"zh": "时长仅支持 5 秒与 10 秒",
+		"en": "Only durations of 5 and 10 seconds are supported",
+		"source": "时长仅支持 5 秒与 10 秒",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "me0b1a77e9cc9",
+		"zh": "画面比例仅支持 9:16",
+		"en": "Only the 9:16 aspect ratio is supported",
+		"source": "画面比例仅支持 9:16",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m3255d4a65453",
+		"zh": "默认模型须在模型列表中",
+		"en": "The default model must be in the model list",
+		"source": "默认模型须在模型列表中",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m90782beaa9a1",
+		"zh": "请填写 Key",
+		"en": "Enter a key",
+		"source": "请填写 Key",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m2643b4a6ba9b",
+		"zh": "视频服务「{{value0}}」",
+		"en": "Video service “{{value0}}”",
+		"source": "视频服务「{}」",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "me5cbd37c15f7",
+		"zh": "视频状态不可用",
+		"en": "Video status unavailable",
+		"source": "视频状态不可用",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m392dfc24505b",
+		"zh": "无法读取视频任务",
+		"en": "Could not read video jobs",
+		"source": "无法读取视频任务",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m5f35d4837887",
+		"zh": "视频任务记录损坏",
+		"en": "Video job records are corrupted",
+		"source": "视频任务记录损坏",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m52ee1795ce6d",
+		"zh": "无法读取视频目录",
+		"en": "Could not read the videos directory",
+		"source": "无法读取视频目录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m5a28688dc18c",
+		"zh": "任务文件名无效",
+		"en": "Invalid job filename",
+		"source": "任务文件名无效",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m2b7497ef6b1f",
+		"zh": "原视频服务已删除；请恢复原服务后继续查询",
+		"en": "The original video service was deleted. Restore it before continuing queries",
+		"source": "原视频服务已删除；请恢复原服务后继续查询",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "md150399712f0",
+		"zh": "原视频服务地址已修改；请恢复原地址后继续查询",
+		"en": "The original video service URL changed. Restore it before continuing queries",
+		"source": "原视频服务地址已修改；请恢复原地址后继续查询",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m4bedeb4226e0",
+		"zh": "应用在提交期间退出，无法确认服务端是否已接单；未重新提交，请先核对服务记录。",
+		"en": "The app exited during submission. It is unknown whether the server accepted the job. No resubmission was made; check the service records first.",
+		"source": "应用在提交期间退出，无法确认服务端是否已接单；未重新提交，请先核对服务记录。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m2ad1093952ad",
+		"zh": "参考图须为预处理后的 JPEG",
+		"en": "The reference image must be a prepared JPEG",
+		"source": "参考图须为预处理后的 JPEG",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m28e18e36d971",
+		"zh": "压缩后的参考图超过 2 MB，请使用较小图片",
+		"en": "Compressed reference image exceeds 2 MB. Use a smaller image",
+		"source": "压缩后的参考图超过 2 MB，请使用较小图片",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "me0fee9ea04c9",
+		"zh": "参考图超过 2 MB",
+		"en": "Reference image exceeds 2 MB",
+		"source": "参考图超过 2 MB",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m66e568d55a3d",
+		"zh": "参考图不是有效的 JPEG",
+		"en": "Reference image is not a valid JPEG",
+		"source": "参考图不是有效的 JPEG",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m33d01fae6ce4",
+		"zh": "参考图边长须为 1–2048 像素",
+		"en": "Reference image sides must be 1–2048 pixels",
+		"source": "参考图边长须为 1–2048 像素",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m2e9961613c0d",
+		"zh": "参考图解码失败",
+		"en": "Could not decode the reference image",
+		"source": "参考图解码失败",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mc8d85a068e7e",
+		"zh": "已有未确认结束的视频任务，请先继续查询或核对记录",
+		"en": "A video job has no confirmed completion. Continue querying or check its records first",
+		"source": "已有未确认结束的视频任务，请先继续查询或核对记录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mf92221e106b6",
+		"zh": "请先配置视频生成服务",
+		"en": "Configure a video generation service first",
+		"source": "请先配置视频生成服务",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m112826345194",
+		"zh": "请选择有效的视频模型",
+		"en": "Select a valid video model",
+		"source": "请选择有效的视频模型",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "md2e84ef82dae",
+		"zh": "模型不支持所选时长或比例",
+		"en": "The model does not support the selected duration or aspect ratio",
+		"source": "模型不支持所选时长或比例",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m8c4f6d3d1fec",
+		"zh": "此模型尚未启用实验性单图参考，请先移除参考图或在视频设置中启用",
+		"en": "Experimental single-image reference is not enabled for this model. Remove the reference or enable it in video settings",
+		"source": "此模型尚未启用实验性单图参考，请先移除参考图或在视频设置中启用",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7f47289a2b71",
+		"zh": "正在提交，请等待服务接单结果",
+		"en": "Submitting. Wait for the service to confirm acceptance",
+		"source": "正在提交，请等待服务接单结果",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7479fff166a3",
+		"zh": "此任务没有可恢复的远端记录",
+		"en": "This job has no recoverable remote record",
+		"source": "此任务没有可恢复的远端记录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m5ee1dc4418cc",
+		"zh": "请先暂停查询并核对服务记录",
+		"en": "Pause queries and check the service records first",
+		"source": "请先暂停查询并核对服务记录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m8cd652503d20",
+		"zh": "已结束本地跟踪；服务端可能继续生成并计费。",
+		"en": "Local tracking ended. The server may continue generating and charging.",
+		"source": "已结束本地跟踪；服务端可能继续生成并计费。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m68e0e4af13f9",
+		"zh": "未知的视频任务操作",
+		"en": "Unknown video job action",
+		"source": "未知的视频任务操作",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m9795a1170858",
+		"zh": "无法创建视频请求",
+		"en": "Could not create the video request",
+		"source": "无法创建视频请求",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7f6e5a07b733",
+		"zh": "无法读取视频服务响应；未重新提交",
+		"en": "Could not read the video service response. No resubmission was made",
+		"source": "无法读取视频服务响应；未重新提交",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m9960965ea2b9",
+		"zh": "视频服务响应过大",
+		"en": "Video service response is too large",
+		"source": "视频服务响应过大",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m62c920b9c416",
+		"zh": "视频服务返回无效 JSON；未重新提交",
+		"en": "Video service returned invalid JSON. No resubmission was made",
+		"source": "视频服务返回无效 JSON；未重新提交",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m96d58e1a85c7",
+		"zh": "服务未返回任务 ID，请核对服务记录；未重新提交",
+		"en": "The service returned no job ID. Check its records. No resubmission was made",
+		"source": "服务未返回任务 ID，请核对服务记录；未重新提交",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m9bb99a6f5c52",
+		"zh": "服务返回无效任务 ID，请核对服务记录",
+		"en": "The service returned an invalid job ID. Check its records",
+		"source": "服务返回无效任务 ID，请核对服务记录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "ma4724c97b9d3",
+		"zh": "视频产物已失效（HTTP 410）；可重新查询后下载，未重新生成。",
+		"en": "The video result expired (HTTP 410). Query again before downloading. Generation was not restarted.",
+		"source": "视频产物已失效（HTTP 410）；可重新查询后下载，未重新生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mb849e09fcf79",
+		"zh": "视频服务 HTTP {{value0}}；请检查地址、权限或额度。未重新发起生成。",
+		"en": "Video service HTTP {{value0}}. Check the URL, permissions, or quota. Generation was not restarted.",
+		"source": "视频服务 HTTP {code}；请检查地址、权限或额度。未重新发起生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "md69c8a510311",
+		"zh": "参考图快照不可用；未提交",
+		"en": "Reference image snapshot unavailable. No submission was made",
+		"source": "参考图快照不可用；未提交",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "md80668b7fc13",
+		"zh": "提交连接中断，服务端可能已接单；请核对服务记录，未自动重试",
+		"en": "The submission connection was interrupted. The server may have accepted the job. Check its records; no automatic retry was made",
+		"source": "提交连接中断，服务端可能已接单；请核对服务记录，未自动重试",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7c5378606570",
+		"zh": "不支持",
+		"en": "Unsupported",
+		"source": "不支持",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m4d8c1c5b4283",
+		"zh": "未知",
+		"en": "Unknown",
+		"source": "未知",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mfe0d0fe707e9",
+		"zh": "查询返回的任务 ID 不匹配，已暂停",
+		"en": "The query returned a different job ID. Queries were paused",
+		"source": "查询返回的任务 ID 不匹配，已暂停",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "me236a3a53e83",
+		"zh": "响应缺少状态，已暂停查询",
+		"en": "Response has no status. Queries were paused",
+		"source": "响应缺少状态，已暂停查询",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mda254c5aaf6d",
+		"zh": "远端任务已失败、取消或过期；未重新生成。",
+		"en": "The remote job failed, was cancelled, or expired. Generation was not restarted.",
+		"source": "远端任务已失败、取消或过期；未重新生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m76f3c86501bd",
+		"zh": "服务返回未识别状态，已保留任务并暂停查询。",
+		"en": "The service returned an unknown status. The job was retained and queries were paused.",
+		"source": "服务返回未识别状态，已保留任务并暂停查询。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m2809decb44b8",
+		"zh": "缺少远端 ID",
+		"en": "Missing remote ID",
+		"source": "缺少远端 ID",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m7f62ef09a987",
+		"zh": "已停止等待，服务端可能仍在生成并计费。",
+		"en": "Stopped waiting. The server may still be generating and charging.",
+		"source": "已停止等待，服务端可能仍在生成并计费。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "md8cc9936cc7c",
+		"zh": "下载已暂停，可重新下载；未重新生成。",
+		"en": "Download paused. You can download again. Generation was not restarted.",
+		"source": "下载已暂停，可重新下载；未重新生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m41033dea6202",
+		"zh": "本次查询等待已到上限，可继续查询；服务端可能仍在生成。",
+		"en": "This query reached its wait limit. You can continue querying; the server may still be generating.",
+		"source": "本次查询等待已到上限，可继续查询；服务端可能仍在生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m428f210506dd",
+		"zh": "已暂停查询，服务端可能仍在生成。",
+		"en": "Queries paused. The server may still be generating.",
+		"source": "已暂停查询，服务端可能仍在生成。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mb0e8a5b11c5d",
+		"zh": "服务要求稍后再查询，已暂停本地等待；可稍后继续查询此任务。",
+		"en": "The service requested a later query. Local waiting was paused; continue querying this job later.",
+		"source": "服务要求稍后再查询，已暂停本地等待；可稍后继续查询此任务。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m91a37e835c3c",
+		"zh": "服务暂不可用，正在退避查询；未重新提交。",
+		"en": "Service temporarily unavailable. Retrying queries with backoff; no resubmission was made.",
+		"source": "服务暂不可用，正在退避查询；未重新提交。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m601dbe3a2236",
+		"zh": "查询连接中断，稍后继续；未重新提交。",
+		"en": "Query connection interrupted. Will continue later; no resubmission was made.",
+		"source": "查询连接中断，稍后继续；未重新提交。",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mede9a1e9973d",
+		"zh": "下载连接失败，可重新下载此任务",
+		"en": "Download connection failed. You can download this job again",
+		"source": "下载连接失败，可重新下载此任务",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m173707f21f4b",
+		"zh": "视频超过 256 MB 下载上限",
+		"en": "Video exceeds the 256 MB download limit",
+		"source": "视频超过 256 MB 下载上限",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m0d784f497a4a",
+		"zh": "无法创建视频资产目录",
+		"en": "Could not create the video assets directory",
+		"source": "无法创建视频资产目录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m628c00bf4850",
+		"zh": "无法创建视频文件",
+		"en": "Could not create the video file",
+		"source": "无法创建视频文件",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m64a74d1373a0",
+		"zh": "下载中断，可重新下载此任务",
+		"en": "Download interrupted. You can download this job again",
+		"source": "下载中断，可重新下载此任务",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m3f1f4d405b17",
+		"zh": "无法写入视频，请检查磁盘空间",
+		"en": "Could not write the video. Check disk space",
+		"source": "无法写入视频，请检查磁盘空间",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mefcd6769d0cd",
+		"zh": "无法保存视频",
+		"en": "Could not save the video",
+		"source": "无法保存视频",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m9517e63aa538",
+		"zh": "无法完成视频保存",
+		"en": "Could not finish saving the video",
+		"source": "无法完成视频保存",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mcdfbca61d2ba",
+		"zh": "视频尚未保存完成",
+		"en": "Video has not finished saving",
+		"source": "视频尚未保存完成",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m43a687b89bb4",
+		"zh": "视频文件不存在，可检查作品目录",
+		"en": "Video file does not exist. Check the works directory",
+		"source": "视频文件不存在，可检查作品目录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m4f1dcd9b4de5",
+		"zh": "无法打开视频所在目录",
+		"en": "Could not open the video's folder",
+		"source": "无法打开视频所在目录",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "mab5c34012dbc",
+		"zh": "MP4 视频",
+		"en": "MP4 video",
+		"source": "MP4 视频",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m34421cbcbd00",
+		"zh": "无法另存视频",
+		"en": "Could not save a copy of the video",
+		"source": "无法另存视频",
+		"files": [
+			"video_generation.rs"
+		]
+	},
+	{
+		"code": "m67cb2469ba3a",
+		"zh": "浏览器工具凭据已失效，请重新连接聊天",
+		"en": "Browser tool credentials expired. Reconnect the chat",
+		"source": "浏览器工具凭据已失效，请重新连接聊天",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m70b5cbb90ea0",
+		"zh": "无效聊天标识",
+		"en": "Invalid chat ID",
+		"source": "无效聊天标识",
+		"files": [
+			"browser\\agent.rs",
+			"browser\\lifecycle.rs",
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m34b3f4aca9f6",
+		"zh": "聊天已归档或删除",
+		"en": "Chat was archived or deleted",
+		"source": "聊天已归档或删除",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "me144e7d71ae9",
+		"zh": "浏览器实例已关闭或工具凭据已失效，请重新连接聊天",
+		"en": "Browser instance closed or tool credentials expired. Reconnect the chat",
+		"source": "浏览器实例已关闭或工具凭据已失效，请重新连接聊天",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "meff4a8b106f8",
+		"zh": "浏览器工具任务异常结束",
+		"en": "Browser tool task ended unexpectedly",
+		"source": "浏览器工具任务异常结束",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m5c35b7fc42d4",
+		"zh": "操作标识无效或已达上限",
+		"en": "Invalid operation ID or operation limit reached",
+		"source": "操作标识无效或已达上限",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m66f6a38eef2e",
+		"zh": "操作标识已使用，未重复执行",
+		"en": "Operation ID was already used. The action was not repeated",
+		"source": "操作标识已使用，未重复执行",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "mf1a629f0934a",
+		"zh": "浏览器操作已取消",
+		"en": "Browser action cancelled",
+		"source": "浏览器操作已取消",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m9d872b505d5b",
+		"zh": "浏览器实例已变化，未执行旧操作",
+		"en": "Browser instance changed. The old action was not executed",
+		"source": "浏览器实例已变化，未执行旧操作",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "md88513af9976",
+		"zh": "浏览器已关闭，请使用 open 打开网页，开始新的浏览任务",
+		"en": "Browser is closed. Use open to open a page and start a new browser task",
+		"source": "浏览器已关闭，请使用 open 打开网页，开始新的浏览任务",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m8c5613ed1855",
+		"zh": "浏览器已关闭，未执行关闭前的旧操作，请重新读取状态后打开网页",
+		"en": "Browser is closed. The action from before closing was not executed. Refresh status before opening a page",
+		"source": "浏览器已关闭，未执行关闭前的旧操作，请重新读取状态后打开网页",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "mac6c2113e3ee",
+		"zh": "请先打开网页，再读取或操作页面",
+		"en": "Open a page before reading or interacting with it",
+		"source": "请先打开网页，再读取或操作页面",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m12da3487861d",
+		"zh": "缺少浏览器控制权版本",
+		"en": "Missing browser control version",
+		"source": "缺少浏览器控制权版本",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "me512cf016f96",
+		"zh": "超时",
+		"en": "Timed out",
+		"source": "超时",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "m294cf3ab2d1c",
+		"zh": "浏览器控制权已变化，请核对页面",
+		"en": "Browser control changed. Check the page",
+		"source": "浏览器控制权已变化，请核对页面",
+		"files": [
+			"browser\\agent.rs"
+		]
+	},
+	{
+		"code": "me66c1e75238b",
+		"zh": "浏览器操作任务异常结束",
+		"en": "Browser operation task ended unexpectedly",
+		"source": "浏览器操作任务异常结束",
+		"files": [
+			"browser\\bridge.rs"
+		]
+	},
+	{
+		"code": "m63c9570613f3",
+		"zh": "当前无法刷新网页，请稍后重试",
+		"en": "Cannot reload the page right now. Try again later",
+		"source": "当前无法刷新网页，请稍后重试",
+		"files": [
+			"browser\\bridge.rs"
+		]
+	},
+	{
+		"code": "m3a562282fb17",
+		"zh": "无法确认浏览器输入已送达，请重新连接",
+		"en": "Could not confirm delivery of browser input. Reconnect",
+		"source": "无法确认浏览器输入已送达，请重新连接",
+		"files": [
+			"browser\\bridge.rs"
+		]
+	},
+	{
+		"code": "m6b7e7757da07",
+		"zh": "浏览器画面连接已断开",
+		"en": "Browser view connection disconnected",
+		"source": "浏览器画面连接已断开",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "m0d62cc4a7be8",
+		"zh": "浏览器未确认画面请求",
+		"en": "Browser did not acknowledge the view request",
+		"source": "浏览器未确认画面请求",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "m70108b5d9f6a",
+		"zh": "浏览器画面确认超时",
+		"en": "Browser view acknowledgement timed out",
+		"source": "浏览器画面确认超时",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "m564633cf6481",
+		"zh": "浏览器画面地址不可用",
+		"en": "Browser view URL unavailable",
+		"source": "浏览器画面地址不可用",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "m3e4512d27ade",
+		"zh": "浏览器画面连接超时",
+		"en": "Browser view connection timed out",
+		"source": "浏览器画面连接超时",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "m45215644935a",
+		"zh": "无法连接浏览器画面",
+		"en": "Could not connect to the browser view",
+		"source": "无法连接浏览器画面",
+		"files": [
+			"browser\\frames.rs"
+		]
+	},
+	{
+		"code": "md2b5ed1065ab",
+		"zh": "无法绑定浏览器页面",
+		"en": "Could not bind the browser page",
+		"source": "无法绑定浏览器页面",
+		"files": [
+			"browser\\frames.rs",
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m0e87e852bb5c",
+		"zh": "浏览器输入连接已断开",
+		"en": "Browser input connection disconnected",
+		"source": "浏览器输入连接已断开",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "ma213208d2541",
+		"zh": "浏览器未确认输入，请重新连接",
+		"en": "Browser did not acknowledge input. Reconnect",
+		"source": "浏览器未确认输入，请重新连接",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "mdf059df4d06e",
+		"zh": "浏览器输入确认超时",
+		"en": "Browser input acknowledgement timed out",
+		"source": "浏览器输入确认超时",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m9335b2ded284",
+		"zh": "浏览器输入地址不可用",
+		"en": "Browser input URL unavailable",
+		"source": "浏览器输入地址不可用",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "med5221f5319a",
+		"zh": "浏览器输入连接超时",
+		"en": "Browser input connection timed out",
+		"source": "浏览器输入连接超时",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m68a1831116be",
+		"zh": "无法连接浏览器输入",
+		"en": "Could not connect to browser input",
+		"source": "无法连接浏览器输入",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m8dfa36fd6ce4",
+		"zh": "无效输入事件",
+		"en": "Invalid input event",
+		"source": "无效输入事件",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m33685f57da01",
+		"zh": "无效输入",
+		"en": "Invalid input",
+		"source": "无效输入",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m8812018a559a",
+		"zh": "无效网址",
+		"en": "Invalid URL",
+		"source": "无效网址",
+		"files": [
+			"browser\\input.rs",
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m34d8b0e7a353",
+		"zh": "只支持不含凭据的 http/https 网址",
+		"en": "Only HTTP/HTTPS URLs without credentials are supported",
+		"source": "只支持不含凭据的 http/https 网址",
+		"files": [
+			"browser\\input.rs",
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mdd42794ae1ab",
+		"zh": "当前标签页无法打开网页",
+		"en": "The current tab cannot open a page",
+		"source": "当前标签页无法打开网页",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "mbc74bb634dc9",
+		"zh": "网页跳转失败：{{value0}}",
+		"en": "Page navigation failed: {{value0}}",
+		"source": "网页跳转失败：{error}",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "mf681c1c60ca7",
+		"zh": "无效浏览历史方向",
+		"en": "Invalid history navigation direction",
+		"source": "无效浏览历史方向",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "mfb74cc98fe38",
+		"zh": "当前标签页没有浏览历史",
+		"en": "The current tab has no browsing history",
+		"source": "当前标签页没有浏览历史",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m21340c53dd25",
+		"zh": "没有可用的浏览历史",
+		"en": "No browsing history available",
+		"source": "没有可用的浏览历史",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m03dc36243f36",
+		"zh": "无效标签页标识",
+		"en": "Invalid tab ID",
+		"source": "无效标签页标识",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m168fc52de3bd",
+		"zh": "浏览器未返回新标签页",
+		"en": "Browser did not return a new tab",
+		"source": "浏览器未返回新标签页",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "md9d7678c5d60",
+		"zh": "浏览器未能关闭标签页",
+		"en": "Browser could not close the tab",
+		"source": "浏览器未能关闭标签页",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "m9950eaee820f",
+		"zh": "等待标签页关闭超时",
+		"en": "Timed out waiting for the tab to close",
+		"source": "等待标签页关闭超时",
+		"files": [
+			"browser\\input.rs"
+		]
+	},
+	{
+		"code": "md0c0b5fd44cf",
+		"zh": "无法读取浏览器专用目录",
+		"en": "Could not read the dedicated browser directory",
+		"source": "无法读取浏览器专用目录",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "m90f073501b9b",
+		"zh": "浏览器专用目录已被替换，未删除",
+		"en": "Dedicated browser directory was replaced. It was not deleted",
+		"source": "浏览器专用目录已被替换，未删除",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "ma9019cb7470e",
+		"zh": "无法读取此聊天的浏览器登录数据",
+		"en": "Could not read this chat's browser login data",
+		"source": "无法读取此聊天的浏览器登录数据",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "mba75d6527871",
+		"zh": "聊天浏览器目录已被替换，未删除",
+		"en": "Chat browser directory was replaced. It was not deleted",
+		"source": "聊天浏览器目录已被替换，未删除",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "mf644d30eee96",
+		"zh": "无法确认浏览器专用目录",
+		"en": "Could not verify the dedicated browser directory",
+		"source": "无法确认浏览器专用目录",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "m9d9ce894f60b",
+		"zh": "无法确认聊天浏览器目录",
+		"en": "Could not verify the chat browser directory",
+		"source": "无法确认聊天浏览器目录",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "me5a4cbb208f9",
+		"zh": "浏览器登录数据目录归属不匹配",
+		"en": "Browser login data directory ownership does not match",
+		"source": "浏览器登录数据目录归属不匹配",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "mc98c8fd21fa1",
+		"zh": "浏览器已关闭，但此聊天的登录数据删除失败，请重试",
+		"en": "Browser closed, but this chat's login data could not be deleted. Try again",
+		"source": "浏览器已关闭，但此聊天的登录数据删除失败，请重试",
+		"files": [
+			"browser\\lifecycle.rs"
+		]
+	},
+	{
+		"code": "m4d8b6e044b2b",
+		"zh": "无法创建浏览器运行目录",
+		"en": "Could not create the browser runtime directory",
+		"source": "无法创建浏览器运行目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mc606b614debe",
+		"zh": "无法创建浏览器 profile 目录",
+		"en": "Could not create the browser profile directory",
+		"source": "无法创建浏览器 profile 目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m68b38f4ea3d5",
+		"zh": "无法锁定浏览器数据目录",
+		"en": "Could not lock the browser data directory",
+		"source": "无法锁定浏览器数据目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mf7529b655086",
+		"zh": "此浏览器数据目录正由另一个 Skiff 实例使用",
+		"en": "This browser data directory is in use by another Skiff instance",
+		"source": "此浏览器数据目录正由另一个 Skiff 实例使用",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m80f8eb75463a",
+		"zh": "浏览器设置文件无效，请修复后重试",
+		"en": "Invalid browser settings file. Repair it and try again",
+		"source": "浏览器设置文件无效，请修复后重试",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m1a1111dccdcb",
+		"zh": "无法读取浏览器设置",
+		"en": "Could not read browser settings",
+		"source": "无法读取浏览器设置",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mc261a2914360",
+		"zh": "无法读取浏览器运行目录",
+		"en": "Could not read the browser runtime directory",
+		"source": "无法读取浏览器运行目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "ma15d57737822",
+		"zh": "无法启动本机浏览器桥接",
+		"en": "Could not start the local browser bridge",
+		"source": "无法启动本机浏览器桥接",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "me47710be004a",
+		"zh": "无法读取浏览器端口",
+		"en": "Could not read the browser port",
+		"source": "无法读取浏览器端口",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "med3451585046",
+		"zh": "浏览器托管服务首版仅支持 Windows",
+		"en": "Managed browser support is currently available only on Windows",
+		"source": "浏览器托管服务首版仅支持 Windows",
+		"files": [
+			"browser\\mod.rs",
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m8344981b5ca9",
+		"zh": "需要 agent-browser 0.41.2，其他版本需重新验证后启用",
+		"en": "agent-browser 0.41.2 is required. Other versions need verification before enabling",
+		"source": "需要 agent-browser 0.41.2，其他版本需重新验证后启用",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mcff7462d49e8",
+		"zh": "浏览器已就绪",
+		"en": "Browser is ready",
+		"source": "浏览器已就绪",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "md6fdf49697ec",
+		"zh": "未检测到 Chrome for Testing，请执行 agent-browser install 后重新检测",
+		"en": "Chrome for Testing was not detected. Run agent-browser install and check again",
+		"source": "未检测到 Chrome for Testing，请执行 agent-browser install 后重新检测",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m7516ca714ac6",
+		"zh": "请先关闭所有托管浏览器再修改 CLI 路径",
+		"en": "Close all managed browsers before changing the CLI path",
+		"source": "请先关闭所有托管浏览器再修改 CLI 路径",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "maf5aba8e47bc",
+		"zh": "AI 浏览器尚未启用",
+		"en": "AI browser is not enabled",
+		"source": "AI 浏览器尚未启用",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "md85095909836",
+		"zh": "聊天已归档或删除，不能启动浏览器",
+		"en": "Chat was archived or deleted. Browser cannot start",
+		"source": "聊天已归档或删除，不能启动浏览器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m2433e58a01b1",
+		"zh": "浏览器操作已取消或能力已禁用",
+		"en": "Browser action was cancelled or the capability was disabled",
+		"source": "浏览器操作已取消或能力已禁用",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m6044fb4a320a",
+		"zh": "浏览器服务正在退出",
+		"en": "Browser service is shutting down",
+		"source": "浏览器服务正在退出",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "ma06de477d1f8",
+		"zh": "无法确定浏览器运行目录",
+		"en": "Could not determine the browser runtime directory",
+		"source": "无法确定浏览器运行目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m87c6d54b8758",
+		"zh": "无法读取浏览器进程标识",
+		"en": "Could not read the browser process identity",
+		"source": "无法读取浏览器进程标识",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m5bcc72d1fdb9",
+		"zh": "无效浏览器进程标识",
+		"en": "Invalid browser process identity",
+		"source": "无效浏览器进程标识",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m902cc5cef011",
+		"zh": "无法记录浏览器进程归属",
+		"en": "Could not record browser process ownership",
+		"source": "无法记录浏览器进程归属",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m0be61f8ebb76",
+		"zh": "浏览器未提供画面端口",
+		"en": "Browser did not provide a view port",
+		"source": "浏览器未提供画面端口",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m71f7d4268334",
+		"zh": "浏览器未提供运行地址",
+		"en": "Browser did not provide a runtime URL",
+		"source": "浏览器未提供运行地址",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "maaf466832691",
+		"zh": "浏览器启动失败，后台资源清理失败，请重试关闭",
+		"en": "Browser startup failed and background resources could not be cleaned up. Try closing it again",
+		"source": "浏览器启动失败，后台资源清理失败，请重试关闭",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m782394e2bf8f",
+		"zh": "无法创建浏览器实例目录",
+		"en": "Could not create the browser instance directory",
+		"source": "无法创建浏览器实例目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mf647d5cdc516",
+		"zh": "无法写入托管浏览器配置",
+		"en": "Could not write managed browser configuration",
+		"source": "无法写入托管浏览器配置",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m7a5e96da0e1b",
+		"zh": "聊天没有运行中的浏览器",
+		"en": "This chat has no running browser",
+		"source": "聊天没有运行中的浏览器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mf8724d80b6a8",
+		"zh": "浏览器实例已变更，请刷新状态",
+		"en": "Browser instance changed. Refresh its status",
+		"source": "浏览器实例已变更，请刷新状态",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m81cd6c79925b",
+		"zh": "浏览器未连接，请重新打开",
+		"en": "Browser is disconnected. Open it again",
+		"source": "浏览器未连接，请重新打开",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mf8c207c2cc08",
+		"zh": "浏览器尚未启动完成",
+		"en": "Browser has not finished starting",
+		"source": "浏览器尚未启动完成",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mfd17ce453b7d",
+		"zh": "浏览器已关闭，无法调整画面",
+		"en": "Browser is closed. The view cannot be resized",
+		"source": "浏览器已关闭，无法调整画面",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m4d76a24fcb8d",
+		"zh": "无效操作标识",
+		"en": "Invalid operation ID",
+		"source": "无效操作标识",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m31b4b55620ad",
+		"zh": "交还后请先读取新的 snapshot，再继续操作页面",
+		"en": "After returning control, read a new snapshot before interacting with the page",
+		"source": "交还后请先读取新的 snapshot，再继续操作页面",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m33836ea1d29b",
+		"zh": "浏览器操作已取消，未执行",
+		"en": "Browser action cancelled and was not executed",
+		"source": "浏览器操作已取消，未执行",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mf90d1c56b3c7",
+		"zh": "浏览器等待队列已满",
+		"en": "Browser wait queue is full",
+		"source": "浏览器等待队列已满",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "me588e9203e23",
+		"zh": "本实例操作数量达到上限，请重新打开浏览器",
+		"en": "This instance reached its operation limit. Open the browser again",
+		"source": "本实例操作数量达到上限，请重新打开浏览器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mdf94609ce065",
+		"zh": "操作标识已使用，禁止自动重复执行",
+		"en": "Operation ID was already used. Automatic repetition is prohibited",
+		"source": "操作标识已使用，禁止自动重复执行",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mfe05c65d271c",
+		"zh": "浏览器运行地址不可用",
+		"en": "Browser runtime URL unavailable",
+		"source": "浏览器运行地址不可用",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mb5ce61786416",
+		"zh": "浏览器连接已断开，请关闭后重开",
+		"en": "Browser connection lost. Close and reopen it",
+		"source": "浏览器连接已断开，请关闭后重开",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m212c2073f799",
+		"zh": "浏览器操作已中止；已发出的动作可能发生，请核对页面",
+		"en": "Browser action was interrupted. Already-issued actions may have occurred; check the page",
+		"source": "浏览器操作已中止；已发出的动作可能发生，请核对页面",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m364a2550cdd9",
+		"zh": "无法读取浏览器截图",
+		"en": "Could not read the browser screenshot",
+		"source": "无法读取浏览器截图",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m762a42664ddf",
+		"zh": "截图格式无效或超过 6 MiB 限制",
+		"en": "Screenshot format is invalid or exceeds 6 MiB",
+		"source": "截图格式无效或超过 6 MiB 限制",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mb116a1db8eaf",
+		"zh": "操作已结束或控制权已变化",
+		"en": "Operation ended or control changed",
+		"source": "操作已结束或控制权已变化",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m825b6f949e00",
+		"zh": "浏览器当前状态不允许此操作",
+		"en": "This action is not allowed in the current browser state",
+		"source": "浏览器当前状态不允许此操作",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m09a32b6c4702",
+		"zh": "控制权请求已被更新的操作替代",
+		"en": "A newer operation superseded this control request",
+		"source": "控制权请求已被更新的操作替代",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m4b3a919b68dc",
+		"zh": "无法确认浏览器在途操作已结束，请关闭后重开",
+		"en": "Could not confirm completion of in-flight browser actions. Close and reopen it",
+		"source": "无法确认浏览器在途操作已结束，请关闭后重开",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "ma3bc941c0e33",
+		"zh": "控制权请求已失效",
+		"en": "Control request expired",
+		"source": "控制权请求已失效",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m7efc0d1d2cb9",
+		"zh": "请先接管浏览器再管理标签页",
+		"en": "Take over the browser before managing tabs",
+		"source": "请先接管浏览器再管理标签页",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m0ffd774c2874",
+		"zh": "浏览器标签或控制权已改变，请重试",
+		"en": "Browser tab or control changed. Try again",
+		"source": "浏览器标签或控制权已改变，请重试",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m52eec8c62dc4",
+		"zh": "网址过长",
+		"en": "URL is too long",
+		"source": "网址过长",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mb8cbb35c0952",
+		"zh": "浏览器运行目录归属不匹配",
+		"en": "Browser runtime directory ownership does not match",
+		"source": "浏览器运行目录归属不匹配",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "ma200034c751e",
+		"zh": "浏览器运行目录已被替换，未清理",
+		"en": "Browser runtime directory was replaced. It was not cleaned up",
+		"source": "浏览器运行目录已被替换，未清理",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m780a100966ad",
+		"zh": "浏览器已关闭，但运行文件清理失败",
+		"en": "Browser closed, but runtime files could not be cleaned up",
+		"source": "浏览器已关闭，但运行文件清理失败",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mc5fe3d19e220",
+		"zh": "部分浏览器资源清理失败",
+		"en": "Some browser resources could not be cleaned up",
+		"source": "部分浏览器资源清理失败",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m2f07a572182c",
+		"zh": "无效的浏览器画面尺寸",
+		"en": "Invalid browser view dimensions",
+		"source": "无效的浏览器画面尺寸",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m03243e620296",
+		"zh": "无效的浏览器画面缩放",
+		"en": "Invalid browser view scale",
+		"source": "无效的浏览器画面缩放",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m3f18c1c49a72",
+		"zh": "浏览器控制权已变化，操作未执行",
+		"en": "Browser control changed. The action was not executed",
+		"source": "浏览器控制权已变化，操作未执行",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m6fa981e4a41b",
+		"zh": "浏览器已退出，请重新打开",
+		"en": "Browser exited. Open it again",
+		"source": "浏览器已退出，请重新打开",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m0a8820824aee",
+		"zh": "浏览器参数过长或包含无效字符",
+		"en": "Browser arguments are too long or contain invalid characters",
+		"source": "浏览器参数过长或包含无效字符",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mb95a52603b30",
+		"zh": "无效页面元素选择器",
+		"en": "Invalid page element selector",
+		"source": "无效页面元素选择器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mab5c39c76864",
+		"zh": "无效按键",
+		"en": "Invalid key",
+		"source": "无效按键",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m9de95a34d05f",
+		"zh": "无效滚动参数",
+		"en": "Invalid scroll arguments",
+		"source": "无效滚动参数",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mfcde5216cf0e",
+		"zh": "单次等待不能超过 10 秒",
+		"en": "A single wait cannot exceed 10 seconds",
+		"source": "单次等待不能超过 10 秒",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "ma4b80409fa83",
+		"zh": "鼠标移动需要 x 坐标",
+		"en": "Mouse movement requires an x coordinate",
+		"source": "鼠标移动需要 x 坐标",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m8a4305124297",
+		"zh": "鼠标移动需要 y 坐标",
+		"en": "Mouse movement requires a y coordinate",
+		"source": "鼠标移动需要 y 坐标",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m1a3faf646b0f",
+		"zh": "鼠标坐标超出范围",
+		"en": "Mouse coordinates are out of range",
+		"source": "鼠标坐标超出范围",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mef61cbc3fa6e",
+		"zh": "移动事件数无效",
+		"en": "Invalid movement event count",
+		"source": "移动事件数无效",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m691ad4bb54ca",
+		"zh": "移动时长无效",
+		"en": "Invalid movement duration",
+		"source": "移动时长无效",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m2a3ab3bd1fae",
+		"zh": "无效鼠标按键",
+		"en": "Invalid mouse button",
+		"source": "无效鼠标按键",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "maa45a73fba56",
+		"zh": "无效鼠标操作",
+		"en": "Invalid mouse action",
+		"source": "无效鼠标操作",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "me5b0c1fc2f5e",
+		"zh": "读取属性需要选择器",
+		"en": "Reading an attribute requires a selector",
+		"source": "读取属性需要选择器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m1c4a60aeccf8",
+		"zh": "读取属性需要属性名",
+		"en": "Reading an attribute requires an attribute name",
+		"source": "读取属性需要属性名",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mdc4960c0cba3",
+		"zh": "该读取类型需要选择器",
+		"en": "This read operation requires a selector",
+		"source": "该读取类型需要选择器",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "mcf41ec776290",
+		"zh": "无效读取类型",
+		"en": "Invalid read operation type",
+		"source": "无效读取类型",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m82096225910c",
+		"zh": "浏览器数据目录必须是绝对路径",
+		"en": "Browser data directory must be an absolute path",
+		"source": "浏览器数据目录必须是绝对路径",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m2168b8a9b7a6",
+		"zh": "无法获取浏览器数据目录",
+		"en": "Could not obtain the browser data directory",
+		"source": "无法获取浏览器数据目录",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "md3f23aea9584",
+		"zh": "浏览器设置文件无效",
+		"en": "Invalid browser settings file",
+		"source": "浏览器设置文件无效",
+		"files": [
+			"browser\\mod.rs"
+		]
+	},
+	{
+		"code": "m9dbf9a50e736",
+		"zh": "浏览器 CLI 路径必须是绝对路径",
+		"en": "Browser CLI path must be an absolute path",
+		"source": "浏览器 CLI 路径必须是绝对路径",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m69d22ee08182",
+		"zh": "未找到 agent-browser，请安装 0.41.2 并重新检测",
+		"en": "agent-browser was not found. Install 0.41.2 and check again",
+		"source": "未找到 agent-browser，请安装 0.41.2 并重新检测",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mf7df0fe80dc5",
+		"zh": "无效 CLI 路径",
+		"en": "Invalid CLI path",
+		"source": "无效 CLI 路径",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m440e55aad2b6",
+		"zh": "未找到 agent-browser 原生可执行文件，请检查安装路径",
+		"en": "Native agent-browser executable was not found. Check its installation path",
+		"source": "未找到 agent-browser 原生可执行文件，请检查安装路径",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m36d553d98634",
+		"zh": "请选择 agent-browser 原生 exe 或 npm 启动器",
+		"en": "Select the native agent-browser executable or npm launcher",
+		"source": "请选择 agent-browser 原生 exe 或 npm 启动器",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m84f37e12097c",
+		"zh": "无法访问浏览器 CLI",
+		"en": "Could not access the browser CLI",
+		"source": "无法访问浏览器 CLI",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "md8805d4193ab",
+		"zh": "读取浏览器输出失败",
+		"en": "Could not read browser output",
+		"source": "读取浏览器输出失败",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mc004e10b9bf3",
+		"zh": "浏览器输出超过 4 MiB 限制",
+		"en": "Browser output exceeds 4 MiB",
+		"source": "浏览器输出超过 4 MiB 限制",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "md88fb4314b59",
+		"zh": "无法启动浏览器 CLI，请检查可执行文件和权限",
+		"en": "Could not start the browser CLI. Check its executable and permissions",
+		"source": "无法启动浏览器 CLI，请检查可执行文件和权限",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mf9214330d308",
+		"zh": "缺少浏览器输出",
+		"en": "Missing browser output",
+		"source": "缺少浏览器输出",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mb80a95c97c8c",
+		"zh": "缺少浏览器错误输出",
+		"en": "Missing browser error output",
+		"source": "缺少浏览器错误输出",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m96b1e627ab3f",
+		"zh": "缺少浏览器命令输入",
+		"en": "Missing browser command input",
+		"source": "缺少浏览器命令输入",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m793193465796",
+		"zh": "无法传入浏览器命令",
+		"en": "Could not send the browser command",
+		"source": "无法传入浏览器命令",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m73f65b661541",
+		"zh": "等待浏览器 CLI 失败",
+		"en": "Failed waiting for the browser CLI",
+		"source": "等待浏览器 CLI 失败",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mf18a92956ab6",
+		"zh": "浏览器 CLI 执行失败，请检查版本和浏览器安装",
+		"en": "Browser CLI failed. Check its version and browser installation",
+		"source": "浏览器 CLI 执行失败，请检查版本和浏览器安装",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mc4337e82b97c",
+		"zh": "浏览器命令超时，底层操作状态待核对",
+		"en": "Browser command timed out. Check the outcome of the underlying action",
+		"source": "浏览器命令超时，底层操作状态待核对",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m769aa43a2203",
+		"zh": "浏览器返回了无效 JSON",
+		"en": "Browser returned invalid JSON",
+		"source": "浏览器返回了无效 JSON",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "meeccb5fce84c",
+		"zh": "浏览器返回了无效批次结果",
+		"en": "Browser returned an invalid batch result",
+		"source": "浏览器返回了无效批次结果",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mb0d9eee3465f",
+		"zh": "浏览器未返回操作终态",
+		"en": "Browser returned no final operation state",
+		"source": "浏览器未返回操作终态",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m691be4da88d7",
+		"zh": "浏览器操作失败",
+		"en": "Browser action failed",
+		"source": "浏览器操作失败",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m1c33f8ddf565",
+		"zh": "浏览器启动失败",
+		"en": "Browser failed to start",
+		"source": "浏览器启动失败",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "md0e558880c2f",
+		"zh": "浏览器后台进程已退出或不可访问",
+		"en": "Browser background process exited or is inaccessible",
+		"source": "浏览器后台进程已退出或不可访问",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mc4c123222d96",
+		"zh": "浏览器进程身份不匹配，未结束该进程",
+		"en": "Browser process identity does not match. The process was not terminated",
+		"source": "浏览器进程身份不匹配，未结束该进程",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m6637b6aa7473",
+		"zh": "无法回收浏览器后台进程",
+		"en": "Could not reclaim the browser background process",
+		"source": "无法回收浏览器后台进程",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m0ab938b033ab",
+		"zh": "浏览器后台进程未退出",
+		"en": "Browser background process did not exit",
+		"source": "浏览器后台进程未退出",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "m4b07829777cc",
+		"zh": "当前平台尚未验证进程回收",
+		"en": "Process cleanup has not been verified on this platform",
+		"source": "当前平台尚未验证进程回收",
+		"files": [
+			"browser\\runtime.rs"
+		]
+	},
+	{
+		"code": "mf46581be42e5",
+		"zh": "无法检查模型配置",
+		"en": "Could not inspect model configuration",
+		"source": "无法检查模型配置",
+		"files": [
+			"provider_config\\provider_models.rs"
+		]
+	},
+	{
+		"code": "m448e13ada447",
+		"zh": "供应商 {{value0}} 的模型 {{value1}} 存在配置冲突；原配置已保留，请先统一旧模型配置",
+		"en": "Model {{value1}} of provider {{value0}} has conflicting settings. The original configuration was retained. Reconcile the old model settings first",
+		"source": "供应商 {relay} 的模型 {} 存在配置冲突；原配置已保留，请先统一旧模型配置",
+		"files": [
+			"provider_config\\provider_models.rs"
+		]
+	},
+	{
+		"code": "meac878d6cbe8",
+		"zh": "旧线路 {{value0}} 的供应商不存在，原配置已保留",
+		"en": "Provider for legacy route {{value0}} does not exist. The original configuration was retained",
+		"source": "旧线路 {} 的供应商不存在，原配置已保留",
+		"files": [
+			"provider_config\\provider_models.rs"
+		]
+	},
+	{
+		"code": "m2c553962448a",
+		"zh": "MP4 box 不完整",
+		"en": "Incomplete MP4 box",
+		"source": "MP4 box 不完整",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m87084a474c04",
+		"zh": "MP4 box 无效",
+		"en": "Invalid MP4 box",
+		"source": "MP4 box 无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m097789eaf91d",
+		"zh": "MP4 box 过大",
+		"en": "MP4 box is too large",
+		"source": "MP4 box 过大",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mbb852f5d2aac",
+		"zh": "MP4 box 大小无效",
+		"en": "Invalid MP4 box size",
+		"source": "MP4 box 大小无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mcd61d17c72bd",
+		"zh": "MP4 缺少必要元数据",
+		"en": "MP4 is missing required metadata",
+		"source": "MP4 缺少必要元数据",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m5f1547f559ef",
+		"zh": "MP4 轨道版本不支持",
+		"en": "Unsupported MP4 track version",
+		"source": "MP4 轨道版本不支持",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m8d0d0052bfd3",
+		"zh": "MP4 缺少宽度",
+		"en": "MP4 has no width",
+		"source": "MP4 缺少宽度",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m3dfe33da4e51",
+		"zh": "MP4 缺少高度",
+		"en": "MP4 has no height",
+		"source": "MP4 缺少高度",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mf7aee4382d09",
+		"zh": "MP4 时长无效",
+		"en": "Invalid MP4 duration",
+		"source": "MP4 时长无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m107c6a55584b",
+		"zh": "MP4 尺寸或时长无效",
+		"en": "Invalid MP4 dimensions or duration",
+		"source": "MP4 尺寸或时长无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "me38b5a8ffd4b",
+		"zh": "MP4 帧时间表无效",
+		"en": "Invalid MP4 frame timing table",
+		"source": "MP4 帧时间表无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m87063cddea3a",
+		"zh": "MP4 帧时间表过大或不完整",
+		"en": "MP4 frame timing table is too large or incomplete",
+		"source": "MP4 帧时间表过大或不完整",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m3e7fb96929f7",
+		"zh": "MP4 没有可预览的视频轨道",
+		"en": "MP4 has no previewable video track",
+		"source": "MP4 没有可预览的视频轨道",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mf2866b7cfdfa",
+		"zh": "无法读取视频元数据",
+		"en": "Could not read video metadata",
+		"source": "无法读取视频元数据",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mfdbd64f547b1",
+		"zh": "无法读取视频大小",
+		"en": "Could not read video size",
+		"source": "无法读取视频大小",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mbaf0ac740ed1",
+		"zh": "视频不是完整 MP4",
+		"en": "Video is not a complete MP4",
+		"source": "视频不是完整 MP4",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mf235d5665f69",
+		"zh": "视频文件被截断或格式无效",
+		"en": "Video file is truncated or invalid",
+		"source": "视频文件被截断或格式无效",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mca1b1319ffdb",
+		"zh": "MP4 元数据过大",
+		"en": "MP4 metadata is too large",
+		"source": "MP4 元数据过大",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mfe293da3e15c",
+		"zh": "MP4 元数据不完整",
+		"en": "MP4 metadata is incomplete",
+		"source": "MP4 元数据不完整",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m26b52ca04933",
+		"zh": "无法读取 MP4",
+		"en": "Could not read MP4",
+		"source": "无法读取 MP4",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "ma4ed745e8788",
+		"zh": "服务返回的文件不是有效 MP4",
+		"en": "The service returned an invalid MP4 file",
+		"source": "服务返回的文件不是有效 MP4",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "mf99e942cd8ba",
+		"zh": "MP4 缺少视频信息",
+		"en": "MP4 has no video information",
+		"source": "MP4 缺少视频信息",
+		"files": [
+			"video_generation\\media.rs"
+		]
+	},
+	{
+		"code": "m49166bd0ae4b",
+		"zh": "接口地址格式不正确",
+		"en": "Invalid endpoint URL",
+		"source": "接口地址格式不正确",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m7cb336136678",
+		"zh": "密钥无效",
+		"en": "Invalid API key",
+		"source": "密钥无效",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6533f7027df2",
+		"zh": "访问被拒绝",
+		"en": "Access denied",
+		"source": "访问被拒绝",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mce6db45445de",
+		"zh": "端点不支持模型列表接口",
+		"en": "This endpoint does not support listing models",
+		"source": "端点不支持模型列表接口",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m21467cb03033",
+		"zh": "请求过于频繁，请稍后重试",
+		"en": "Too many requests. Try again later",
+		"source": "请求过于频繁，请稍后重试",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m7d0c0307395e",
+		"zh": "端点请求失败",
+		"en": "Endpoint request failed",
+		"source": "端点请求失败",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mae5ead4d8907",
+		"zh": "连接超时",
+		"en": "Connection timed out",
+		"source": "连接超时",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m70e94cc42416",
+		"zh": "连接失败，请检查地址和网络",
+		"en": "Connection failed. Check the URL and network",
+		"source": "连接失败，请检查地址和网络",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m6d7ed19c15b7",
+		"zh": "测试请求标识无效",
+		"en": "Invalid test request ID",
+		"source": "测试请求标识无效",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mc84ad5a1d79a",
+		"zh": "无法停止测试",
+		"en": "Could not stop the test",
+		"source": "无法停止测试",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mfd2fae677861",
+		"zh": "无法初始化测试",
+		"en": "Could not initialize the test",
+		"source": "无法初始化测试",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mfe1c95c43e9e",
+		"zh": "测试已停止",
+		"en": "Test stopped",
+		"source": "测试已停止",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mff53145f6077",
+		"zh": "测试请求标识重复",
+		"en": "Duplicate test request ID",
+		"source": "测试请求标识重复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m917052b09a72",
+		"zh": "流式响应包含无效数据，未收到模型回复",
+		"en": "The stream contained invalid data; no model reply was received",
+		"source": "流式响应包含无效数据，未收到模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mf5f1b4f16d7c",
+		"zh": "流式响应返回错误对象，未收到模型回复",
+		"en": "The stream returned an error object; no model reply was received",
+		"source": "流式响应返回错误对象，未收到模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "mf5c2a278cba1",
+		"zh": "流式响应未包含数据事件，未收到模型回复",
+		"en": "The stream contained no data events; no model reply was received",
+		"source": "流式响应未包含数据事件，未收到模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m0bd146cc8e3d",
+		"zh": "接口返回了 HTML 网页，未收到模型回复；请检查 Base URL 是否包含 /v1 等接口前缀",
+		"en": "The endpoint returned an HTML page instead of a model reply. Check whether the Base URL needs an API prefix such as /v1",
+		"source": "接口返回了 HTML 网页，未收到模型回复；请检查 Base URL 是否包含 /v1 等接口前缀",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m14fdab116181",
+		"zh": "接口未返回有效 JSON，未收到模型回复",
+		"en": "The endpoint returned invalid JSON; no model reply was received",
+		"source": "接口未返回有效 JSON，未收到模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m64985548e7da",
+		"zh": "接口返回了错误对象，未收到有效模型回复",
+		"en": "The endpoint returned an error object instead of a valid model reply",
+		"source": "接口返回了错误对象，未收到有效模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m69cc466e847e",
+		"zh": "未收到有效的模型文本回复或结束状态；空内容、仅推理、拒绝及异常响应不算测试成功",
+		"en": "No valid model text or completion status was received. Empty, reasoning-only, refused, and invalid responses do not count as a successful test",
+		"source": "未收到有效的模型文本回复或结束状态；空内容、仅推理、拒绝及异常响应不算测试成功",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m3713376ad6da",
+		"zh": "[密钥已隐藏]",
+		"en": "[API key redacted]",
+		"source": "[密钥已隐藏]",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m5c28671dfcd7",
+		"zh": "测试响应过大，无法验证完整模型回复",
+		"en": "The test response is too large to validate the full model reply",
+		"source": "测试响应过大，无法验证完整模型回复",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m09570353611f",
+		"zh": "接口未返回有效 JSON，未收到标题",
+		"en": "The endpoint returned invalid JSON; no title was received",
+		"source": "接口未返回有效 JSON，未收到标题",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m536ba102a6cf",
+		"zh": "接口返回了错误对象，未收到标题",
+		"en": "The endpoint returned an error object; no title was received",
+		"source": "接口返回了错误对象，未收到标题",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m3ddf03f96035",
+		"zh": "未收到模型文本回复，无法生成标题",
+		"en": "No model text was received to generate a title",
+		"source": "未收到模型文本回复，无法生成标题",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "md8e13eb1d0b1",
+		"zh": "标题模型所属的供应商不存在或已停用",
+		"en": "The title model provider is missing or disabled",
+		"source": "标题模型所属的供应商不存在或已停用",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m2772f4b144e2",
+		"zh": "{{value0}} 未填写 API Key",
+		"en": "{{value0}} has no API key",
+		"source": "{} 未填写 API Key",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m84b1044f0bd3",
+		"zh": "响应体为空",
+		"en": "Empty response body",
+		"source": "响应体为空",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m9435f8043908",
+		"zh": "无法连接，请检查 Base URL 与网络",
+		"en": "Could not connect. Check the Base URL and network",
+		"source": "无法连接，请检查 Base URL 与网络",
+		"files": [
+			"provider_config.rs"
+		]
+	},
+	{
+		"code": "m126fbf59cf04",
+		"zh": "请求失败",
+		"en": "Request failed",
+		"source": "请求失败",
+		"files": [
+			"provider_config.rs"
+		]
+	}
+]

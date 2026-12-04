@@ -8,7 +8,9 @@ import "./components/ui.css";
 import App from "./App";
 import { syncNativeTheme } from "./theme";
 import { initTypography } from "./typography";
+import { initLanguage } from "./i18n/runtime";
 
+initLanguage();
 syncNativeTheme();
 initTypography();
 
