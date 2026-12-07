@@ -1,0 +1,2597 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Skiff · 文件模块原型</title>
+<!--
+	Skiff 文件模块的简化原型：单文件、无依赖，直接双击用浏览器打开。
+
+	视觉取自项目：src/tokens.css、src/index.css（workbench / file-tree / preview / diff /
+	sidebar-menu / git-*）、src/components/ui.css、code-reader.css、git-tree.css，
+	以及 src/workbench/codeReaderExtensions.ts 里的编辑器主题。
+
+	原型只有文件模块是完整的，其余是搭景：
+	- 左侧工具条：对话 / 文件 / 设置（只有「文件」有内容）
+	- 文件面板：项目下拉（4 个假项目）、文件 / 提交 / 提交历史
+	- 预览区：文件标签、代码与 Diff、右键菜单、代码阅读工具面板、状态栏
+	- 提交历史：主工作区切到 Git Tree（提交图 + 作者/日期 + 右侧详情），左面板放分支
+	- 标题栏右侧两个「原型控制」按钮：切换明暗主题、模拟关掉 Git
+
+	改版时优先动这几处：
+	1) 顶部 :root 的 token（颜色 / 间距 / 圆角 / 字号）
+	2) 「组件样式」各段（workbench / file-tree / preview / code / menu / git / notes）
+	3) 末尾 <script>：PROJECTS 是假数据，state + render* 是渲染与交互
+-->
+<style>
+
+/* ───────────── token：src/tokens.css 的子集（暗色默认 + 浅色覆盖） ───────────── */
+:root {
+	color-scheme: dark;
+	--bg: #101318;
+	--surface: #1b222d;
+	--subtle: #222c39;
+	--panel: #222c39;
+	--panel-2: #1b222d;
+	--sidebar: #141922;
+	--sidebar-border: #354154;
+	--border: #354154;
+	--boundary: #73859f;
+	--text: #edf2f9;
+	--secondary: #bdc9db;
+	--muted: #a5b4cb;
+	--accent: #91baff;
+	--action: #2458be;
+	--action-foreground: #ffffff;
+	--selected: #263e62;
+	--hover: #2b394b;
+	--selection: #3d568a;
+	--activity-bg: #0b0e13;
+	--activity-hover: #1d2632;
+	--settings-accent: #91baff;
+	--success: #79dda3;
+	--danger: #ff9ca5;
+	--warning: #f4cd76;
+	--git-modified: #91baff;
+	--diff-add: #9ee0b7;
+	--diff-remove: #ffb6b6;
+	--diff-add-bg: color-mix(in srgb, #79dda3 8%, transparent);
+	--diff-remove-bg: color-mix(in srgb, #ff9ca5 8%, transparent);
+	--syn-comment: #7f848e;
+	--syn-keyword: #c678dd;
+	--syn-string: #98c379;
+	--syn-number: #d19a66;
+	--syn-title: #61afef;
+	--syn-builtin: #e6c07b;
+	--syn-attr: #d19a66;
+	--syn-meta: #61afef;
+	--scrollbar-thumb: rgba(255, 255, 255, .12);
+	--scrollbar-thumb-hover: rgba(255, 255, 255, .22);
+	--shadow: 0 4px 12px rgba(0, 0, 0, .3);
+	--shadow-xs: 0 1px 2px rgba(0, 0, 0, .3);
+	--shadow-elevation-3: 0 8px 20px rgba(0, 0, 0, .35);
+
+	--space-0-5: 2px;
+	--space-1: 4px;
+	--space-1-5: 6px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-16: 64px;
+
+	--radius-xs: 2px;
+	--radius-sm: 2px;
+	--radius-base: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 12px;
+	--radius-2xl: 16px;
+	--radius-full: 999px;
+
+	--font-family-base: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+	--font-family-mono: "Cascadia Code", "Consolas", "Menlo", monospace;
+	--font-size-xs: 11px;
+	--font-size-sm: 12px;
+	--font-size-base: 13px;
+	--font-size-md: 14px;
+	--font-size-lg: 16px;
+
+	--font-weight-regular: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--line-height-base: 1.4;
+	--line-height-relaxed: 1.6;
+
+	--control-compact: 28px;
+	--control-regular: 32px;
+	--activity-width: 48px;
+	--activity-button-size: 36px;
+	--activity-radius: 10px;
+
+	--transition-fast: 150ms;
+	--workspace-backdrop: var(--bg);
+	--sidebar-backdrop: var(--sidebar);
+	--app-backdrop: var(--activity-bg);
+	--code-line-height: 22px;
+}
+
+[data-theme="light"] {
+	color-scheme: light;
+	--bg: #ffffff;
+	--surface: #ffffff;
+	--subtle: #edf1f6;
+	--panel: #edf1f6;
+	--panel-2: #ffffff;
+	--sidebar: #fafaf9;
+	--sidebar-border: #e5e2de;
+	--border: #d5dce6;
+	--boundary: #758399;
+	--text: #192333;
+	--secondary: #48566b;
+	--muted: #4c5a6e;
+	--accent: #2458be;
+	--action: #2458be;
+	--selected: #e9f1fc;
+	--hover: #e9ecf1;
+	--selection: #c9d8ff;
+	--activity-bg: #edecea;
+	--activity-hover: #e3e1dd;
+	--settings-accent: #2458be;
+	--success: #176a3d;
+	--danger: #b52b37;
+	--warning: #805600;
+	--git-modified: #2458be;
+	--diff-add: #176a3d;
+	--diff-remove: #b52b37;
+	--diff-add-bg: color-mix(in srgb, #176a3d 8%, transparent);
+	--diff-remove-bg: color-mix(in srgb, #b52b37 8%, transparent);
+	--syn-comment: #646d77;
+	--syn-keyword: #a626a4;
+	--syn-string: #507a37;
+	--syn-number: #916100;
+	--syn-title: #2b58c4;
+	--syn-builtin: #936000;
+	--syn-attr: #916100;
+	--syn-meta: #2b58c4;
+	--scrollbar-thumb: rgba(16, 25, 40, .08);
+	--scrollbar-thumb-hover: rgba(16, 25, 40, .18);
+	--shadow: 0 2px 8px rgba(0, 0, 0, .08);
+	--shadow-xs: 0 1px 2px rgba(0, 0, 0, .08);
+	--shadow-elevation-3: 0 8px 20px rgba(0, 0, 0, .1);
+}
+
+/* ───────────── reset ───────────── */
+* { box-sizing: border-box; }
+/* 组件类里的 display 会盖掉 [hidden]，这里统一兜底 */
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+	background: var(--workspace-backdrop);
+	color: var(--text);
+	font-family: var(--font-family-base);
+	font-size: var(--font-size-md);
+	line-height: var(--line-height-relaxed);
+	-webkit-font-smoothing: antialiased;
+}
+button { cursor: pointer; color: inherit; }
+button:disabled { cursor: default; }
+button, input, select { font: inherit; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: var(--space-1); }
+::selection { background: var(--selection); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 1px solid transparent; border-radius: var(--radius-full); background-color: var(--scrollbar-thumb); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+
+/* ───────────── 应用骨架 ───────────── */
+.app { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.app-body { display: flex; flex: 1; min-height: 0; background: var(--app-backdrop); }
+.workbench-shell {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	margin: 0 1px 1px 0;
+	overflow: hidden;
+	border: 1px solid var(--sidebar-border);
+	border-radius: var(--radius-xl);
+	background: var(--workspace-backdrop);
+}
+.workspace { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; background: var(--workspace-backdrop); }
+
+.titlebar { flex: 0 0 40px; height: 40px; display: flex; align-items: stretch; background: var(--app-backdrop); }
+.titlebar-mark { display: flex; flex: 0 0 var(--activity-width); align-items: center; justify-content: center; }
+.titlebar-mark svg { width: 26px; height: 26px; display: block; border-radius: 6px; }
+.titlebar-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); color: var(--secondary); }
+.titlebar-title span { color: var(--muted); font-size: var(--font-size-xs); }
+.titlebar-spacer { flex: 1; min-width: 0; }
+.titlebar-toggles { display: flex; align-items: center; gap: var(--space-1); padding-right: var(--space-2); }
+.titlebar-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1-5);
+	height: 26px;
+	padding: 0 var(--space-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--secondary);
+	font-size: var(--font-size-xs);
+}
+.titlebar-toggle:hover { background: var(--hover); color: var(--text); }
+.titlebar-toggle svg { flex: none; }
+.titlebar-controls { display: flex; }
+.titlebar-btn { width: 46px; border: 0; background: transparent; color: var(--secondary); display: grid; place-items: center; }
+.titlebar-btn:hover { background: var(--hover); color: var(--text); }
+.titlebar-close:hover { background: #b52b37; color: #ffffff; }
+
+/* 左侧工具条 */
+.activity-bar {
+	position: relative;
+	z-index: 5;
+	width: var(--activity-width);
+	flex: 0 0 var(--activity-width);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-1-5);
+	padding: var(--space-2) 0;
+	background: var(--app-backdrop);
+}
+.activity-button {
+	position: relative;
+	width: var(--activity-button-size);
+	height: var(--activity-button-size);
+	display: grid;
+	place-items: center;
+	border: 0;
+	border-radius: var(--activity-radius);
+	background: transparent;
+	color: var(--secondary);
+	transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.activity-button:hover { background: var(--activity-hover); color: var(--text); }
+.activity-button[aria-pressed="true"] { background: color-mix(in srgb, var(--settings-accent) 14%, transparent); color: var(--settings-accent); }
+.activity-footer { margin-top: auto; display: flex; flex-direction: column; align-items: center; }
+
+/* ───────────── 文件面板 workbench ───────────── */
+.workbench-panel {
+	width: 280px;
+	flex: 0 0 280px;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--sidebar-backdrop);
+	border-right: 1px solid var(--sidebar-border);
+}
+.workbench-header { height: 44px; flex: 0 0 44px; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-bottom: 1px solid var(--sidebar-border); }
+.workbench-project-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1-5);
+	min-width: 0;
+	max-width: 100%;
+	height: var(--control-regular);
+	padding: 0 var(--space-1);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--text);
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight-medium);
+	transition: background-color var(--transition-fast);
+}
+.workbench-project-trigger:is(:hover, :focus-visible, [aria-expanded=true]) { background: var(--hover); }
+.workbench-project-badge {
+	display: grid;
+	place-items: center;
+	flex: 0 0 24px;
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--secondary);
+}
+.workbench-project-name { min-width: 0; overflow: hidden; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.workbench-project-trigger .caret { transform: rotate(90deg); color: var(--muted); flex: none; }
+.workbench-header-actions { display: flex; align-items: center; flex: none; margin-left: auto; }
+.workbench-tabs { height: 40px; flex: 0 0 40px; display: flex; align-items: stretch; gap: var(--space-3); padding: 0 var(--space-3); border-bottom: 1px solid var(--sidebar-border); }
+.workbench-tabs > button {
+	flex: none;
+	padding: 0;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--muted);
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+}
+.workbench-tabs > button:hover { color: var(--text); }
+.workbench-tabs > button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.workbench-section { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.workbench-empty { display: grid; place-items: center; align-content: center; gap: var(--space-2); min-height: 96px; padding: var(--space-6) var(--space-4); color: var(--muted); font-size: var(--font-size-sm); text-align: center; }
+.workbench-empty p { margin: 0; }
+
+.file-tree { min-height: 0; flex: 1; overflow: auto; padding: var(--space-1) 0 var(--space-4); }
+.file-tree-row {
+	width: 100%;
+	height: 28px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1-5);
+	padding-right: var(--space-2);
+	border: 0;
+	background: transparent;
+	color: var(--secondary);
+	font-size: var(--font-size-sm);
+	text-align: left;
+}
+.file-tree-row:hover, .file-tree-row:focus-visible { background: var(--hover); color: var(--text); }
+.file-tree-row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tree-row > svg, .file-type-icon { flex: none; }
+.file-tree-chevron { width: 14px; height: 16px; flex: 0 0 14px; display: grid; place-items: center; transition: transform var(--transition-fast); }
+.file-tree-chevron svg { width: 13px; height: 13px; }
+.file-tree-chevron.expanded { transform: rotate(90deg); }
+.file-tree-row[data-git-kind="modified"] { color: var(--git-modified); }
+.file-tree-row[data-git-kind="added"] { color: var(--success); }
+.file-tree-row[data-git-kind="untracked"], .file-tree-row[data-git-kind="deleted"] { color: var(--danger); }
+
+/* ───────────── 通用控件：src/components/ui.css 子集 ───────────── */
+.ui-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	height: var(--control-regular);
+	padding: 0 var(--space-3);
+	border: 1px solid var(--boundary);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text);
+	font-size: var(--font-size-base);
+	line-height: var(--line-height-base);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+	transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.ui-button[data-size="compact"] { height: var(--control-compact); padding-inline: var(--space-2); font-size: var(--font-size-sm); }
+.ui-button[data-variant="ghost"] { border-color: transparent; background: transparent; color: var(--secondary); }
+.ui-button[data-variant="ghost"]:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.ui-button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
+.ui-button-content { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 0; }
+.ui-button-content > svg { flex-shrink: 0; }
+.ui-input {
+	width: 100%;
+	height: var(--control-regular);
+	padding: 0 var(--space-2);
+	border: 1px solid var(--boundary);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text);
+	font-size: var(--font-size-base);
+}
+
+/* ───────────── 预览区 ───────────── */
+.project-preview { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; background: var(--bg); }
+.preview-header {
+	height: 42px;
+	flex: 0 0 42px;
+	display: flex;
+	align-items: stretch;
+	gap: var(--space-2);
+	padding: 0 var(--space-2);
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-2);
+}
+.preview-header > .ui-button { align-self: center; }
+.preview-header > .ui-button.back svg { transform: rotate(-90deg); }
+.preview-tabs { min-width: 0; flex: 1; display: flex; align-items: center; gap: var(--space-1); overflow-x: auto; padding: var(--space-1) 2px; scrollbar-width: thin; }
+.preview-tab {
+	min-width: 0;
+	max-width: 280px;
+	height: 30px;
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding-right: var(--space-1);
+	border: 1px solid transparent;
+	border-radius: var(--radius-lg);
+	color: var(--preview-tab-color, var(--secondary));
+}
+.preview-tab:hover { background: var(--hover); }
+.preview-tab.active { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--selected); color: var(--preview-tab-color, var(--text)); }
+.preview-tab[data-git-kind="modified"] { --preview-tab-color: var(--git-modified); }
+.preview-tab[data-git-kind="added"] { --preview-tab-color: var(--success); }
+.preview-tab[data-git-kind="untracked"], .preview-tab[data-git-kind="deleted"] { --preview-tab-color: var(--danger); }
+.preview-tab-open {
+	min-width: 0;
+	height: 100%;
+	flex: 0 1 auto;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1-5);
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	padding: 0 var(--space-1) 0 var(--space-2);
+	font-size: var(--font-size-sm);
+	color: inherit;
+}
+.preview-tab-open > svg { flex-shrink: 0; }
+.preview-tab-open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-tab-close {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	flex: none;
+	border: 0;
+	border-radius: var(--radius-base);
+	background: transparent;
+	color: var(--muted);
+	opacity: 0;
+}
+.preview-tab:hover .preview-tab-close, .preview-tab.active .preview-tab-close { opacity: 1; }
+.preview-tab-close:hover { background: var(--hover); color: var(--text); }
+.document-view-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.preview-body { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* 代码视图：复刻 CodeMirror 的字体、行高、行号槽和当前行 */
+.code-surface { flex: 1; min-height: 0; display: flex; overflow: auto; font-family: var(--font-family-mono); font-size: var(--font-size-md); line-height: var(--code-line-height); }
+.code-gutter {
+	position: sticky;
+	left: 0;
+	flex: none;
+	min-width: 52px;
+	padding: var(--space-3) 0;
+	background: var(--panel-2);
+	border-right: 1px solid var(--border);
+	color: var(--muted);
+	text-align: right;
+	user-select: none;
+	font-variant-numeric: tabular-nums;
+}
+.code-gutter > div { padding: 0 var(--space-2) 0 var(--space-3); }
+.code-gutter > div.active { background: var(--selected); color: var(--text); }
+.code-lines { min-width: max-content; padding: var(--space-3) 0; }
+.code-line { padding: 0 var(--space-4); white-space: pre; }
+.code-line:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.code-line.active { background: var(--selected); }
+.code-surface.wrap .code-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.tok-keyword { color: var(--syn-keyword); }
+.tok-string { color: var(--syn-string); }
+.tok-number { color: var(--syn-number); }
+.tok-comment { color: var(--syn-comment); font-style: italic; }
+.tok-type { color: var(--syn-builtin); }
+.tok-fn { color: var(--syn-title); }
+.tok-attr { color: var(--syn-attr); }
+.tok-meta { color: var(--syn-meta); }
+.tok-heading { color: var(--syn-title); font-weight: 600; }
+.tok-strong { font-weight: 600; }
+
+/* Diff：src/index.css .diff-preview */
+.diff-view { flex: 1; min-height: 0; overflow: auto; }
+.diff-preview { min-width: max-content; padding: var(--space-2) 0; font-family: var(--font-family-mono); font-size: var(--font-size-sm); line-height: 1.65; }
+.diff-preview > div { display: grid; grid-template-columns: 52px minmax(max-content, 1fr); }
+.diff-preview > div > span { position: sticky; left: 0; padding-right: var(--space-3); border-right: 1px solid var(--border); background: var(--panel-2); color: var(--muted); text-align: right; user-select: none; font-variant-numeric: tabular-nums; }
+.diff-preview code { padding: 0 var(--space-4); white-space: pre; }
+.diff-preview .add { background: var(--diff-add-bg); color: var(--diff-add); }
+.diff-preview .remove { background: var(--diff-remove-bg); color: var(--diff-remove); }
+.diff-preview .hunk { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+/* 空状态：src/index.css .file-workspace-empty */
+.file-workspace-empty {
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	padding: var(--space-8) var(--space-6) var(--space-16);
+	color: var(--muted);
+	text-align: center;
+	overflow: auto;
+}
+.file-workspace-empty-icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--space-16);
+	height: var(--space-16);
+	margin-bottom: var(--space-3);
+	border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
+	border-radius: var(--radius-2xl);
+	background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+	color: var(--accent);
+	box-shadow: var(--shadow-xs);
+}
+.file-workspace-empty h1 { margin: 0; color: var(--text); font-size: var(--font-size-lg); font-weight: var(--font-weight-medium); }
+.file-workspace-empty p { margin: 0; color: var(--secondary); font-size: var(--font-size-base); }
+.file-workspace-project {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1-5);
+	max-width: 100%;
+	margin-top: var(--space-4);
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+	border-radius: var(--radius-full);
+	background: color-mix(in srgb, var(--surface) 80%, transparent);
+	color: var(--secondary);
+	font-size: var(--font-size-xs);
+}
+
+/* 状态栏：src/components/code-reader.css .code-reader-status */
+.code-reader-status {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-4);
+	border-top: 1px solid var(--border);
+	color: var(--muted);
+	font-size: var(--font-size-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+/* 右键菜单：src/index.css .sidebar-menu */
+.sidebar-menu {
+	position: fixed;
+	z-index: 40;
+	min-width: 152px;
+	padding: var(--space-1);
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow);
+}
+.preview-menu { min-width: 172px; }
+.sidebar-menu button {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	width: 100%;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	padding: 7px var(--space-3);
+	text-align: left;
+	font-size: var(--font-size-sm);
+	color: var(--text);
+}
+.sidebar-menu button:hover:not(:disabled) { background: var(--hover); }
+.sidebar-menu button:disabled { color: var(--muted); cursor: default; }
+.sidebar-menu-divider { height: 1px; margin: 2px var(--space-1); background: var(--border); }
+
+/* 代码阅读工具面板：src/components/code-reader.css + .ui-popover */
+.ui-popover {
+	position: fixed;
+	z-index: 30;
+	width: 248px;
+	padding: var(--space-2);
+	border: 1px solid var(--boundary);
+	border-radius: var(--radius-lg);
+	background: var(--surface);
+	color: var(--text);
+	box-shadow: var(--shadow-elevation-3);
+}
+.code-reader-tools { display: flex; flex-direction: column; gap: var(--space-3); }
+.code-reader-language { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-size-xs); white-space: nowrap; }
+.code-reader-language > .ui-input { flex: 1; min-width: 0; }
+.code-reader-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
+
+/* 原型自用的小提示 */
+/* ───────────── 原型外壳：左边舞台，右边注释（互不影响排版） ───────────── */
+.proto { display: flex; height: 100dvh; overflow: hidden; background: var(--app-backdrop); }
+.proto-stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.proto-notes {
+	width: 320px;
+	flex: 0 0 320px;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	border-left: 1px solid var(--border);
+	background: var(--panel);
+	color: var(--secondary);
+	font-size: var(--font-size-base);
+	line-height: 1.65;
+}
+.proto-notes-head {
+	height: 44px;
+	flex: 0 0 44px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 0 var(--space-2) 0 var(--space-4);
+	border-bottom: 1px solid var(--border);
+}
+.proto-notes-title { color: var(--text); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.proto-notes-sub { min-width: 0; flex: 1; overflow: hidden; color: var(--muted); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.proto-notes-collapse {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	flex: none;
+	border: 0;
+	border-radius: var(--radius-base);
+	background: transparent;
+	color: var(--muted);
+}
+.proto-notes-collapse:hover { background: var(--hover); color: var(--text); }
+.proto-notes-body { min-height: 0; flex: 1; overflow: auto; padding: var(--space-4); }
+.note-section + .note-section { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.note-section h2 { margin: 0 0 var(--space-2); color: var(--text); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.note-section p { margin: 0 0 var(--space-2); }
+.note-section p:last-child { margin-bottom: 0; }
+.note-section ul { margin: 0; padding-left: var(--space-4); }
+.note-section li + li { margin-top: var(--space-1); }
+.note-section code {
+	padding: 1px 4px;
+	border-radius: var(--radius-base);
+	background: color-mix(in srgb, var(--text) 6%, var(--bg));
+	color: var(--text);
+	font-family: var(--font-family-mono);
+	font-size: var(--font-size-xs);
+}
+.note-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.note-table th, .note-table td { padding: 3px 0; text-align: left; vertical-align: top; }
+.note-table th { color: var(--muted); font-weight: var(--font-weight-regular); white-space: nowrap; padding-right: var(--space-3); }
+.note-table td { color: var(--secondary); font-variant-numeric: tabular-nums; }
+.note-todo { display: flex; align-items: flex-start; gap: var(--space-2); padding: 3px 0; color: var(--secondary); font-size: var(--font-size-sm); cursor: pointer; }
+.note-todo + .note-todo { margin-top: 2px; }
+.note-todo input { flex: none; margin: 4px 0 0; accent-color: var(--accent); }
+.proto-notes-tab {
+	position: fixed;
+	top: 64px;
+	right: 0;
+	z-index: 50;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-2) var(--space-1-5);
+	border: 1px solid var(--border);
+	border-right: 0;
+	border-radius: var(--radius-md) 0 0 var(--radius-md);
+	background: var(--surface);
+	color: var(--secondary);
+	font-size: var(--font-size-xs);
+	writing-mode: vertical-rl;
+}
+.proto-notes-tab:hover { background: var(--hover); color: var(--text); }
+/* 舞台内保持满高 */
+.app { height: 100%; }
+
+/* ───────────── 提交面板：src/index.css 的 git-* 段落 ───────────── */
+.git-repository { display: flex; align-items: center; gap: var(--space-1-5); min-height: var(--control-regular); padding: var(--space-1-5) var(--space-2-5); border-bottom: 1px solid color-mix(in srgb, var(--sidebar-border) 50%, transparent); }
+.git-repository > svg { flex: none; color: var(--muted); }
+.git-repository > strong { min-width: 0; overflow: hidden; color: var(--secondary); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.git-repository code { flex: none; padding: 0 var(--space-1-5); border-radius: var(--radius-base); background: var(--subtle); color: var(--muted); font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
+.git-changes { min-height: 0; flex: 1; overflow: auto; padding: var(--space-1) 0; }
+.git-change-group { margin: 0 var(--space-1-5); }
+.git-group-heading { display: flex; align-items: center; gap: var(--space-1-5); min-height: var(--control-compact); padding: var(--space-0-5) var(--space-1); border-radius: var(--radius-md); color: var(--text); font-size: var(--font-size-sm); list-style: none; cursor: pointer; user-select: none; }
+.git-group-heading::-webkit-details-marker { display: none; }
+.git-group-heading:hover, .git-group-heading:focus-visible { background: var(--hover); }
+.git-group-heading > svg { flex: 0 0 16px; width: 16px; height: 16px; color: var(--muted); transition: transform var(--transition-fast); }
+.git-change-group[open] > .git-group-heading > svg { transform: rotate(90deg); }
+.git-group-heading > strong { font-weight: var(--font-weight-medium); }
+.git-group-heading > small { margin-left: auto; color: var(--muted); font-size: var(--font-size-xs); }
+.git-group-heading input, .git-change-row input { appearance: none; width: 14px; height: 14px; margin: 0; flex: 0 0 14px; border: 1px solid color-mix(in srgb, var(--boundary) 55%, var(--surface)); border-radius: var(--radius-base); background: var(--surface); display: grid; place-content: center; cursor: pointer; }
+.git-changes input[type=checkbox]:is(:checked, :indeterminate) { background: var(--action); border-color: var(--action); }
+.git-changes input[type=checkbox]:checked::after { content: ""; width: 4px; height: 7px; border: solid var(--action-foreground); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.git-changes input[type=checkbox]:indeterminate::after { content: ""; width: 6px; height: 2px; background: var(--action-foreground); }
+.git-change-row { display: flex; align-items: center; gap: var(--space-1-5); min-height: 26px; padding: 0 var(--space-1) 0 var(--space-2); border-radius: var(--radius-base); }
+.git-change-row:hover { background: var(--hover); }
+.git-change-row[data-selected] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.git-file { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; flex: 1; height: 22px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-base); background: transparent; color: var(--text); font-size: var(--font-size-sm); text-align: left; }
+.git-file > span:not(.git-kind) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-file small { min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.git-kind { flex: 0 0 12px; font-family: var(--font-family-mono); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); }
+.git-file[data-kind=modified] { color: var(--git-modified); }
+.git-file[data-kind=added] { color: var(--success); }
+.git-file[data-kind=untracked], .git-file[data-kind=deleted] { color: var(--danger); }
+.git-file[data-kind=modified] small, .git-file[data-kind=added] small, .git-file[data-kind=untracked] small { color: color-mix(in srgb, currentColor 55%, var(--muted)); }
+.git-commit-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2-5); border-top: 1px solid var(--sidebar-border); }
+.git-commit-selection { display: flex; flex-direction: column; gap: var(--space-1); }
+.git-commit-summary { display: flex; align-items: center; gap: var(--space-2); }
+.git-selected-count { flex: 1; color: var(--secondary); font-size: var(--font-size-xs); }
+.git-change-counts { display: flex; flex-wrap: wrap; gap: var(--space-1-5); color: var(--muted); font-size: var(--font-size-xs); }
+.git-change-counts [data-kind=added] { color: var(--success); }
+.git-change-counts [data-kind=deleted] { color: var(--danger); }
+.git-change-counts [data-kind=modified] { color: var(--git-modified); }
+.git-commit-actions { display: flex; gap: var(--space-2); }
+.ui-textarea { width: 100%; min-height: 84px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--font-size-sm); line-height: 1.5; resize: vertical; }
+.ui-textarea::placeholder { color: var(--muted); }
+.ui-textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-button[data-variant=primary] { background: var(--action); border-color: var(--action); color: var(--action-foreground); }
+.ui-button[data-variant=primary]:hover:not(:disabled) { background: var(--action-hover); }
+.ui-button:disabled { opacity: .55; }
+.workbench-banner { margin: var(--space-2) var(--space-2) 0; padding: var(--space-2); border-radius: var(--radius-base); background: var(--panel); color: var(--secondary); font-size: var(--font-size-xs); }
+
+/* 项目选择弹层 */
+.ui-popover.project-popover {
+	display: flex;
+	flex-direction: column;
+	width: 260px;
+	padding: var(--space-1-5);
+	border-color: var(--border);
+	border-radius: var(--radius-xl);
+	box-shadow: var(--shadow-elevation-2);
+	overflow: hidden;
+}
+.project-search { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-2); margin: 0 var(--space-2) var(--space-1); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border); color: var(--muted); }
+.project-search input { min-width: 0; width: 100%; height: var(--control-compact); border: 0; background: transparent; padding-inline: 0; color: var(--text); font: inherit; font-size: var(--font-size-base); }
+.project-search input:focus-visible { outline: none; }
+.project-options { min-height: 0; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.project-option { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: var(--control-compact); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font-size: var(--font-size-base); line-height: var(--line-height-base); text-align: left; }
+.project-option:hover, .project-option.focused { background: var(--hover); }
+.project-option > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-option > svg { flex: none; color: var(--secondary); }
+.project-empty { margin: 0; padding: var(--space-4) var(--space-2); color: var(--muted); font-size: var(--font-size-sm); }
+.project-actions { display: flex; flex-direction: column; flex-shrink: 0; margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--border); }
+.project-actions button { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: var(--control-compact); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font-size: var(--font-size-base); text-align: left; }
+.project-actions button:hover { background: var(--hover); }
+.project-actions button svg { flex: none; color: var(--secondary); }
+
+/* ───────────── 提交历史（Git Tree）：src/components/git-tree.css 子集 ───────────── */
+.git-tree-workspace { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--workspace-backdrop); }
+.git-history-header { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; flex: 0 0 44px; padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); background: var(--panel-2); }
+.git-history-header > span { flex: 1; }
+.git-history-header strong { font-size: var(--font-size-base); font-weight: var(--font-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.git-history-header small, .git-log-footer, .git-tree-scope, .commit-parent-note { color: var(--muted); font-size: var(--font-size-xs); }
+.git-history-body { display: flex; flex: 1; min-height: 0; }
+.git-history-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 34%); flex: 1; min-height: 0; }
+.commit-log, .commit-details { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.commit-details { border-left: 1px solid var(--border); background: var(--surface); }
+.git-tree-search { display: flex; gap: var(--space-2); align-items: center; min-width: 0; margin: var(--space-2); padding-left: var(--space-2); border: 1px solid var(--boundary); border-radius: var(--radius-md); color: var(--muted); }
+.git-tree-search input { min-width: 0; width: 100%; height: var(--control-compact); border: 0; background: transparent; padding-left: 0; color: var(--text); font-size: var(--font-size-sm); }
+.git-tree-search input:focus-visible { outline: none; }
+.git-tree-search > svg { flex-shrink: 0; }
+.git-log-toolbar { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); padding-right: var(--space-2); gap: var(--space-1); }
+.git-log-toolbar .git-tree-search { flex: 1 1 160px; }
+.git-log-toolbar > span { max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-size-xs); color: var(--secondary); }
+.commit-log-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-1) 0; }
+.commit-log-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px 62px; align-items: center; width: 100%; height: 32px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: var(--font-size-sm); text-align: left; }
+.commit-log-row:hover { background: var(--hover); }
+.commit-log-row[aria-selected=true] { background: var(--selected); }
+.commit-row-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow: hidden; padding: 0 var(--space-2); }
+.commit-subject { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.commit-author { color: var(--secondary); min-width: 0; padding: 0 var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit-log-row time { color: var(--muted); font-size: var(--font-size-xs); min-width: 0; padding: 0 var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit-graph { overflow: visible; flex-shrink: 0; }
+.commit-graph path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.commit-graph circle { fill: currentColor; stroke: var(--surface); stroke-width: 1; }
+.graph-color-0 { color: var(--syn-keyword); }
+.graph-color-1 { color: var(--syn-string); }
+.graph-color-2 { color: var(--syn-title); }
+.graph-color-3 { color: var(--syn-number); }
+.graph-color-4 { color: var(--accent); }
+.git-log-footer { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); }
+.commit-details-content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.commit-details-scroll { flex: 1; min-height: 0; overflow: auto; }
+.commit-metadata { padding: var(--space-3); overflow-wrap: anywhere; }
+.commit-metadata h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); }
+.commit-metadata p { margin: var(--space-2) 0; font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
+.commit-metadata p span, .commit-metadata time { color: var(--secondary); }
+.commit-hash { font-family: var(--font-family-mono); color: var(--secondary); font-size: var(--font-size-xs); }
+.commit-ref-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.commit-ref-badges > span { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-0-5) var(--space-1); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--secondary); font-size: var(--font-size-xs); }
+.commit-section-label { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3) var(--space-2); color: var(--muted); font-size: var(--font-size-xs); }
+.commit-section-label span { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--subtle); color: var(--secondary); }
+.commit-file { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 26px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-base); background: transparent; color: var(--text); font-size: var(--font-size-sm); text-align: left; }
+.commit-file > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.commit-file > svg { flex-shrink: 0; color: var(--secondary); }
+.commit-file:hover { background: var(--hover); }
+.commit-file .file-status-A { color: var(--success); }
+.commit-file .file-status-D { color: var(--danger); }
+.commit-file .file-status-M, .commit-file .file-status-R { color: var(--accent); }
+.git-branches { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sidebar-backdrop); }
+.git-ref-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-2); }
+.git-ref-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 30px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-base); background: transparent; color: var(--text); font-size: var(--font-size-sm); text-align: left; }
+.git-ref-row > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.git-ref-row > svg { flex-shrink: 0; color: var(--secondary); }
+.git-ref-row small { font-size: var(--font-size-xs); color: var(--muted); }
+.git-ref-row:hover { background: var(--hover); }
+.git-ref-row[aria-pressed=true] { background: var(--selected); }
+.git-ref-group { margin-top: var(--space-2); }
+.git-ref-group summary { display: flex; align-items: center; gap: var(--space-1); min-height: 28px; color: var(--secondary); font-size: var(--font-size-sm); cursor: pointer; list-style: none; }
+.git-ref-group summary::-webkit-details-marker { display: none; }
+.git-ref-group summary > span { flex: 1; }
+.git-ref-group summary svg:first-child { width: 12px; transition: transform var(--transition-fast); }
+.git-ref-group[open] > summary svg:first-child { transform: rotate(90deg); }
+.git-ref-group > .git-ref-row { padding-left: var(--space-4); }
+.git-tree-scope { padding: var(--space-3); border-top: 1px solid var(--sidebar-border); }
+.git-tree-scope span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: var(--space-1); }
+</style>
+</head>
+
+<body>
+<div class="proto">
+<div class="proto-stage">
+<div class="app">
+	<header class="titlebar">
+		<div class="titlebar-mark">
+			<svg viewBox="0 0 100 100" aria-hidden="true">
+				<rect width="100" height="100" rx="22" fill="#0f1116" />
+				<path d="M 38 80 L 38 54 Q 38 44 50 44 Q 62 44 62 54 L 62 80" stroke="#ECE8DC" stroke-width="5" fill="none" stroke-linecap="round" />
+				<path d="M 28 44 L 72 44" stroke="#ECE8DC" stroke-width="5.5" fill="none" stroke-linecap="round" />
+				<path d="M 50 44 Q 50 26 50 17" stroke="#ECE8DC" stroke-width="3.6" fill="none" stroke-linecap="round" />
+				<path d="M 38 54 Q 24 52 17 42" stroke="#ECE8DC" stroke-width="3.2" fill="none" stroke-linecap="round" />
+				<path d="M 62 54 Q 76 52 83 42" stroke="#ECE8DC" stroke-width="3.2" fill="none" stroke-linecap="round" />
+				<circle cx="50" cy="17" r="7" fill="#39E0B0" />
+				<circle cx="17" cy="42" r="5.6" fill="#39E0B0" />
+				<circle cx="83" cy="42" r="5.6" fill="#39E0B0" />
+			</svg>
+		</div>
+		<div class="titlebar-title">文件模块原型 <span>· 视觉取自 Skiff</span></div>
+		<div class="titlebar-spacer"></div>
+		<div class="titlebar-toggles">
+			<button class="titlebar-toggle" id="themeToggle" type="button" aria-label="切换明暗主题">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" /></svg>
+				<span id="themeLabel">浅色</span>
+			</button>
+			<button class="titlebar-toggle" id="gitToggle" type="button" aria-label="切换 Git 状态">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12M18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM6 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9a9 9 0 0 1-9 9" /></svg>
+				<span id="gitLabel">Git：有</span>
+			</button>
+		</div>
+		<div class="titlebar-controls">
+			<button class="titlebar-btn" type="button" aria-label="最小化"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14" /></svg></button>
+			<button class="titlebar-btn" type="button" aria-label="最大化或还原"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4Z" /></svg></button>
+			<button class="titlebar-btn titlebar-close" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
+		</div>
+	</header>
+	<div class="app-body">
+		<nav class="activity-bar" aria-label="工作区工具">
+			<button class="activity-button" type="button" data-view="chat" aria-label="对话" title="对话">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a3 3 0 0 1-3 3H7l-4 4V5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3ZM8 8h8M8 12h5" /></svg>
+			</button>
+			<button class="activity-button" type="button" data-view="files" aria-label="文件" title="文件" aria-pressed="true">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3a2 2 0 0 1-2-2V2M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2ZM3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8" /></svg>
+			</button>
+			<div class="activity-footer">
+				<button class="activity-button" type="button" aria-label="设置" title="设置（原型未实现）">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9 3l-.5 2-2 1L4 5 2 9l2 2v2l-2 2 2 4 2.5-1 2 1L9 21h6l.5-2 2-1 2.5 1 2-4-2-2v-2l2-2-2-4-2.5 1-2-1L15 3H9Z" /></svg>
+				</button>
+			</div>
+		</nav>
+		<div class="workbench-shell">
+			<aside class="workbench-panel" aria-label="项目文件与提交">
+				<div class="workbench-header">
+					<button class="workbench-project-trigger" type="button" id="projectTrigger" aria-haspopup="dialog" aria-expanded="false" title="切换项目">
+						<span class="workbench-project-badge">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Zm0 1h18" /></svg>
+						</span>
+						<span class="workbench-project-name" id="projectName">Skiff</span>
+						<svg class="caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+					</button>
+					<div class="workbench-header-actions" id="panelActions"></div>
+				</div>
+				<div class="workbench-tabs" role="tablist" aria-label="项目文件与提交">
+					<button type="button" role="tab" aria-selected="true" data-panel="files">文件</button>
+					<button type="button" role="tab" aria-selected="false" data-panel="git">提交</button>
+					<button type="button" role="tab" aria-selected="false" data-panel="git-tree">提交历史</button>
+				</div>
+				<div class="workbench-section" id="panelBody"></div>
+			</aside>
+			<div class="workspace">
+				<section class="project-preview" id="preview" aria-label="文件预览" hidden></section>
+				<section class="git-tree-workspace" id="gitTree" aria-label="Git 提交历史" hidden></section>
+				<div class="file-workspace-empty" id="chatPlaceholder" hidden>
+					<div class="file-workspace-empty-icon">
+						<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a3 3 0 0 1-3 3H7l-4 4V5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3ZM8 8h8M8 12h5" /></svg>
+					</div>
+					<h1>对话视图</h1>
+					<p>原型只实现文件模块，这里留给你的改版。</p>
+					<span class="file-workspace-project">点左上角「文件」回到文件面板</span>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+	</div>
+	<aside class="proto-notes" id="notes" aria-label="原型注释">
+		<header class="proto-notes-head">
+			<span class="proto-notes-title">注释</span>
+			<span class="proto-notes-sub">左侧是 Skiff 文件模块的 1:1 复刻</span>
+			<button class="proto-notes-collapse" type="button" id="collapseNotes" aria-label="收起注释" title="收起注释（截图时用）">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+			</button>
+		</header>
+		<div class="proto-notes-body">
+			<section class="note-section">
+				<h2>这是什么</h2>
+				<p>左边是 Skiff「文件模块」的视觉复刻：颜色、间距、圆角、字号取自 <code>src/tokens.css</code>，组件样式对齐 <code>src/index.css</code>、<code>ui.css</code>、<code>code-reader.css</code>、<code>git-tree.css</code>。</p>
+				<p>截图或对比视觉时点右上角箭头收起这一块，左边就是完整宽度。</p>
+			</section>
+
+			<section class="note-section">
+				<h2>三个面板</h2>
+				<ul>
+					<li><strong>文件</strong>：项目文件树，含 git 颜色与文件类型图标。</li>
+					<li><strong>提交</strong>：仓库分支栏、更改 / 未跟踪分组、勾选、提交信息与提交按钮。</li>
+					<li><strong>提交历史</strong>：主工作区切成 Git Tree（提交图 + 作者 / 日期 + 右侧详情），左侧放分支列表。</li>
+				</ul>
+				<p>项目下拉有四个假项目：TypeScript（Skiff）、Java（demo-service）、Python（data-pipeline），以及没有 Git 的 notes-vault，用来看 Diff 置灰的样子。</p>
+			</section>
+
+			<section class="note-section">
+				<h2>尺寸对照</h2>
+				<table class="note-table">
+					<tbody>
+						<tr><th>标题栏</th><td>40px</td></tr>
+						<tr><th>工具条</th><td>48px 宽，按钮 36px</td></tr>
+						<tr><th>工作台面板</th><td>280px</td></tr>
+						<tr><th>面板头 / 面板标签</th><td>44px / 40px</td></tr>
+						<tr><th>文件树行</th><td>28px，缩进 10 + 16·层级</td></tr>
+						<tr><th>预览头 / 标签</th><td>42px / 30px</td></tr>
+						<tr><th>代码区</th><td>字号 14px，行高 22px，行号槽 52px</td></tr>
+						<tr><th>提交列表行</th><td>32px（图 + 主题 + 作者 + 日期）</td></tr>
+						<tr><th>状态栏</th><td>上下各 4px，11px 字</td></tr>
+					</tbody>
+				</table>
+			</section>
+
+			<section class="note-section">
+				<h2>想改哪里</h2>
+				<ul>
+					<li><code>:root</code> 与 <code>[data-theme=light]</code>：配色、间距、圆角、字号。</li>
+					<li><code>&lt;style&gt;</code> 分段：workbench / file-tree / preview / code / menu / git / notes。</li>
+					<li><code>&lt;script&gt;</code>：<code>PROJECTS</code> 是假数据（树、文件、diff、提交、分支），<code>state</code> + <code>render*</code> 是渲染与交互。</li>
+				</ul>
+			</section>
+
+			<section class="note-section">
+				<h2>和现状的差异</h2>
+				<ul>
+					<li>查找 / 跳行 / 折叠全部 / 专注阅读只占位，点了会在状态栏提示「原型未实现」。</li>
+					<li>提交按钮只做视觉反馈，不写任何数据；提交历史不加载更多。</li>
+					<li>项目切换是即时切换假数据，不做真实目录读取。</li>
+				</ul>
+			</section>
+
+			<section class="note-section">
+				<h2>待定（改版时勾掉）</h2>
+				<label class="note-todo"><input type="checkbox" /> 底部状态栏留不留？还是并进标签行</label>
+				<label class="note-todo"><input type="checkbox" /> 「代码阅读工具」面板要不要留，还是只留快捷键</label>
+				<label class="note-todo"><input type="checkbox" /> 文件树是否要高亮当前打开的文件</label>
+				<label class="note-todo"><input type="checkbox" /> 右键菜单是否补「复制文件内容」「在资源管理器中显示」</label>
+				<label class="note-todo"><input type="checkbox" /> 提交面板在 280px 里是否够用，要不要做宽</label>
+				<label class="note-todo"><input type="checkbox" /> Git Tree 左侧分支列表常驻还是抽屉</label>
+			</section>
+		</div>
+	</aside>
+	<button class="proto-notes-tab" type="button" id="notesTab" aria-label="展开注释" title="展开注释" hidden>
+		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+		<span>注释</span>
+	</button>
+</div>
+<script>
+/* ───────────── 图标：取自 src/components/Icon.tsx、FileTypeIcon.tsx ───────────── */
+const ICON = {
+	expandAll: "m8 8 4-4 4 4M8 16l4 4 4-4",
+	collapseAll: "m8 4 4 4 4-4M8 20l4-4 4 4",
+	refresh: "M20 7V3m0 4h-4M20 7a9 9 0 1 0 1 9",
+	sliders: "M4 3v5m0 6v7M12 3v9m0 6v3M20 3v2m0 6v10M1 8h6v6H1ZM9 12h6v6H9ZM17 5h6v6h-6Z",
+	arrow: "M12 19V5m-6 6 6-6 6 6",
+	close: "m6 6 12 12M6 18 18 6",
+	chevron: "m9 5 7 7-7 7",
+	folder: "M3 9V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Zm0 1h18",
+	file: "M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2ZM14 2v5.5h6",
+	fileChanges: "M7 3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM12 7v6m-3-3h6m-6 7h6",
+	copy: "M9 9h12v12H9ZM15 9V3H3v12h6",
+	search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z",
+	git: "M6 3v12M18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM6 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9a9 9 0 0 1-9 9",
+	target: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+	flag: "M5 21V3m0 0h14l-3 5 3 5H5",
+	upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+	laptop: "M5 4h14v12H5ZM3 16h18l1 4H2Z",
+	message: "M21 15a3 3 0 0 1-3 3H7l-4 4V5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3ZM8 8h8M8 12h5",
+	check: "m5 12 4 4L19 6",
+	plus: "M12 5v14M5 12h14"
+};
+function icon(name, size = 16) {
+	const optical = size <= 17 ? 16 : size <= 21 ? 20 : 24;
+	return `<svg width="${optical}" height="${optical}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[name]}" /></svg>`;
+}
+function badge(background, foreground, label, small) {
+	return `<rect x="1.5" y="2" width="17" height="16" rx="3" fill="${background}" /><text x="10" y="13.2" fill="${foreground}" font-family="Arial, sans-serif" font-size="${small ? 6.2 : 7.5}" font-weight="700" text-anchor="middle">${label}</text>`;
+}
+function fileGlyph(type) {
+	switch (type) {
+		case "markdown": return `<path d="M3 15V4l7 7 7-7v11" fill="none" stroke="#3977c5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />`;
+		case "typescript": return badge("#3977c5", "#fff", "TS");
+		case "javascript": return badge("#e8bc32", "#302a17", "JS");
+		case "java": return `<g fill="none" stroke="#c87543" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2c-1.2 1.2 1.2 2 0 3.2M11 2c-1.2 1.2 1.2 2 0 3.2" /><path d="M4 8h10v4.2c0 2.3-1.8 3.8-5 3.8s-5-1.5-5-3.8Z" fill="#c87543" /><path d="M14 9h1a2.2 2.2 0 0 1 0 4.4h-1.5M3 18h13" /></g>`;
+		case "python": return `<path fill="#3977a9" d="M9.8 2.2c-1.1 0-2.1.2-2.9.6C5.3 3.6 5 4.5 5 6v1.8h4.2v.8H3.8c-1.1 0-2 .6-2.3 1.8-.4 1.4-.4 2.3 0 3.7.3 1.1.9 1.8 2 1.8h1.3v-2.4c0-1.3 1.1-2.4 2.4-2.4h3.9c1.1 0 2-.9 2-2V5.9c0-1.4-.3-2.3-1.9-3.1-.4-.2-.9-.6-1.4-.6Z" /><path fill="#f2c64b" d="M10.2 17.8c1.1 0 2.1-.2 2.9-.6 1.6-.8 1.9-1.7 1.9-3.2v-1.8h-4.2v-.8h5.4c1.1 0 2-.6 2.3-1.8.4-1.4.4-2.3 0-3.7-.3-1.1-.9-1.8-2-1.8h-1.3v2.4c0 1.3-1.1 2.4-2.4 2.4H8.9c-1.1 0-2 .9-2 2v3.2c0 1.4.3 2.3 1.9 3.1.4.2.9.6 1.4.6Z" />`;
+		case "json": return `<g fill="none" stroke="#9a62b3" stroke-width="1.7" stroke-linecap="round"><path d="M7 3C4.5 3 5.7 6.5 4.3 8.2c-.4.5-1 .7-1.8.8.8.1 1.4.3 1.8.8C5.7 11.5 4.5 15 7 15M13 3c2.5 0 1.3 3.5 2.7 5.2.4.5 1 .7 1.8.8-.8.1-1.4.3-1.8.8-1.4 1.7-.2 5.2-2.7 5.2" /></g>`;
+		case "xml": return `<g fill="none" stroke="#4d9464" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 5-4 5 4 5m7-10 4 5-4 5M11.5 3l-3 14" /></g>`;
+		case "yaml": return `<><path d="M5 2.5h6l4 4v11h-10Z" fill="none" stroke="#c8516a" stroke-width="1.5" stroke-linejoin="round" /><path d="M11 2.5v4h4" fill="none" stroke="#c8516a" stroke-width="1.5" /><text x="10" y="13.5" fill="#c8516a" font-family="Arial, sans-serif" font-size="7" font-weight="700" text-anchor="middle">Y</text></>`;
+		case "config": return `<g fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"><path d="M3 5h14M3 9h14M3 13h14M3 17h9" /><path d="m6 3-2 4m7-2-2 4m7 2-2 4" /></g>`;
+		case "shell": return `<><rect x="2" y="3" width="16" height="14" rx="2" fill="none" stroke="var(--muted)" stroke-width="1.5" /><path d="m5 7 3 3-3 3m5 0h5" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></>`;
+		case "text": return `<g fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6l4 4v11H5Z" /><path d="M11 2.5v4h4M7.5 10h5m-5 3h5" /></g>`;
+		default: return `<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6l4 4v11H5Z" /><path d="M11 2.5v4h4" /></g>`;
+	}
+}
+function fileIcon(type, size = 16) {
+	return `<svg class="file-type-icon" data-file-type="${type}" width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true">${fileGlyph(type)}</svg>`;
+}
+function fileTypeOf(name) {
+	const ext = (name.split(".").pop() || "").toLowerCase();
+	if (["md", "markdown", "mdown"].includes(ext)) return "markdown";
+	if (["ts", "tsx", "mts", "cts"].includes(ext)) return "typescript";
+	if (["js", "jsx", "mjs", "cjs"].includes(ext)) return "javascript";
+	if (ext === "json") return "json";
+	if (["py", "pyw", "pyi"].includes(ext)) return "python";
+	if (ext === "java") return "java";
+	if (["xml", "html", "htm"].includes(ext)) return "xml";
+	if (["yaml", "yml"].includes(ext)) return "yaml";
+	if (["toml", "ini", "conf", "cfg", "properties"].includes(ext)) return "config";
+	if (["sh", "bash", "ps1"].includes(ext)) return "shell";
+	return "text";
+}
+</script>
+<script>
+/* ───────────── mock 数据：四个项目，改版时直接换这里 ───────────── */
+/* tree 节点：kind=dir|file，git=modified|added|untracked|deleted（干净文件不写） */
+const PROJECTS = [
+	{
+		id: "skiff",
+		name: "Skiff",
+		root: "D:/workspace/Skiff",
+		description: "TypeScript · 桌面壳",
+		branch: "main",
+		upstream: "origin/main",
+		head: "1ce89ab2f7a4",
+		tree: [
+			{ kind: "dir", name: "src", children: [
+				{ kind: "dir", name: "components", children: [
+					{ kind: "file", name: "ProjectPreview.tsx", git: "modified" },
+					{ kind: "file", name: "FileTree.tsx", git: "untracked" }
+				] },
+				{ kind: "dir", name: "workbench", children: [
+					{ kind: "file", name: "fileTypes.ts" }
+				] },
+				{ kind: "file", name: "App.tsx" }
+			] },
+			{ kind: "dir", name: "docs", children: [
+				{ kind: "file", name: "design.md" }
+			] },
+			{ kind: "file", name: "package.json", git: "modified" },
+			{ kind: "file", name: "README.md" }
+		],
+		files: {
+			"src/components/ProjectPreview.tsx": {
+				language: "typescript",
+				diff: [
+					["hunk", "@@ -6,10 +6,12 @@"],
+					["ctx", " export function ProjectPreview({ path }: { path: string }) {"],
+					["add", "+	const [menu, setMenu] = useState<{ x: number; y: number }>();"],
+					["add", "+"],
+					["add", "+	const openMenu = (event: MouseEvent) => {"],
+					["add", "+		event.preventDefault();"],
+					["add", "+		setMenu({ x: event.clientX, y: event.clientY });"],
+					["add", "+	};"],
+					["ctx", ""],
+					["ctx", " 	return ("],
+					["remove", "-		<section className=\"project-preview\">"],
+					["add", "+		<section className=\"project-preview\" onContextMenu={openMenu}>"]
+				],
+				lines: [
+					"// 右键菜单：复制路径、复制文件名、切换 Diff",
+					"export function ProjectPreview({ path }: { path: string }) {",
+					"	const [mode, setMode] = useState<\"file\" | \"diff\">(\"file\");",
+					"	const [menu, setMenu] = useState<{ x: number; y: number }>();",
+					"",
+					"	const openMenu = (event: MouseEvent) => {",
+					"		event.preventDefault();",
+					"		setMenu({ x: event.clientX, y: event.clientY });",
+					"	};",
+					"",
+					"	return (",
+					"		<section className=\"project-preview\" onContextMenu={openMenu}>",
+					"			<PreviewHeader path={path} mode={mode} onMode={setMode} />",
+					"			{mode === \"diff\" ? <DiffView path={path} /> : <CodeView path={path} />}",
+					"			{menu && <PreviewMenu point={menu} path={path} onClose={() => setMenu(undefined)} />}",
+					"		</section>",
+					"	);",
+					"}",
+					"",
+					"function PreviewMenu({ point, path, onClose }: MenuProps) {",
+					"	const fileName = path.split(\"/\").pop() ?? path;",
+					"	const copy = (value: string) => void navigator.clipboard.writeText(value);",
+					"",
+					"	return (",
+					"		<menu className=\"sidebar-menu\" style={{ left: point.x, top: point.y }}>",
+					"			<button onClick={() => copy(path)}>复制文件路径</button>",
+					"			<button onClick={() => copy(fileName)}>复制文件名</button>",
+					"			<hr />",
+					"			<button disabled={!git} onClick={() => onMode(\"diff\")}>查看 Diff</button>",
+					"		</menu>",
+					"	);",
+					"}"
+				]
+			},
+			"src/components/FileTree.tsx": {
+				language: "typescript",
+				diff: [
+					["hunk", "@@ -0,0 +1,15 @@"],
+					["add", "+import { useState } from \"react\";"],
+					["add", "+import { FileTypeIcon } from \"./FileTypeIcon\";"],
+					["add", "+"],
+					["add", "+export function FileTree({ onOpen }: { onOpen: (path: string) => void }) {"],
+					["add", "+	const [expanded, setExpanded] = useState(new Set([\"src\"]));"],
+					["add", "+	return <div className=\"file-tree\" role=\"tree\"> ... </div>;"],
+					["add", "+}"]
+				],
+				lines: [
+					"import { useState } from \"react\";",
+					"import { FileTypeIcon } from \"./FileTypeIcon\";",
+					"",
+					"export function FileTree({ onOpen }: { onOpen: (path: string) => void }) {",
+					"	const [expanded, setExpanded] = useState(new Set([\"src\"]));",
+					"",
+					"	return <div className=\"file-tree\" role=\"tree\">",
+					"		{rows.map((row) => (",
+					"			<button key={row.path} className=\"file-tree-row\" onClick={() => onOpen(row.path)}>",
+					"				<FileTypeIcon path={row.name} />",
+					"				<span>{row.name}</span>",
+					"			</button>",
+					"		))}",
+					"	</div>;",
+					"}"
+				]
+			},
+			"src/workbench/fileTypes.ts": {
+				language: "typescript",
+				lines: [
+					"export type FileType = \"markdown\" | \"python\" | \"java\" | \"typescript\" | \"json\" | \"text\";",
+					"",
+					"const extensions: Record<string, FileType> = {",
+					"	md: \"markdown\", markdown: \"markdown\",",
+					"	py: \"python\", pyw: \"python\",",
+					"	java: \"java\",",
+					"	ts: \"typescript\", tsx: \"typescript\",",
+					"	json: \"json\"",
+					"};",
+					"",
+					"export function fileTypeForPath(path: string): FileType {",
+					"	const ext = path.split(\".\").pop()?.toLowerCase() ?? \"\";",
+					"	return extensions[ext] ?? \"text\";",
+					"}"
+				]
+			},
+			"src/App.tsx": {
+				language: "typescript",
+				lines: [
+					"import { useState } from \"react\";",
+					"import { FileTree } from \"./components/FileTree\";",
+					"import { ProjectPreview } from \"./components/ProjectPreview\";",
+					"",
+					"export function App() {",
+					"	const [path, setPath] = useState<string>();",
+					"",
+					"	return (",
+					"		<main className=\"workbench\">",
+					"			<FileTree onOpen={setPath} />",
+					"			{path ? <ProjectPreview path={path} /> : <Empty />}",
+					"		</main>",
+					"	);",
+					"}"
+				]
+			},
+			"docs/design.md": {
+				language: "markdown",
+				lines: [
+					"# 文件模块改版",
+					"",
+					"## 目标",
+					"",
+					"- 代码区从标签行下方直接开始",
+					"- Diff 交给右键菜单，标题栏不再放切换按钮",
+					"- 工具入口收进标题栏，不常驻一行",
+					"",
+					"| 区域 | 现状 | 方案 |",
+					"| --- | --- | --- |",
+					"| 标题栏 | 返回对话 / 标签 / 工具 / 文件-Diff | 去掉文件-Diff |",
+					"| 代码区 | CodeMirror 只读 | 保持 |"
+				]
+			},
+			"package.json": {
+				language: "json",
+				diff: [
+					["hunk", "@@ -2,4 +2,5 @@"],
+					["ctx", " {\"name\": \"skiff-agent\","],
+					["remove", "-\t\"version\": \"0.0.3\","],
+					["add", "+\t\"version\": \"0.0.4\","],
+					["add", "+\t\"private\": true,"],
+					["ctx", "\t\"scripts\": {"]
+				],
+				lines: [
+					"{",
+					"	\"name\": \"skiff-agent\",",
+					"	\"version\": \"0.0.4\",",
+					"	\"private\": true,",
+					"	\"scripts\": {",
+					"		\"dev\": \"vite\",",
+					"		\"build\": \"tsc && vite build\",",
+					"		\"test\": \"node --test tests/*.test.ts\"",
+					"	}",
+					"}"
+				]
+			},
+			"README.md": {
+				language: "markdown",
+				lines: [
+					"# Skiff",
+					"",
+					"AI 桌面壳：跑 pi / Codex / Claude Code，聊天与文件同屏。",
+					"",
+					"## 截图",
+					"",
+					"文件模块：左侧文件树 + 右侧只读预览。"
+				]
+			}
+		},
+		commits: [
+			{ hash: "1ce89ab2f7a4", subject: "feat: 阅读器工具收起与预览右键菜单", author: "zhangchaoming", when: "12月 7", lane: 0, refs: ["main"], files: [
+				{ path: "src/components/ProjectPreview.tsx", status: "modified" },
+				{ path: "src/components/FileTree.tsx", status: "added" },
+				{ path: "src/App.tsx", status: "modified" }
+			] },
+			{ hash: "3389175c0d11", subject: "chore: 版本升级到 0.0.4", author: "zhangchaoming", when: "12月 6", lane: 0, files: [{ path: "package.json", status: "modified" }] },
+			{ hash: "a1914c9be2f1", subject: "feat: 原生错误改为稳定错误码与参数", author: "zhangchaoming", when: "12月 5", lane: 0, files: [{ path: "src/workbench/fileTypes.ts", status: "modified" }] },
+			{ hash: "f07801c4a9d2", subject: "feat: 全应用文案接入中英文切换", author: "qwen", when: "12月 3", lane: 1, mergeFrom: 0, files: [{ path: "docs/design.md", status: "modified" }] },
+			{ hash: "789851c8b7e3", subject: "feat: Markdown 阅读器与只读代码阅读器", author: "qwen", when: "12月 2", lane: 0, files: [{ path: "src/components/ProjectPreview.tsx", status: "added" }] },
+			{ hash: "24173c5d6a84", subject: "feat: 引入中英文双语基础层", author: "qwen", when: "11月 30", lane: 2, files: [] }
+		],
+		refs: [
+			{ name: "refs/heads/main", label: "main", kind: "local", current: true },
+			{ name: "refs/heads/feat/right-click", label: "feat/right-click", kind: "local" },
+			{ name: "refs/remotes/origin/main", label: "origin/main", kind: "remote" },
+			{ name: "refs/tags/v0.0.4", label: "v0.0.4", kind: "tag" }
+		]
+	},
+	{
+		id: "demo-service",
+		name: "demo-service",
+		root: "D:/workspace/demo-service",
+		description: "Java · 服务端",
+		branch: "feature/greeting",
+		upstream: "origin/feature/greeting",
+		head: "a1b2c3d4e5f6",
+		tree: [
+			{ kind: "dir", name: "src", children: [
+				{ kind: "dir", name: "main", children: [
+					{ kind: "dir", name: "java", children: [
+						{ kind: "dir", name: "demo", children: [
+							{ kind: "file", name: "Greeter.java", git: "modified" },
+							{ kind: "file", name: "UserService.java" },
+							{ kind: "file", name: "Application.java" }
+						] }
+					] },
+					{ kind: "dir", name: "resources", children: [
+						{ kind: "file", name: "application.yml" }
+					] }
+				] },
+				{ kind: "dir", name: "test", children: [
+					{ kind: "dir", name: "java", children: [
+						{ kind: "file", name: "GreeterTest.java", git: "untracked" }
+					] }
+				] }
+			] },
+			{ kind: "file", name: "pom.xml", git: "modified" },
+			{ kind: "file", name: "README.md" }
+		],
+		files: {
+			"src/main/java/demo/Greeter.java": {
+				language: "java",
+				diff: [
+					["hunk", "@@ -11,7 +11,10 @@"],
+					["ctx", "     public String greet(String name) {"],
+					["remove", "-        if (name == null) {"],
+					["add", "+        if (name == null || name.isBlank()) {"],
+					["add", "+            return \"你好，访客\";"],
+					["add", "+        }"],
+					["add", "+"],
+					["ctx", "         return prefix + \", \" + name;"]
+				],
+				lines: [
+					"package demo;",
+					"",
+					"import java.util.List;",
+					"",
+					"/** 只读示例：AI 修改文件，人来阅读与 review。 */",
+					"public class Greeter {",
+					"    private final String prefix;",
+					"",
+					"    public Greeter(String prefix) {",
+					"        this.prefix = prefix;",
+					"    }",
+					"",
+					"    public String greet(String name) {",
+					"        if (name == null || name.isBlank()) {",
+					"            return \"你好，访客\";",
+					"        }",
+					"        return prefix + \", \" + name;",
+					"    }",
+					"",
+					"    public List<String> greetAll(List<String> names) {",
+					"        return names.stream()",
+					"            .map(this::greet)",
+					"            .toList();",
+					"    }",
+					"",
+					"    public static void main(String[] args) {",
+					"        var greeter = new Greeter(\"Hello\");",
+					"        System.out.println(greeter.greet(\"Skiff\"));",
+					"    }",
+					"}"
+				]
+			},
+			"src/main/java/demo/UserService.java": {
+				language: "java",
+				lines: [
+					"package demo;",
+					"",
+					"import java.util.Optional;",
+					"",
+					"public class UserService {",
+					"    private final Greeter greeter;",
+					"",
+					"    public UserService(Greeter greeter) {",
+					"        this.greeter = greeter;",
+					"    }",
+					"",
+					"    public String welcome(Optional<String> name) {",
+					"        return greeter.greet(name.orElse(null));",
+					"    }",
+					"}"
+				]
+			},
+			"src/main/java/demo/Application.java": {
+				language: "java",
+				lines: [
+					"package demo;",
+					"",
+					"public class Application {",
+					"    public static void main(String[] args) {",
+					"        var greeter = new Greeter(\"Hi\");",
+					"        var service = new UserService(greeter);",
+					"        System.out.println(service.welcome(java.util.Optional.of(\"Skiff\")));",
+					"    }",
+					"}"
+				]
+			},
+			"src/test/java/GreeterTest.java": {
+				language: "java",
+				lines: [
+					"package demo;",
+					"",
+					"import org.junit.jupiter.api.Test;",
+					"import static org.junit.jupiter.api.Assertions.assertEquals;",
+					"",
+					"class GreeterTest {",
+					"    @Test",
+					"    void greetsByName() {",
+					"        var greeter = new Greeter(\"Hello\");",
+					"        assertEquals(\"Hello, Skiff\", greeter.greet(\"Skiff\"));",
+					"    }",
+					"}"
+				]
+			},
+			"src/main/resources/application.yml": {
+				language: "yaml",
+				lines: [
+					"server:",
+					"  port: 8080",
+					"",
+					"demo:",
+					"  prefix: Hello",
+					"  greet-on-startup: true"
+				]
+			},
+			"pom.xml": {
+				language: "xml",
+				diff: [
+					["hunk", "@@ -12,6 +12,7 @@"],
+					["ctx", "    <properties>"],
+					["remove", "-        <java.version>17</java.version>"],
+					["add", "+        <java.version>21</java.version>"],
+					["ctx", "    </properties>"]
+				],
+				lines: [
+					"<project xmlns=\"http://maven.apache.org/POM/4.0.0\">",
+					"    <modelVersion>4.0.0</modelVersion>",
+					"    <groupId>demo</groupId>",
+					"    <artifactId>demo-service</artifactId>",
+					"    <version>0.1.0</version>",
+					"    <properties>",
+					"        <java.version>21</java.version>",
+					"    </properties>",
+					"</project>"
+				]
+			},
+			"README.md": {
+				language: "markdown",
+				lines: [
+					"# demo-service",
+					"",
+					"一个 Java 示例服务，用来验证文件模块在 Java 项目里的样子。",
+					"",
+					"```bash",
+					"mvn spring-boot:run",
+					"```"
+				]
+			}
+		},
+		commits: [
+			{ hash: "a1b2c3d4e5f6", subject: "fix: 空名字也返回访客问候", author: "lisi", when: "12月 7", lane: 1, refs: ["feature/greeting"], files: [
+				{ path: "src/main/java/demo/Greeter.java", status: "modified" },
+				{ path: "src/test/java/GreeterTest.java", status: "added" }
+			] },
+			{ hash: "b2c3d4e5f6a1", subject: "Merge branch 'main' into feature/greeting", author: "lisi", when: "12月 5", lane: 1, mergeFrom: 0, files: [{ path: "pom.xml", status: "modified" }] },
+			{ hash: "c3d4e5f6a1b2", subject: "feat: 加入 UserService 与启动入口", author: "wangwu", when: "12月 4", lane: 0, files: [{ path: "src/main/java/demo/UserService.java", status: "added" }] },
+			{ hash: "d4e5f6a1b2c3", subject: "chore: 升级到 Java 21", author: "wangwu", when: "12月 2", lane: 0, refs: ["v1.2.0"], files: [{ path: "pom.xml", status: "modified" }] },
+			{ hash: "e5f6a1b2c3d4", subject: "feat: 初始化 Maven 工程", author: "lisi", when: "11月 28", lane: 0, files: [] }
+		],
+		refs: [
+			{ name: "refs/heads/feature/greeting", label: "feature/greeting", kind: "local", current: true },
+			{ name: "refs/heads/main", label: "main", kind: "local" },
+			{ name: "refs/remotes/origin/feature/greeting", label: "origin/feature/greeting", kind: "remote" },
+			{ name: "refs/remotes/origin/main", label: "origin/main", kind: "remote" },
+			{ name: "refs/tags/v1.2.0", label: "v1.2.0", kind: "tag" }
+		]
+	},{
+		id: "data-pipeline",
+		name: "data-pipeline",
+		root: "D:/workspace/data-pipeline",
+		description: "Python · 数据管道",
+		branch: "main",
+		upstream: "origin/main",
+		head: "9f8e7d6c5b4a",
+		tree: [
+			{ kind: "dir", name: "pipeline", children: [
+				{ kind: "file", name: "extract.py", git: "modified" },
+				{ kind: "file", name: "transform.py" },
+				{ kind: "file", name: "load.py" },
+				{ kind: "file", name: "__init__.py" }
+			] },
+			{ kind: "dir", name: "tests", children: [
+				{ kind: "file", name: "test_extract.py", git: "untracked" }
+			] },
+			{ kind: "file", name: "pyproject.toml", git: "modified" },
+			{ kind: "file", name: "README.md" }
+		],
+		files: {
+			"pipeline/extract.py": {
+				language: "python",
+				diff: [
+					["hunk", "@@ -6,7 +6,11 @@"],
+					["ctx", " def extract(source: Path) -> list[dict]:"],
+					["remove", "-    rows = read_csv(source)"],
+					["add", "+    if not source.exists():"],
+					["add", "+        raise FileNotFoundError(source)"],
+					["add", "+"],
+					["add", "+    rows = read_csv(source)"],
+					["ctx", "     return [normalize(row) for row in rows]"]
+				],
+				lines: [
+					"from pathlib import Path",
+					"",
+					"from .load import read_csv",
+					"",
+					"",
+					"def extract(source: Path) -> list[dict]:",
+					"    if not source.exists():",
+					"        raise FileNotFoundError(source)",
+					"",
+					"    rows = read_csv(source)",
+					"    return [normalize(row) for row in rows]",
+					"",
+					"",
+					"def normalize(row: dict) -> dict:",
+					"    # 去掉空列，数字统一成 float",
+					"    clean = {key: value for key, value in row.items() if value not in (None, \"\")}",
+					"    return {key: float(value) if is_number(value) else value for key, value in clean.items()}",
+					"",
+					"",
+					"def is_number(value: str) -> bool:",
+					"    try:",
+					"        float(value)",
+					"        return True",
+					"    except ValueError:",
+					"        return False"
+				]
+			},
+			"pipeline/transform.py": {
+				language: "python",
+				lines: [
+					"from collections import defaultdict",
+					"",
+					"",
+					"def by_month(rows: list[dict], key: str = \"month\") -> dict[str, list[dict]]:",
+					"    buckets: dict[str, list[dict]] = defaultdict(list)",
+					"    for row in rows:",
+					"        buckets[row[key]].append(row)",
+					"    return dict(sorted(buckets.items()))",
+					"",
+					"",
+					"def totals(rows: list[dict], field: str = \"amount\") -> float:",
+					"    return sum(float(row.get(field, 0)) for row in rows)"
+				]
+			},
+			"pipeline/load.py": {
+				language: "python",
+				lines: [
+					"import csv",
+					"from pathlib import Path",
+					"",
+					"",
+					"def read_csv(path: Path) -> list[dict]:",
+					"    with path.open(newline=\"\", encoding=\"utf-8\") as handle:",
+					"        return list(csv.DictReader(handle))",
+					"",
+					"",
+					"def write_csv(rows: list[dict], target: Path) -> None:",
+					"    with target.open(\"w\", newline=\"\", encoding=\"utf-8\") as handle:",
+					"        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))",
+					"        writer.writeheader()",
+					"        writer.writerows(rows)"
+				]
+			},
+			"pipeline/__init__.py": {
+				language: "python",
+				lines: [
+					"from .extract import extract",
+					"from .transform import by_month, totals",
+					"from .load import read_csv, write_csv",
+					"",
+					"__all__ = [\"extract\", \"by_month\", \"totals\", \"read_csv\", \"write_csv\"]"
+				]
+			},
+			"tests/test_extract.py": {
+				language: "python",
+				lines: [
+					"from pathlib import Path",
+					"",
+					"import pytest",
+					"",
+					"from pipeline.extract import extract",
+					"",
+					"",
+					"def test_missing_source_raises(tmp_path: Path) -> None:",
+					"    with pytest.raises(FileNotFoundError):",
+					"        extract(tmp_path / \"missing.csv\")"
+				]
+			},
+			"pyproject.toml": {
+				language: "config",
+				diff: [
+					["hunk", "@@ -3,5 +3,6 @@"],
+					["ctx", " [project]"],
+					["remove", "-requires-python = \">=3.9\""],
+					["add", "+requires-python = \">=3.11\""],
+					["add", "+dependencies = [\"pandas>=2.2\"]"]
+				],
+				lines: [
+					"[project]",
+					"name = \"data-pipeline\"",
+					"version = \"0.3.0\"",
+					"requires-python = \">=3.11\"",
+					"dependencies = [\"pandas>=2.2\"]",
+					"",
+					"[project.optional-dependencies]",
+					"dev = [\"pytest>=8\"]"
+				]
+			},
+			"README.md": {
+				language: "markdown",
+				lines: [
+					"# data-pipeline",
+					"",
+					"CSV 抽取 → 归一化 → 按月汇总。",
+					"",
+					"```bash",
+					"python -m pipeline.extract data/raw.csv",
+					"```"
+				]
+			}
+		},
+		commits: [
+			{ hash: "9f8e7d6c5b4a", subject: "fix: 源文件缺失时给出明确错误", author: "chenqi", when: "12月 7", lane: 0, refs: ["main"], files: [
+				{ path: "pipeline/extract.py", status: "modified" },
+				{ path: "tests/test_extract.py", status: "added" }
+			] },
+			{ hash: "8e7d6c5b4a9f", subject: "feat: 按月分桶与汇总", author: "chenqi", when: "12月 4", lane: 0, files: [{ path: "pipeline/transform.py", status: "added" }] },
+			{ hash: "7d6c5b4a9f8e", subject: "chore: 升级 Python 3.11 与 pandas 2.2", author: "chenqi", when: "12月 1", lane: 1, files: [{ path: "pyproject.toml", status: "modified" }] },
+			{ hash: "6c5b4a9f8e7d", subject: "feat: 初始化抽取与写入", author: "chenqi", when: "11月 29", lane: 0, refs: ["v0.3.0"], files: [] }
+		],
+		refs: [
+			{ name: "refs/heads/main", label: "main", kind: "local", current: true },
+			{ name: "refs/remotes/origin/main", label: "origin/main", kind: "remote" },
+			{ name: "refs/tags/v0.3.0", label: "v0.3.0", kind: "tag" }
+		]
+	},
+	{
+		id: "notes-vault",
+		name: "notes-vault",
+		root: "D:/workspace/notes-vault",
+		description: "Markdown · 无 Git",
+		branch: null,
+		tree: [
+			{ kind: "dir", name: "notes", children: [
+				{ kind: "file", name: "2026-12-07.md" },
+				{ kind: "file", name: "ideas.md" }
+			] },
+			{ kind: "file", name: "README.md" }
+		],
+		files: {
+			"notes/2026-12-07.md": {
+				language: "markdown",
+				lines: [
+					"# 12 月 7 日",
+					"",
+					"## 今天",
+					"",
+					"- 把文件模块的工具条收进标题栏",
+					"- Diff 改由右键菜单进入",
+					"- 非 Git 项目里 Diff 置灰",
+					"",
+					"## 明天",
+					"",
+					"1. 复查代码阅读器状态栏",
+					"2. 看一眼提交历史的分支抽屉"
+				]
+			},
+			"notes/ideas.md": {
+				language: "markdown",
+				lines: [
+					"# 想法",
+					"",
+					"- 文件树按修改时间排序试试",
+					"- 预览标签支持双击重命名？",
+					"- 右键菜单里加「在资源管理器中显示」"
+				]
+			},
+			"README.md": {
+				language: "markdown",
+				lines: [
+					"# notes-vault",
+					"",
+					"个人笔记目录，没有 Git，用来验证非 Git 项目的文件面板。"
+				]
+			}
+		},
+		commits: [],
+		refs: []
+	}
+];
+</script>
+<script>
+/* ───────────── 小工具：树遍历 / 高亮 ───────────── */
+const BACKSLASH = String.fromCharCode(92);
+const esc = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const span = (name, text) => `<span class="tok-${name}">${esc(text)}</span>`;
+const isDigit = (char) => char >= "0" && char <= "9";
+const isWordStart = (char) => /[A-Za-z_$]/.test(char);
+const isWord = (char) => /[A-Za-z0-9_$]/.test(char);
+
+const KEYWORDS = {
+	typescript: new Set(["import", "from", "export", "function", "const", "let", "var", "return", "if", "else", "for", "while", "new", "class", "extends", "async", "await", "type", "interface", "true", "false", "null", "undefined", "void"]),
+	java: new Set(["package", "import", "public", "private", "protected", "static", "final", "class", "void", "int", "long", "double", "boolean", "new", "return", "if", "else", "for", "while", "switch", "case", "break", "continue", "this", "super", "try", "catch", "throw", "throws", "null", "true", "false", "var", "interface", "extends", "implements"]),
+	python: new Set(["def", "class", "return", "if", "elif", "else", "for", "while", "in", "not", "and", "or", "None", "True", "False", "import", "from", "as", "with", "try", "except", "raise", "lambda", "yield", "global", "pass", "assert", "del", "is"]),
+	json: new Set(["true", "false", "null"]),
+	yaml: new Set(["true", "false", "null"]),
+	config: new Set(["true", "false"]),
+	text: new Set()
+};
+
+// 手工扫描代替正则：加规则就在这里加分支。
+function highlightLine(line, language) {
+	if (language === "markdown") {
+		if (/^#{1,6} /.test(line)) return `<span class="tok-heading">${esc(line)}</span>`;
+		if (line.startsWith("> ")) return `<span class="tok-comment">${esc(line)}</span>`;
+		let out = "";
+		let index = 0;
+		while (index < line.length) {
+			const rest = line.slice(index);
+			if (rest.startsWith("**")) {
+				const close = line.indexOf("**", index + 2);
+				if (close !== -1) { out += `<span class="tok-strong">${esc(line.slice(index, close + 2))}</span>`; index = close + 2; continue; }
+			}
+			if (line[index] === "`") {
+				const close = line.indexOf("`", index + 1);
+				if (close !== -1) { out += span("string", line.slice(index, close + 1)); index = close + 1; continue; }
+			}
+			out += esc(line[index]);
+			index += 1;
+		}
+		return out;
+	}
+
+	if (language === "yaml" || language === "config") {
+		const hash = line.indexOf("#");
+		const body = hash >= 0 ? line.slice(0, hash) : line;
+		const comment = hash >= 0 ? span("comment", line.slice(hash)) : "";
+		const colon = body.indexOf(":");
+		if (colon > 0) return span("attr", body.slice(0, colon)) + esc(body.slice(colon)) + comment;
+		return esc(body) + comment;
+	}
+
+	if (language === "xml") {
+		let out = "";
+		let index = 0;
+		while (index < line.length) {
+			const open = line.indexOf("<", index);
+			if (open === -1) { out += esc(line.slice(index)); break; }
+			out += esc(line.slice(index, open));
+			const close = line.indexOf(">", open);
+			const end = close === -1 ? line.length : close + 1;
+			out += span("keyword", line.slice(open, end));
+			index = end;
+		}
+		return out;
+	}
+
+	const keywords = KEYWORDS[language] ?? new Set();
+	const hashComment = language === "python";
+	let out = "";
+	let index = 0;
+	while (index < line.length) {
+		const char = line[index];
+		const rest = line.slice(index);
+
+		if (hashComment && char === "#") { out += span("comment", rest); break; }
+		if (rest.startsWith("//")) { out += span("comment", rest); break; }
+		if (rest.startsWith("/*")) {
+			const close = rest.indexOf("*/", 2);
+			const text = close === -1 ? rest : rest.slice(0, close + 2);
+			out += span("comment", text);
+			index += text.length;
+			continue;
+		}
+		if (char === '"' || char === "'" || char === "`") {
+			let cursor = index + 1;
+			while (cursor < line.length) {
+				if (line[cursor] === BACKSLASH) { cursor += 2; continue; }
+				if (line[cursor] === char) { cursor += 1; break; }
+				cursor += 1;
+			}
+			out += span("string", line.slice(index, cursor));
+			index = cursor;
+			continue;
+		}
+		if (isWordStart(char)) {
+			let cursor = index + 1;
+			while (cursor < line.length && isWord(line[cursor])) cursor += 1;
+			const word = line.slice(index, cursor);
+			if (keywords.has(word)) out += span("keyword", word);
+			else if (/^[A-Z]/.test(word)) out += span("type", word);
+			else out += esc(word);
+			index = cursor;
+			continue;
+		}
+		if (isDigit(char)) {
+			let cursor = index + 1;
+			while (cursor < line.length && (isDigit(line[cursor]) || line[cursor] === ".")) cursor += 1;
+			out += span("number", line.slice(index, cursor));
+			index = cursor;
+			continue;
+		}
+		out += esc(char);
+		index += 1;
+	}
+	return out;
+}
+
+/* ───────────── 状态与项目 ───────────── */
+const state = {
+	theme: "dark",
+	gitEnabled: true,
+	projectId: "skiff",
+	expanded: {},
+	panel: "files",
+	view: "files",
+	tabsOf: {},
+	activeOf: {},
+	modeOf: {},
+	wrap: false,
+	languageOf: {},
+	line: 1,
+	toolsOpen: false,
+	status: "",
+	commitSelection: {},
+	commitDraft: {},
+	selectedCommitOf: {},
+	branchesOpen: true
+};
+
+const currentProject = () => PROJECTS.find((project) => project.id === state.projectId) ?? PROJECTS[0];
+const hasGit = (project = currentProject()) => Boolean(project.branch) && state.gitEnabled;
+const fileAt = (path, project = currentProject()) => project.files[path] ?? { language: "text", lines: [] };
+
+const ROWS_CACHE = new Map();
+function rowsOf(project) {
+	if (ROWS_CACHE.has(project.id)) return ROWS_CACHE.get(project.id);
+	const rows = [];
+	(function walk(nodes, prefix, depth) {
+		for (const node of nodes) {
+			const path = prefix ? `${prefix}/${node.name}` : node.name;
+			rows.push({ ...node, path, depth });
+			if (node.children) walk(node.children, path, depth + 1);
+		}
+	})(project.tree, "", 0);
+	ROWS_CACHE.set(project.id, rows);
+	return rows;
+}
+function gitKind(project, path) {
+	if (!hasGit(project)) return undefined;
+	return rowsOf(project).find((row) => row.path === path)?.git;
+}
+const directoryPaths = (project) => rowsOf(project).filter((row) => row.kind === "dir").map((row) => row.path);
+const expandedOf = (project) => state.expanded[project.id] ?? (state.expanded[project.id] = new Set([""]));
+const tabsOf = (project) => state.tabsOf[project.id] ?? (state.tabsOf[project.id] = []);
+const activeOf = (project) => state.activeOf[project.id] ?? null;
+const modeOf = (project) => state.modeOf[project.id] ?? "file";
+const commitSelectionOf = (project) => state.commitSelection[project.id] ?? new Set();
+const commitDraftOf = (project) => state.commitDraft[project.id] ?? "";
+const selectedCommitOf = (project) => state.selectedCommitOf[project.id] ?? project.commits[0]?.hash;
+
+/* ───────────── 文件树 ───────────── */
+function renderTree() {
+	const project = currentProject();
+	const expanded = expandedOf(project);
+	const rows = rowsOf(project).map((row) => {
+		const directory = row.kind === "dir";
+		if (row.depth > 0) {
+			const parent = row.path.slice(0, row.path.lastIndexOf("/"));
+			if (!expanded.has(parent)) return "";
+		}
+		const kind = directory ? undefined : gitKind(project, row.path);
+		return `<button class="file-tree-row" type="button" data-path="${row.path}" data-directory="${directory}" ${kind ? `data-git-kind="${kind}"` : ""} style="padding-left:${10 + row.depth * 16}px" title="${row.path}">
+			<span class="file-tree-chevron ${directory && expanded.has(row.path) ? "expanded" : ""}">${directory ? icon("chevron", 13) : ""}</span>
+			${directory ? icon("folder") : fileIcon(fileTypeOf(row.name))}
+			<span>${row.name}</span>
+		</button>`;
+	}).join("");
+	return `<div class="file-tree" role="tree" aria-label="${project.name} 文件树">${rows}</div>`;
+}
+</script>
+<script>
+/* ───────────── 预览区 ───────────── */
+const previewEl = document.getElementById("preview");
+const gitTreeEl = document.getElementById("gitTree");
+const chatEl = document.getElementById("chatPlaceholder");
+
+function labelOf(language) {
+	return { typescript: "TypeScript", javascript: "JavaScript", json: "JSON", markdown: "Markdown", python: "Python", java: "Java", xml: "XML", yaml: "YAML", config: "Config", text: "纯文本" }[language] ?? language;
+}
+
+function renderTabs(project) {
+	return tabsOf(project).map((path) => {
+		const kind = gitKind(project, path);
+		const name = path.split("/").pop();
+		return `<div class="preview-tab ${path === activeOf(project) ? "active" : ""}" data-path="${path}" ${kind ? `data-git-kind="${kind}"` : ""} role="tab" aria-selected="${path === activeOf(project)}">
+			<button class="preview-tab-open" type="button" data-activate="${path}" title="${path}">${fileIcon(fileTypeOf(name), 14)}<span>${name}</span></button>
+			<button class="preview-tab-close" type="button" data-close="${path}" aria-label="关闭 ${name}" title="关闭 ${name}">${icon("close", 14)}</button>
+		</div>`;
+	}).join("");
+}
+
+function renderCode() {
+	const project = currentProject();
+	const file = fileAt(activeOf(project), project);
+	const language = state.languageOf[project.id] || file.language;
+	const lines = file.lines;
+	const gutter = lines.map((_, index) => `<div class="${index + 1 === state.line ? "active" : ""}">${index + 1}</div>`).join("");
+	const code = lines.map((line, index) => `<div class="code-line ${index + 1 === state.line ? "active" : ""}" data-line="${index + 1}">${highlightLine(line, language) || " "}</div>`).join("");
+	return `<div class="code-surface ${state.wrap ? "wrap" : ""}"><div class="code-gutter">${gutter}</div><div class="code-lines">${code}</div></div>`;
+}
+
+function renderDiff() {
+	const project = currentProject();
+	const file = fileAt(activeOf(project), project);
+	if (!file.diff) {
+		return `<div class="file-workspace-empty"><h1>没有未提交的改动</h1><p>这个文件与 HEAD 一致。</p></div>`;
+	}
+	const rows = file.diff.map(([kind, text], index) => `<div class="${kind === "ctx" ? "" : kind}"><span>${index + 1}</span><code>${esc(text) || " "}</code></div>`).join("");
+	return `<div class="diff-view"><div class="diff-preview">${rows}</div></div>`;
+}
+
+function renderStatus() {
+	const project = currentProject();
+	if (!activeOf(project)) return "";
+	if (state.status) return `<span>${state.status}</span><span>${modeOf(project) === "diff" ? "Diff 视图" : `${fileAt(activeOf(project), project).lines.length} 行`}</span>`;
+	if (modeOf(project) === "diff") return `<span>Diff 视图</span><span>${activeOf(project)}</span>`;
+	const file = fileAt(activeOf(project), project);
+	return `<span>行 ${state.line}，列 1</span><span>${file.lines.length} 行${state.wrap ? " · 自动换行" : ""}</span>`;
+}
+
+function renderTools() {
+	const project = currentProject();
+	const file = fileAt(activeOf(project), project);
+	const current = state.languageOf[project.id] || file.language;
+	const languages = [["", `自动 · ${labelOf(current)}`], ["typescript", "TypeScript"], ["java", "Java"], ["python", "Python"], ["json", "JSON"], ["markdown", "Markdown"], ["xml", "XML"], ["yaml", "YAML"], ["config", "Config"], ["text", "纯文本"]];
+	return `<div class="code-reader-tools">
+		<label class="code-reader-language"><span>代码语言</span>
+			<select class="ui-input" id="languageSelect" aria-label="代码语言">
+				${languages.map(([value, text]) => `<option value="${value}" ${value === (state.languageOf[project.id] || "") ? "selected" : ""}>${text}</option>`).join("")}
+			</select>
+		</label>
+		<div class="code-reader-actions">
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="find" title="查找代码（原型未实现）">查找</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="goto" title="跳转到行（原型未实现）">跳行</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="wrap" aria-pressed="${state.wrap}">换行</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="fold" title="折叠全部（原型未实现）">折叠全部</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="copy">${icon("copy", 14)}复制文件内容</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-tool="focus" title="专注阅读（原型未实现）">专注阅读</button>
+		</div>
+	</div>`;
+}
+
+function renderPreview() {
+	const project = currentProject();
+	const path = activeOf(project);
+	chatEl.hidden = true;
+	if (state.view !== "files") { previewEl.hidden = true; gitTreeEl.hidden = true; chatEl.hidden = false; return; }
+	if (state.panel === "git-tree") { previewEl.hidden = true; chatEl.hidden = true; removeEmptyState(); return; }
+	gitTreeEl.hidden = true;
+	if (!path) {
+		previewEl.hidden = true;
+		previewEl.innerHTML = "";
+		renderEmptyState(project);
+		return;
+	}
+	removeEmptyState();
+	previewEl.hidden = false;
+	previewEl.innerHTML = `
+		<header class="preview-header">
+			<button class="ui-button back" data-size="compact" data-variant="ghost" type="button" id="backToChat">${icon("arrow")}<span>返回对话</span></button>
+			<div class="preview-tabs" role="tablist" aria-label="打开的文件">${renderTabs(project)}</div>
+			<div class="document-view-actions">
+				${modeOf(project) === "diff" ? "" : `<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="toolsTrigger" aria-haspopup="dialog" aria-expanded="${state.toolsOpen}" aria-label="代码阅读工具" title="代码阅读工具">${icon("sliders", 14)}</button>`}
+			</div>
+		</header>
+		<div class="preview-body">${modeOf(project) === "diff" ? renderDiff() : renderCode()}</div>
+		<div class="code-reader-status">${renderStatus()}</div>`;
+}
+
+function renderEmptyState(project) {
+	removeEmptyState();
+	const node = document.createElement("div");
+	node.id = "emptyPreview";
+	node.className = "file-workspace-empty";
+	node.innerHTML = `<div class="file-workspace-empty-icon">${icon("file", 24)}</div><h1>打开一个文件</h1><p>从左侧文件树选择文件，预览会显示在这里。</p><span class="file-workspace-project">${icon("folder", 13)}${project.name}</span>`;
+	document.querySelector(".workspace").append(node);
+}
+function removeEmptyState() {
+	document.getElementById("emptyPreview")?.remove();
+}
+
+/* ───────────── 打开 / 关闭文件 ───────────── */
+function openFile(path) {
+	const project = currentProject();
+	const tabs = tabsOf(project);
+	state.view = "files";
+	if (state.panel === "git-tree") state.panel = "files";
+	state.activeOf[project.id] = path;
+	state.modeOf[project.id] = "file";
+	state.line = 1;
+	state.languageOf[project.id] = "";
+	if (!tabs.includes(path)) {
+		tabs.push(path);
+		// 与 Skiff 一致：最多 3 个标签，超出按最早打开淘汰
+		while (tabs.length > 3) tabs.shift();
+	}
+	renderAll();
+}
+
+function closeTab(path) {
+	const project = currentProject();
+	state.tabsOf[project.id] = tabsOf(project).filter((item) => item !== path);
+	if (activeOf(project) === path) state.activeOf[project.id] = state.tabsOf[project.id].at(-1) ?? null;
+	state.modeOf[project.id] = "file";
+	renderAll();
+}
+
+/* ───────────── 右键菜单与工具面板 ───────────── */
+let menuNode, toolsNode;
+
+function openMenu(point) {
+	closeMenu();
+	const project = currentProject();
+	const path = activeOf(project);
+	if (!path) return;
+	menuNode = document.createElement("div");
+	menuNode.className = "sidebar-menu preview-menu";
+	menuNode.setAttribute("role", "menu");
+	menuNode.setAttribute("aria-label", path.split("/").pop());
+	menuNode.innerHTML = `
+		<button type="button" role="menuitem" data-menu="path">${icon("file", 14)}复制文件路径</button>
+		<button type="button" role="menuitem" data-menu="name">${icon("copy", 14)}复制文件名</button>
+		<div class="sidebar-menu-divider"></div>
+		${modeOf(project) === "diff"
+			? `<button type="button" role="menuitem" data-menu="file">${icon("file", 14)}查看文件</button>`
+			: `<button type="button" role="menuitem" data-menu="diff" ${hasGit(project) ? "" : "disabled"} title="${hasGit(project) ? "查看与 HEAD 的差异" : "当前项目未使用 Git，无法查看 Diff"}">${icon("fileChanges", 14)}查看 Diff</button>`}`;
+	document.body.append(menuNode);
+	const box = menuNode.getBoundingClientRect();
+	menuNode.style.left = `${Math.max(4, Math.min(point.x, window.innerWidth - box.width - 4))}px`;
+	menuNode.style.top = `${Math.max(4, Math.min(point.y, window.innerHeight - box.height - 4))}px`;
+	menuNode.querySelector("button:not(:disabled)")?.focus();
+}
+function closeMenu() { menuNode?.remove(); menuNode = undefined; }
+
+function openTools() {
+	closeTools();
+	const trigger = document.getElementById("toolsTrigger");
+	if (!trigger) return;
+	toolsNode = document.createElement("div");
+	toolsNode.className = "ui-popover";
+	toolsNode.setAttribute("role", "dialog");
+	toolsNode.setAttribute("aria-label", "代码阅读工具");
+	toolsNode.innerHTML = renderTools();
+	document.body.append(toolsNode);
+	const box = trigger.getBoundingClientRect();
+	const size = toolsNode.getBoundingClientRect();
+	toolsNode.style.left = `${Math.max(8, box.right - size.width)}px`;
+	toolsNode.style.top = `${box.bottom + 6}px`;
+	toolsNode.querySelector("#languageSelect")?.addEventListener("change", (event) => {
+		state.languageOf[currentProject().id] = event.target.value;
+		renderPreview();
+		openTools();
+	});
+	toolsNode.addEventListener("click", (event) => {
+		const button = event.target.closest("[data-tool]");
+		if (!button) return;
+		const tool = button.dataset.tool;
+		if (tool === "wrap") {
+			state.wrap = !state.wrap;
+			renderPreview();
+			openTools();
+		} else if (tool === "copy") {
+			void copyText(fileAt(activeOf(currentProject())).lines.join("\n"), "已复制文件内容");
+			closeTools();
+		} else {
+			state.status = "原型未实现这个动作";
+			showStatus();
+		}
+	});
+}
+function closeTools() { toolsNode?.remove(); toolsNode = undefined; }
+
+function showStatus() {
+	renderPreview();
+	window.clearTimeout(showStatus.timer);
+	showStatus.timer = window.setTimeout(() => { state.status = ""; renderPreview(); }, 1800);
+}
+
+async function copyText(text, message) {
+	try { await navigator.clipboard.writeText(text); }
+	catch {
+		const field = document.createElement("textarea");
+		field.value = text;
+		document.body.append(field);
+		field.select();
+		document.execCommand("copy");
+		field.remove();
+	}
+	state.status = message;
+	showStatus();
+}
+</script>
+<script>
+/* ───────────── 项目选择 ───────────── */
+let pickerNode;
+function openPicker() {
+	closePicker();
+	const trigger = document.getElementById("projectTrigger");
+	pickerNode = document.createElement("div");
+	pickerNode.className = "ui-popover project-popover";
+	pickerNode.setAttribute("role", "dialog");
+	pickerNode.setAttribute("aria-label", "选择项目");
+	pickerNode.innerHTML = `
+		<div class="project-search">${icon("search")}<input type="text" id="projectSearch" role="combobox" aria-expanded="true" aria-autocomplete="list" placeholder="搜索项目" aria-label="搜索项目" /></div>
+		<div class="project-options" id="projectOptions" role="listbox" aria-label="现有项目"></div>
+		<div class="project-actions">
+			<button type="button" id="newProject" data-inert>${icon("plus")}新建项目</button>
+			<button type="button" id="followProject" data-inert>${icon("target")}回到当前对话的项目</button>
+		</div>`;
+	document.body.append(pickerNode);
+	const box = trigger.getBoundingClientRect();
+	pickerNode.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - 268))}px`;
+	pickerNode.style.top = `${box.bottom + 6}px`;
+	activeProject = Math.max(0, PROJECTS.findIndex((project) => project.id === state.projectId));
+	renderProjectOptions("");
+	const search = pickerNode.querySelector("#projectSearch");
+	search.addEventListener("input", (event) => { activeProject = 0; renderProjectOptions(event.target.value); });
+	pickerNode.addEventListener("mousemove", (event) => {
+		const option = event.target.closest("[data-project]");
+		if (!option) return;
+		const options = [...pickerNode.querySelectorAll("[data-project]")];
+		activeProject = options.indexOf(option);
+		pickerNode.querySelectorAll(".project-option").forEach((node, index) => node.classList.toggle("focused", index === activeProject));
+	});
+	search.addEventListener("keydown", (event) => {
+		const rows = filteredProjects(search.value);
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			activeProject = Math.max(0, Math.min(rows.length - 1, activeProject + (event.key === "ArrowDown" ? 1 : -1)));
+			renderProjectOptions(search.value);
+			pickerNode.querySelector(".project-option.focused")?.scrollIntoView({ block: "nearest" });
+		} else if (event.key === "Enter" && !event.isComposing) {
+			event.preventDefault();
+			if (rows[activeProject]) selectProject(rows[activeProject].id);
+		}
+	});
+	search.focus();
+	trigger.setAttribute("aria-expanded", "true");
+}
+
+let activeProject = 0;
+function filteredProjects(query) {
+	const needle = query.trim().toLocaleLowerCase();
+	return PROJECTS.filter((project) => `${project.name} ${project.description}`.toLocaleLowerCase().includes(needle));
+}
+
+function renderProjectOptions(query) {
+	const list = pickerNode?.querySelector("#projectOptions");
+	if (!list) return;
+	const projects = filteredProjects(query);
+	activeProject = Math.min(activeProject, Math.max(0, projects.length - 1));
+	list.innerHTML = projects.length
+		? projects.map((project, index) => `<button class="project-option ${index === activeProject ? "focused" : ""}" type="button" role="option" data-project="${project.id}" aria-selected="${project.id === state.projectId}" title="${project.root}">
+			${icon("folder", 17)}<span>${project.name}</span>${project.id === state.projectId ? icon("check") : ""}
+		</button>`).join("")
+		: `<p class="project-empty" role="status">没有匹配的项目</p>`;
+}
+
+function closePicker() {
+	pickerNode?.remove();
+	pickerNode = undefined;
+	document.getElementById("projectTrigger")?.setAttribute("aria-expanded", "false");
+}
+
+function selectProject(id) {
+	if (!PROJECTS.some((project) => project.id === id)) return;
+	state.projectId = id;
+	closePicker();
+	closeMenu();
+	closeTools();
+	state.status = "";
+	state.line = 1;
+	state.panel = "files";
+	renderAll();
+}
+
+/* ───────────── 提交面板 ───────────── */
+function commitEntries(project) {
+	return rowsOf(project).filter((row) => row.kind === "file" && row.git).map((row) => ({ path: row.path, kind: row.git }));
+}
+const KIND_LETTER = { modified: "M", added: "A", deleted: "D", renamed: "R", untracked: "U", conflict: "!" };
+const KIND_LABEL = { modified: "修改", added: "新增", untracked: "未跟踪", deleted: "删除", renamed: "重命名", conflict: "冲突" };
+
+function renderCommitPanel() {
+	const project = currentProject();
+	if (!project.branch) {
+		return `<div class="workbench-empty"><p>这个目录没有 Git。</p><p>用左上角项目下拉换一个有 Git 的项目。</p></div>`;
+	}
+	if (!state.gitEnabled) {
+		return `<div class="workbench-empty"><p>Git 已关闭（标题栏右侧的原型开关）。</p><p>打开后可以看到变更列表与提交框。</p></div>`;
+	}
+	const entries = commitEntries(project);
+	const selected = commitSelectionOf(project);
+	const groups = [
+		{ id: "changes", label: "更改", entries: entries.filter((entry) => entry.kind !== "untracked") },
+		{ id: "unversioned", label: "未版本控制", entries: entries.filter((entry) => entry.kind === "untracked") }
+	].filter((group) => group.entries.length);
+
+	const row = (entry) => {
+		const separator = entry.path.lastIndexOf("/");
+		const name = entry.path.slice(separator + 1);
+		const directory = separator >= 0 ? entry.path.slice(0, separator) : ".";
+		return `<div class="git-change-row" ${selected.has(entry.path) ? "data-selected" : ""}>
+			<input type="checkbox" data-check="${entry.path}" aria-label="选择 ${entry.path}" ${selected.has(entry.path) ? "checked" : ""} />
+			<button class="git-file" type="button" data-diff="${entry.path}" data-kind="${entry.kind}" title="${entry.path}">
+				<span class="git-kind ${entry.kind}">${KIND_LETTER[entry.kind]}</span>
+				<span title="${name}">${name}</span>
+				<small title="${directory}">${directory}</small>
+			</button>
+		</div>`;
+	};
+
+	const groupsHtml = groups.map((group) => {
+		const all = group.entries.every((entry) => selected.has(entry.path));
+		const some = !all && group.entries.some((entry) => selected.has(entry.path));
+		return `<details class="git-change-group" open data-group="${group.id}">
+			<summary class="git-group-heading">${icon("chevron", 16)}
+				<input type="checkbox" data-check-group="${group.id}" aria-label="选择全部 ${group.label}" ${all ? "checked" : ""} ${some ? "data-mixed=\"true\"" : ""} />
+				<strong>${group.label}</strong><small>${group.entries.length} 个文件</small>
+			</summary>
+			${group.entries.map(row).join("")}
+		</details>`;
+	}).join("");
+
+	const counts = entries.filter((entry) => selected.has(entry.path)).reduce((total, entry) => {
+		total[entry.kind] = (total[entry.kind] ?? 0) + 1;
+		return total;
+	}, {});
+	const chips = Object.entries(counts).map(([kind, count]) => `<span data-kind="${kind}">${count} ${KIND_LABEL[kind]}</span>`).join("");
+	const draft = commitDraftOf(project);
+	const canCommit = selected.size > 0 && draft.trim().length > 0;
+
+	return `<div class="git-repository" title="${project.root}">${icon("git")}<strong>${project.branch}</strong><code>${project.head.slice(0, 8)}</code></div>
+		${state.status ? `<div class="workbench-banner" role="status">${state.status}</div>` : ""}
+		<div class="git-changes">${groupsHtml || `<div class="workbench-empty">工作区没有改动。</div>`}</div>
+		<div class="git-commit-box">
+			<div class="git-commit-selection">
+				<div class="git-commit-summary"><span class="git-selected-count">${selected.size} 个文件已选</span>
+					<button class="ui-button" data-size="compact" data-variant="ghost" type="button" data-rollback ${selected.size ? "" : "disabled"}>还原所选</button>
+				</div>
+				<div class="git-change-counts">${chips}</div>
+			</div>
+			<textarea class="ui-textarea" id="commitMessage" rows="4" placeholder="提交信息（原型里只做视觉，不写数据）" aria-label="提交信息">${esc(draft)}</textarea>
+			<div class="git-commit-actions">
+				<button class="ui-button" data-size="compact" data-variant="primary" type="button" data-commit ${canCommit ? "" : "disabled"}>提交</button>
+				<button class="ui-button" data-size="compact" type="button" data-commit-push ${canCommit ? "" : "disabled"} title="提交并推送当前分支">提交并推送</button>
+			</div>
+		</div>`;
+}
+
+/* ───────────── 提交历史（Git Tree） ───────────── */
+function graphSvg(commit, lanes) {
+	const x = (lane) => lane * 14 + 10;
+	let paths = `<path class="graph-color-${commit.lane}" d="M${x(commit.lane)} 0 L${x(commit.lane)} 32" />`;
+	if (commit.mergeFrom !== undefined) paths += `<path class="graph-color-${commit.mergeFrom}" d="M${x(commit.mergeFrom)} 0 C${x(commit.mergeFrom)} 16, ${x(commit.lane)} 16, ${x(commit.lane)} 16 L${x(commit.lane)} 32" />`;
+	return `<svg class="commit-graph" width="${lanes * 14 + 12}" height="32" aria-hidden="true">${paths}<circle class="graph-color-${commit.lane}" cx="${x(commit.lane)}" cy="16" r="4" /></svg>`;
+}
+
+function renderBranches(project) {
+	const refs = project.refs ?? [];
+	const group = (kind, label) => {
+		const items = refs.filter((ref) => ref.kind === kind);
+		if (!items.length) return "";
+		return `<details class="git-ref-group" open><summary>${icon("chevron", 12)}<span>${label}</span><small>${items.length}</small></summary>
+			${items.map((ref) => `<button class="git-ref-row" type="button" data-ref="${ref.name}" aria-pressed="${Boolean(ref.current)}" title="${ref.name}">${icon(ref.kind === "tag" ? "flag" : "git")}<span>${ref.label}</span>${ref.current ? "<small>当前</small>" : ""}</button>`).join("")}
+		</details>`;
+	};
+	return `<aside class="git-branches" aria-label="分支树">
+		<div class="git-tree-search">${icon("search", 14)}<input type="text" placeholder="分支或标签" aria-label="搜索分支或标签" id="branchSearch" /></div>
+		<div class="git-ref-list" id="branchList">
+			<button class="git-ref-row" type="button" aria-pressed="true" data-ref="">${icon("git")}<span>全部分支</span></button>
+			<button class="git-ref-row" type="button" data-ref="HEAD">${icon("target")}<span>HEAD 当前提交</span></button>
+			${group("local", "本地分支")}${group("remote", "远程分支")}${group("tag", "标签")}
+		</div>
+		<div class="git-tree-scope">整个仓库<span>${project.root}</span></div>
+	</aside>`;
+}
+
+function renderGitTree() {
+	const project = currentProject();
+	if (!project.branch) {
+		return `<div class="file-workspace-empty"><h1>这个项目没有 Git</h1><p>用左上角项目下拉换一个有 Git 的项目。</p></div>`;
+	}
+	const commits = project.commits;
+	const selected = commits.find((commit) => commit.hash === selectedCommitOf(project)) ?? commits[0];
+	const lanes = Math.max(1, ...commits.map((commit) => Math.max(commit.lane + 1, (commit.mergeFrom ?? 0) + 1)));
+	const rows = commits.map((commit) => `<button class="commit-log-row" type="button" role="option" aria-selected="${commit.hash === selected?.hash}" data-commit-hash="${commit.hash}" title="${commit.subject} · ${commit.author} · ${commit.when}">
+		<span class="commit-row-main">${graphSvg(commit, lanes)}<span class="commit-subject">${commit.subject}</span></span>
+		<span class="commit-author">${commit.author}</span>
+		<time>${commit.when}</time>
+	</button>`).join("");
+
+	const detailFiles = (selected?.files ?? []).map((file) => `<button class="commit-file" type="button" title="${file.path}">
+		${icon("file", 14)}<span>${file.path.split("/").pop()}</span><small class="file-status-${file.status[0].toUpperCase()}">${file.status[0].toUpperCase()}</small>
+	</button>`).join("");
+
+	const metadata = selected ? `<section class="commit-metadata">
+		<h2>${selected.subject}</h2>
+		<div class="commit-hash">${selected.hash.slice(0, 12)}</div>
+		<p>${selected.author}<br /><span>${selected.author}@example.com</span><br /><time>${selected.when}</time></p>
+		${(selected.refs ?? []).length ? `<div class="commit-ref-badges">${selected.refs.map((ref) => `<span>${icon("git", 12)}${ref}</span>`).join("")}</div>` : ""}
+		<p class="commit-parent-note">父提交 ${selected.hash.slice(0, 7)}~1 · 与空目录比较</p>
+	</section>` : "";
+
+	return `<header class="git-history-header">
+		<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="gitTreeBack">${icon("message")}<span>返回对话</span></button>
+		<span></span>
+		<strong>${project.name}</strong><small>提交历史</small>
+		<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="toggleBranches" aria-pressed="${state.branchesOpen}">${icon("git")}<span>分支</span></button>
+	</header>
+	<div class="git-history-body">
+		<div class="git-history-columns">
+			<section class="commit-log" aria-label="提交">
+				<div class="git-log-toolbar">
+					<div class="git-tree-search">${icon("search", 14)}<input type="text" placeholder="搜索已加载的提交、作者或哈希" aria-label="搜索提交" id="commitSearch" /></div>
+					<span title="${project.branch}">${project.branch}</span>
+				</div>
+				<div class="commit-log-scroll"><div class="commit-log-list" role="listbox" aria-label="提交列表">${rows}</div></div>
+				<footer class="git-log-footer">显示 ${commits.length} 个提交</footer>
+			</section>
+			<aside class="commit-details" aria-label="提交详情">
+				<div class="workbench-toolbar"><strong>提交详情</strong><span></span></div>
+				<div class="commit-details-content"><div class="commit-details-scroll">
+					${metadata}
+					${selected ? `<div class="commit-section-label">变更文件<span>${(selected.files ?? []).length}</span></div>${detailFiles || `<p class="workbench-empty">这个提交在项目内没有改动。</p>`}` : ""}
+				</div></div>
+			</aside>
+		</div>
+	</div>`;
+}
+</script>
+<script>
+/* ───────────── 渲染入口 ───────────── */
+const panelBody = document.getElementById("panelBody");
+
+function renderPanelActions() {
+	const actions = document.getElementById("panelActions");
+	if (state.panel === "files") {
+		actions.innerHTML = `
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="expandAll" aria-label="全部展开" title="全部展开">${icon("expandAll")}</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="collapseAll" aria-label="全部折叠" title="全部折叠">${icon("collapseAll")}</button>
+			<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="refreshTree" aria-label="刷新文件树" title="刷新文件树">${icon("refresh")}</button>`;
+		return;
+	}
+	if (state.panel === "git") {
+		actions.innerHTML = `<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="refreshGit" aria-label="刷新 Git 状态" title="刷新 Git 状态">${icon("refresh")}</button>`;
+		return;
+	}
+	actions.innerHTML = `
+		<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="updateProject" aria-label="更新项目" title="更新项目（原型未实现）">${icon("upload")}</button>
+		<button class="ui-button" data-size="compact" data-variant="ghost" type="button" id="toggleBranchesPanel" aria-pressed="${state.branchesOpen}" aria-label="分支" title="分支">${icon("git")}</button>`;
+}
+
+function renderPanel() {
+	const project = currentProject();
+	document.getElementById("projectName").textContent = project.name;
+	document.getElementById("projectTrigger").title = project.root;
+	document.querySelectorAll(".workbench-tabs > button").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.panel === state.panel)));
+	if (state.panel === "files") panelBody.innerHTML = renderTree();
+	else if (state.panel === "git") panelBody.innerHTML = renderCommitPanel();
+	else panelBody.innerHTML = state.branchesOpen ? renderBranches(project) : `<div class="workbench-empty"><p>分支列表已收起。</p><p>点面板右上角的 Git 图标再展开。</p></div>`;
+	renderPanelActions();
+}
+
+function renderGitTreeView() {
+	gitTreeEl.hidden = state.panel !== "git-tree" || state.view !== "files";
+	if (!gitTreeEl.hidden) gitTreeEl.innerHTML = renderGitTree();
+}
+
+function renderAll() {
+	document.querySelectorAll(".activity-button[data-view]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === state.view)));
+	renderPanel();
+	renderPreview();
+	renderGitTreeView();
+}
+
+/* ───────────── 事件 ───────────── */
+function updateCommitButtons() {
+	const project = currentProject();
+	const canCommit = commitSelectionOf(project).size > 0 && commitDraftOf(project).trim().length > 0;
+	panelBody.querySelectorAll("[data-commit], [data-commit-push]").forEach((button) => { button.disabled = !canCommit; });
+}
+
+function bind() {
+	document.getElementById("projectTrigger").addEventListener("click", () => { pickerNode ? closePicker() : openPicker(); });
+
+	document.addEventListener("pointerdown", (event) => {
+		if (menuNode && !menuNode.contains(event.target)) closeMenu();
+		if (toolsNode && !toolsNode.contains(event.target) && !event.target.closest("#toolsTrigger")) { state.toolsOpen = false; closeTools(); renderPreview(); }
+		if (pickerNode && !pickerNode.contains(event.target) && !event.target.closest("#projectTrigger")) closePicker();
+	});
+
+	document.addEventListener("click", (event) => {
+		const option = event.target.closest("[data-project]");
+		if (option) { selectProject(option.dataset.project); return; }
+		if (event.target.closest("[data-inert]")) {
+			state.status = "原型未实现这个动作";
+			closePicker();
+			showStatus();
+			return;
+		}
+		const item = event.target.closest("[data-menu]");
+		if (!item) return;
+		const project = currentProject();
+		const path = activeOf(project);
+		const action = item.dataset.menu;
+		if (action === "path") void copyText(`${project.root}/${path}`, "已复制文件路径");
+		if (action === "name") void copyText(path.split("/").pop(), "已复制文件名");
+		if (action === "diff") { state.modeOf[project.id] = "diff"; renderPreview(); }
+		if (action === "file") { state.modeOf[project.id] = "file"; renderPreview(); }
+		closeMenu();
+	});
+
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape") return;
+		if (menuNode) { closeMenu(); return; }
+		if (pickerNode) { closePicker(); return; }
+		if (toolsNode) { state.toolsOpen = false; closeTools(); renderPreview(); }
+	});
+
+	// 左面板：文件树 / 分支 / 提交
+	panelBody.addEventListener("click", (event) => {
+		const row = event.target.closest(".file-tree-row");
+		if (row) {
+			const project = currentProject();
+			const expanded = expandedOf(project);
+			if (row.dataset.directory === "true") {
+				expanded.has(row.dataset.path) ? expanded.delete(row.dataset.path) : expanded.add(row.dataset.path);
+				renderPanel();
+			} else openFile(row.dataset.path);
+			return;
+		}
+		const branch = event.target.closest(".git-ref-row");
+		if (branch) {
+			state.status = branch.dataset.ref ? `已切到 ${branch.dataset.ref}（原型）` : "显示全部分支";
+			renderPanel();
+			return;
+		}
+		const diff = event.target.closest("[data-diff]");
+		if (diff) {
+			openFile(diff.dataset.diff);
+			state.modeOf[currentProject().id] = "diff";
+			renderPreview();
+			return;
+		}
+		if (event.target.closest("[data-commit]")) {
+			const project = currentProject();
+			const count = commitSelectionOf(project).size;
+			state.status = `已提交 ${count} 个文件（原型不写数据）`;
+			state.commitDraft[project.id] = "";
+			state.commitSelection[project.id] = new Set();
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("[data-commit-push]")) {
+			const project = currentProject();
+			state.status = `已提交并推送到 ${project.upstream}（原型）`;
+			state.commitDraft[project.id] = "";
+			state.commitSelection[project.id] = new Set();
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("[data-rollback]")) {
+			state.commitSelection[currentProject().id] = new Set();
+			state.status = "已还原所选（原型）";
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("#expandAll")) {
+			const project = currentProject();
+			state.expanded[project.id] = new Set(directoryPaths(project));
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("#collapseAll")) {
+			state.expanded[currentProject().id] = new Set();
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("#refreshTree")) { state.status = "已刷新文件树"; renderPanel(); return; }
+		if (event.target.closest("#refreshGit")) { state.status = "已刷新 Git 状态"; renderPanel(); return; }
+		if (event.target.closest("#updateProject")) {
+			state.status = "已更新项目（原型未实现）";
+			renderPanel();
+			return;
+		}
+		if (event.target.closest("#toggleBranchesPanel")) {
+			state.branchesOpen = !state.branchesOpen;
+			renderPanel();
+		}
+	});
+
+	panelBody.addEventListener("change", (event) => {
+		const project = currentProject();
+		const selection = new Set(commitSelectionOf(project));
+		const single = event.target.dataset.check;
+		const group = event.target.dataset.checkGroup;
+		if (single) {
+			event.target.checked ? selection.add(single) : selection.delete(single);
+			state.commitSelection[project.id] = selection;
+			renderPanel();
+			return;
+		}
+		if (group) {
+			const entries = commitEntries(project).filter((entry) => (group === "unversioned" ? entry.kind === "untracked" : entry.kind !== "untracked"));
+			for (const entry of entries) event.target.checked ? selection.add(entry.path) : selection.delete(entry.path);
+			state.commitSelection[project.id] = selection;
+			renderPanel();
+		}
+	});
+
+	panelBody.addEventListener("input", (event) => {
+		if (event.target.id !== "commitMessage") return;
+		state.commitDraft[currentProject().id] = event.target.value;
+		updateCommitButtons();
+	});
+
+	// 预览区
+	previewEl.addEventListener("click", (event) => {
+		const project = currentProject();
+		const tab = event.target.closest("[data-activate]");
+		if (tab) { state.activeOf[project.id] = tab.dataset.activate; state.modeOf[project.id] = "file"; renderPreview(); return; }
+		const close = event.target.closest("[data-close]");
+		if (close) { closeTab(close.dataset.close); return; }
+		const line = event.target.closest("[data-line]");
+		if (line) { state.line = Number(line.dataset.line); renderPreview(); return; }
+		if (event.target.closest("#backToChat")) { state.view = "chat"; renderAll(); return; }
+		if (event.target.closest("#toolsTrigger")) {
+			state.toolsOpen = !state.toolsOpen;
+			state.toolsOpen ? openTools() : closeTools();
+			renderPreview();
+		}
+	});
+	previewEl.addEventListener("contextmenu", (event) => {
+		if (!activeOf(currentProject())) return;
+		event.preventDefault();
+		openMenu({ x: event.clientX, y: event.clientY });
+	});
+
+	// 提交历史
+	gitTreeEl.addEventListener("click", (event) => {
+		const row = event.target.closest("[data-commit-hash]");
+		if (row) { state.selectedCommitOf[currentProject().id] = row.dataset.commitHash; renderGitTreeView(); return; }
+		if (event.target.closest("#toggleBranches")) { state.branchesOpen = !state.branchesOpen; renderPanel(); renderGitTreeView(); return; }
+		if (event.target.closest("#gitTreeBack")) { state.view = "chat"; renderAll(); }
+	});
+	gitTreeEl.addEventListener("input", (event) => {
+		if (event.target.id !== "commitSearch") return;
+		const needle = event.target.value.trim().toLocaleLowerCase();
+		gitTreeEl.querySelectorAll("[data-commit-hash]").forEach((row) => {
+			row.hidden = needle.length > 0 && !row.textContent.toLocaleLowerCase().includes(needle);
+		});
+	});
+
+	// 面板标签与工具条
+	document.querySelector(".workbench-tabs").addEventListener("click", (event) => {
+		const tab = event.target.closest("[data-panel]");
+		if (!tab) return;
+		state.panel = tab.dataset.panel;
+		if (state.panel === "git-tree") state.view = "files";
+		renderAll();
+	});
+	document.querySelectorAll(".activity-button[data-view]").forEach((button) => {
+		button.addEventListener("click", () => { state.view = button.dataset.view; renderAll(); });
+	});
+
+	document.getElementById("themeToggle").addEventListener("click", () => {
+		state.theme = state.theme === "dark" ? "light" : "dark";
+		document.documentElement.dataset.theme = state.theme;
+		document.getElementById("themeLabel").textContent = state.theme === "dark" ? "浅色" : "深色";
+	});
+	document.getElementById("gitToggle").addEventListener("click", () => {
+		state.gitEnabled = !state.gitEnabled;
+		document.getElementById("gitLabel").textContent = state.gitEnabled ? "Git：有" : "Git：无";
+		renderAll();
+	});
+
+	const notes = document.getElementById("notes");
+	const notesTab = document.getElementById("notesTab");
+	document.getElementById("collapseNotes").addEventListener("click", () => { notes.hidden = true; notesTab.hidden = false; });
+	notesTab.addEventListener("click", () => { notes.hidden = false; notesTab.hidden = true; });
+}
+
+/* ───────────── 启动 ───────────── */
+const INITIAL_EXPANDED = {
+	skiff: ["src", "src/components"],
+	"demo-service": ["src", "src/main", "src/main/java", "src/main/java/demo"],
+	"data-pipeline": ["pipeline"],
+	"notes-vault": ["notes"]
+};
+state.expanded = Object.fromEntries(PROJECTS.map((project) => [project.id, new Set(INITIAL_EXPANDED[project.id] ?? [])]));
+bind();
+openFile("src/components/ProjectPreview.tsx");
+</script>
+</body>
+</html>
