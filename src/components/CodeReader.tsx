@@ -1,5 +1,6 @@
 import { useTranslation } from "../i18n/react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
 import { bracketMatching, codeFolding, foldAll, foldedRanges, foldEffect, foldGutter, foldKeymap, forceParsing, syntaxHighlighting, unfoldAll } from "@codemirror/language";
@@ -9,16 +10,19 @@ import { codeFingerprint, codeLanguageForPath, codeLanguages } from "../workbenc
 import type { CodeReaderMemory } from "../workbench/codeReaderState";
 import { codeAccessibility, codeHighlight, codePhrases, codeTheme, readOnlyCode, refreshCodePanelLabels } from "../workbench/codeReaderExtensions";
 import { currentLanguage } from "../i18n/core";
-import { Button, Select } from "./ui";
+import { Button, Popover, Select } from "./ui";
 import { CopyButton } from "./CopyButton";
+import { Icon } from "./Icon";
 import "./code-reader.css";
 
-export const CodeReader = memo(function CodeReader({ content, path, memory, focused, onFocusReading }: {
-	content: string; path: string; memory: CodeReaderMemory; focused: boolean; onFocusReading: () => void;
+export const CodeReader = memo(function CodeReader({ content, path, memory, focused, onFocusReading, toolsSlot }: {
+	content: string; path: string; memory: CodeReaderMemory; focused: boolean; onFocusReading: () => void; toolsSlot: HTMLElement | null;
 }) {
 	const { t, i18n } = useTranslation("readers");
 	const parent = useRef<HTMLDivElement>(null);
 	const viewRef = useRef<EditorView>();
+	const toolsButton = useRef<HTMLButtonElement>(null);
+	const [toolsOpen, setToolsOpen] = useState(false);
 	const languageSlot = useMemo(() => new Compartment(), []);
 	const wrapSlot = useMemo(() => new Compartment(), []);
 	const themeSlot = useMemo(() => new Compartment(), []);
@@ -144,20 +148,25 @@ export const CodeReader = memo(function CodeReader({ content, path, memory, focu
 		if (hasFolds) unfoldAll(view);
 		else { forceParsing(view, view.state.doc.length, 50); foldAll(view); }
 	};
+	const runTool = (action: () => void) => { setToolsOpen(false); action(); };
 	return <div className="code-reader" data-language={selected.id} data-language-status={languageStatus}>
-		<div className="code-reader-toolbar" role="toolbar" aria-label={t("codeTools")}>
-			<Select aria-label={t("codeLanguage")} value={languageOverride} onChange={(event) => { memory.language = event.target.value; setLanguageOverride(event.target.value); }}>
-				<option value="">{t("auto", { language: detectedLabel })}</option>
-				{codeLanguages.map((item) => <option key={item.id} value={item.id}>{item.id === "text" ? t("plainText") : item.label}</option>)}
-			</Select>
-			<span className="code-reader-readonly">{t("readonly")}</span>
-			<Button size="compact" variant="ghost" onClick={() => viewRef.current && openSearchPanel(viewRef.current)} title={t("findCode")}>{t("find")}</Button>
-			<Button size="compact" variant="ghost" onClick={() => viewRef.current && gotoLine(viewRef.current)} title={t("goToLine")}>{t("jump")}</Button>
-			<Button size="compact" variant="ghost" aria-pressed={wrap} onClick={toggleWrap}>{t("wrap")}</Button>
-			<Button size="compact" variant="ghost" disabled={languageStatus !== "ready" || selected.id === "text"} onClick={toggleFolds}>{hasFolds ? t("unfoldAll") : t("foldAll")}</Button>
-			<CopyButton text={content} label={t("copyFile")} />
-			<Button size="compact" variant="ghost" aria-pressed={focused} onClick={onFocusReading}>{focused ? t("exitFocus") : t("focus")}</Button>
-		</div>
+		{toolsSlot && createPortal(<>
+			<Button ref={toolsButton} size="compact" variant="ghost" aria-label={t("codeTools")} title={t("codeTools")} aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={() => setToolsOpen((open) => !open)}><Icon name="sliders" size={14} /></Button>
+			{toolsOpen && <Popover anchor={toolsButton} onClose={() => setToolsOpen(false)} className="code-reader-tools" style={{ width: 248 }} aria-label={t("codeTools")}>
+				<label className="code-reader-language"><span>{t("codeLanguage")}</span><Select aria-label={t("codeLanguage")} value={languageOverride} onChange={(event) => { memory.language = event.target.value; setLanguageOverride(event.target.value); }}>
+					<option value="">{t("auto", { language: detectedLabel })}</option>
+					{codeLanguages.map((item) => <option key={item.id} value={item.id}>{item.id === "text" ? t("plainText") : item.label}</option>)}
+				</Select></label>
+				<div className="code-reader-actions">
+					<Button size="compact" variant="ghost" title={t("findCode")} onClick={() => runTool(() => viewRef.current && openSearchPanel(viewRef.current))}>{t("find")}</Button>
+					<Button size="compact" variant="ghost" title={t("goToLine")} onClick={() => runTool(() => viewRef.current && gotoLine(viewRef.current))}>{t("jump")}</Button>
+					<Button size="compact" variant="ghost" title={t("wrapCode")} aria-pressed={wrap} onClick={toggleWrap}>{t("wrap")}</Button>
+					<Button size="compact" variant="ghost" disabled={languageStatus !== "ready" || selected.id === "text"} onClick={toggleFolds}>{hasFolds ? t("unfoldAll") : t("foldAll")}</Button>
+					<CopyButton text={content} label={t("copyFile")} />
+					<Button size="compact" variant="ghost" aria-pressed={focused} onClick={() => runTool(onFocusReading)}>{focused ? t("exitFocus") : t("focus")}</Button>
+				</div>
+			</Popover>}
+		</>, toolsSlot)}
 		{languageStatus === "error" && <div className="code-reader-notice" role="status">{t("highlightFailed")}<Button size="compact" variant="ghost" onClick={() => setRetry((value) => value + 1)}>{t("retryHighlight")}</Button></div>}
 		<div className="code-reader-editor source-preview" ref={parent} />
 		<div className="code-reader-status"><span>{t("position", position)}</span><span>{t("lines", { count: lineCount })}{languageStatus === "loading" ? t("highlightLoading") : ""}</span></div>

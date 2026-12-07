@@ -22,8 +22,9 @@ try {
 		await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
 		await page.locator('.file-tree-row[title="Greeter.java"]').click();
 		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
-		await page.getByRole("toolbar", { name: "代码阅读工具" }).getByRole("button", { name: "折叠全部", exact: true }).click();
-		await page.getByRole("toolbar", { name: "代码阅读工具" }).getByRole("button", { name: "查找", exact: true }).click();
+		await page.getByRole("button", { name: "代码阅读工具", exact: true }).click();
+		await page.getByRole("dialog", { name: "代码阅读工具", exact: true }).getByRole("button", { name: "折叠全部", exact: true }).click();
+		await page.getByRole("dialog", { name: "代码阅读工具", exact: true }).getByRole("button", { name: "查找", exact: true }).click();
 		await page.getByRole("textbox", { name: "查找代码", exact: true }).fill("greet");
 		await page.getByRole("textbox", { name: "查找代码", exact: true }).press("Enter");
 		await page.evaluate(() => { window.savedEditor = document.querySelector(".cm-editor"); window.savedSearch = document.querySelector('.cm-search input[name="search"]'); });
@@ -31,7 +32,7 @@ try {
 		const reads = await page.evaluate(() => window.codeFixture.reads.length);
 		await page.screenshot({ path: `${output}/code-reader-zh-${theme}.png`, animations: "disabled" });
 		await language("en");
-		await page.getByRole("toolbar", { name: "Code reading tools" }).waitFor();
+		await page.getByRole("button", { name: "Code reading tools", exact: true }).waitFor();
 		assert.equal(await page.getByRole("textbox", { name: "Find", exact: true }).inputValue(), "greet");
 		assert.equal(await page.evaluate(() => document.querySelector(".cm-editor") === window.savedEditor && document.querySelector('.cm-search input[name="search"]') === window.savedSearch), true);
 		assert.deepEqual(await state(), before);
@@ -39,7 +40,8 @@ try {
 		await page.getByRole("textbox", { name: "Source code", exact: true }).waitFor();
 		await page.screenshot({ path: `${output}/code-reader-en-${theme}.png`, animations: "disabled" });
 		await page.getByRole("textbox", { name: "Find", exact: true }).press("Escape");
-		await page.getByRole("toolbar", { name: "Code reading tools" }).getByRole("button", { name: "Go to line", exact: true }).click();
+		await page.getByRole("button", { name: "Code reading tools", exact: true }).click();
+		await page.getByRole("dialog", { name: "Code reading tools", exact: true }).getByRole("button", { name: "Go to line", exact: true }).click();
 		await page.getByRole("textbox", { name: /^Go to line/ }).fill("20");
 		await language("zh-CN");
 		assert.equal(await page.getByRole("textbox", { name: /^跳转到行/ }).inputValue(), "20");

@@ -27,6 +27,9 @@ try {
 		await page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name: "文件", exact: true }).click();
 		await page.getByRole("button", { name: "刷新文件树", exact: true }).click();
 		for (const name of names) await page.locator(`.file-tree-row[title="${name}"]`).click();
+		for (const [name, type] of [["README.md", "markdown"], ["style-audit.json", "json"], [names[2], "typescript"]]) {
+			assert.equal(await tab(name).locator(".file-type-icon").getAttribute("data-file-type"), type);
+		}
 		await page.locator(".source-preview").waitFor();
 		await tab(names[1]).locator(".preview-tab-open").click();
 		await page.mouse.move(1100, 750);
@@ -39,7 +42,8 @@ try {
 		await tab(names[0]).hover();
 		assert.equal(await tab(names[0]).locator(".preview-tab-close").evaluate((element) => getComputedStyle(element).opacity), "1");
 		await page.screenshot({ path: `dist/preview-tabs/${theme}.png`, animations: "disabled" });
-		await page.getByRole("group", { name: "预览模式" }).getByRole("button", { name: "Diff", exact: true }).click();
+		await page.locator(".preview-header").click({ button: "right" });
+		await page.getByRole("menuitem", { name: "查看 Diff", exact: true }).click();
 		await page.locator(".diff-preview").waitFor();
 		assert.equal(await tab(names[1]).locator(".preview-tab-open").innerText(), names[1]);
 		await page.screenshot({ path: `dist/preview-tabs/${theme}-diff.png`, animations: "disabled" });

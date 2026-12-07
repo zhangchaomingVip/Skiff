@@ -68,9 +68,9 @@ try {
 			const file = page.getByRole("button", { name: `打开文件：${path}`, exact: true });
 			if (keyboard) { await file.focus(); await page.keyboard.press("Enter"); }
 			else await file.click();
-			await page.locator(".source-preview").waitFor();
+			await page.locator(".project-preview .source-preview, .project-preview .document-scroll").first().waitFor();
 			assert.equal(await page.locator(".preview-tab.active .preview-tab-open > span").textContent(), name);
-			assert.equal(await page.locator(".preview-mode").getByRole("button", { name: "文件", exact: true }).getAttribute("aria-pressed"), "true");
+			assert.equal(await page.locator(".diff-preview").count(), 0, "Files open in view mode");
 			const read = await page.evaluate(() => window.skiffPreview.commands.filter((item) => item.command === "read_project_file").at(-1).args);
 			assert.equal(read.root, "D:\\workspace\\Skiff");
 			assert.equal(read.path, path);

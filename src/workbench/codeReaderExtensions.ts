@@ -17,9 +17,13 @@ export const codeHighlight = HighlightStyle.define([
 	{ tag: [tags.string, tags.special(tags.string), tags.regexp], class: "code-token-string" },
 	{ tag: [tags.number, tags.bool, tags.null], class: "code-token-number" },
 	{ tag: [tags.comment, tags.docComment], class: "code-token-comment" },
-	{ tag: [tags.typeName, tags.className, tags.function(tags.variableName), tags.definition(tags.variableName)], class: "code-token-definition" },
+	{ tag: [tags.typeName, tags.className], class: "code-token-type" },
+	{ tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.definition(tags.variableName)], class: "code-token-function" },
+	{ tag: tags.constant(tags.variableName), class: "code-token-constant" },
+	{ tag: tags.operator, class: "code-token-operator" },
 	{ tag: [tags.propertyName, tags.attributeName], color: "var(--syn-attr)" },
-	{ tag: [tags.meta, tags.annotation, tags.processingInstruction], color: "var(--syn-meta)" },
+	{ tag: tags.annotation, class: "code-token-annotation" },
+	{ tag: [tags.meta, tags.processingInstruction], color: "var(--syn-meta)" },
 	{ tag: [tags.tagName, tags.standard(tags.variableName)], color: "var(--syn-builtin)" },
 	{ tag: tags.heading, color: "var(--syn-title)", fontWeight: "600" },
 	{ tag: tags.link, color: "var(--accent)", textDecoration: "underline" },
@@ -30,7 +34,11 @@ export const codeHighlight = HighlightStyle.define([
 // CodeMirror inserts unlayered styles. Its theme API applies the same Skiff tokens
 // without relying on layered CSS to override the editor's default rules.
 export const codeTheme = EditorView.theme({
-	".code-token-definition": { color: "var(--syn-title)" },
+	".code-token-function": { color: "var(--syn-title)" },
+	".code-token-type": { color: "var(--syn-builtin)" },
+	".code-token-constant": { color: "var(--syn-attr)" },
+	".code-token-operator": { color: "var(--syn-keyword)" },
+	".code-token-annotation": { color: "var(--syn-number)" },
 	".code-token-comment": { color: "var(--syn-comment)", fontStyle: "italic" },
 	".code-token-number": { color: "var(--syn-number)" },
 	".code-token-string": { color: "var(--syn-string)" },

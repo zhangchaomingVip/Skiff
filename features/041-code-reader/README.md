@@ -4,15 +4,17 @@
 
 ## 行为
 
-用按需加载的 CodeMirror 6 替换文件预览中的整页 `<pre>` 高亮，Markdown 阅读视图和现有 Git Diff 保留。Markdown 的「源码」模式也使用同一个只读组件。
+用按需加载的 CodeMirror 6 替换普通代码文件预览中的整页 `<pre>` 高亮，Markdown 阅读视图和现有 Git Diff 保留。当前版本不再提供 Markdown 源码模式；Markdown 原文可通过阅读工具栏复制。
 
-- Java、Python、JS/JSX、TS/TSX、JSON、HTML、CSS、Markdown、Rust、Go、C/C++、C#、SQL、YAML、TOML、Shell、PowerShell 自动识别扩展名。未知文件按纯文本显示，工具栏可手动指定语言。
+- Java、Python、JS/JSX、TS/TSX、JSON、HTML、CSS、Markdown、Rust、Go、C/C++、C#、SQL、YAML、TOML、Shell、PowerShell 自动识别扩展名。未知文件按纯文本显示，「代码阅读工具」面板可手动指定语言。
+- 查找、跳行、换行、全部折叠/展开、复制和专注阅读放在预览标题栏的「代码阅读工具」面板里，不再占用代码上方一行；代码区从标签行下方直接开始。
 - 行号、当前行、括号匹配、代码折叠、全部折叠/展开、可选软换行。软换行只影响显示，不增加源文件行号。
 - Ctrl/Cmd+F 查找，支持大小写、正则、全词和上/下一项；只读搜索面板不提供替换。Ctrl/Cmd+G 跳行，也支持 CodeMirror 自带的相对行号与列位置。
 - 允许选择、复制文件内容；文件内容使用原始读取字符串交给剪贴板，不序列化编辑器文档。Windows 系统剪贴板可能规范化 LF 为 CRLF。
-- 明暗主题和字体字号随 Skiff 设置变化。专注阅读复用已有侧栏开关，源码与 Markdown 阅读之间可以持续专注，进入 Diff 或返回对话则恢复原侧栏状态。
+- 预览区屏蔽浏览器原生右键菜单，改为「复制文件路径」「复制文件名」和「查看 Diff」/「查看文件」；项目未使用 Git 时 Diff 项置灰。预览标题栏不再提供 Diff 开关。
+- 明暗主题和字体字号随 Skiff 设置变化。专注阅读复用已有侧栏开关，代码阅读中可持续专注，进入 Diff 或返回对话则恢复原侧栏状态。
 - 滚动、选中位置、折叠范围、换行、语言偏好和搜索关键词按文件/查看模式在运行期保存。恢复使用 CodeMirror 的逻辑滚动快照；有软换行的虚拟文档可能改变滚动条像素值，但恢复同一代码行和行内偏移。
-- 刷新看到 AI 或外部工具的修改。内容指纹变化时丢弃旧折叠范围，并按原顶部行号尽量恢复。读取失败重试不覆盖原状态。
+- 重新打开文件可看到 AI 或外部工具的修改。内容指纹变化时丢弃旧折叠范围，并按原顶部行号尽量恢复。读取失败重试不覆盖原状态。
 - 编辑器卸载时销毁实例与监听；异步语法加载校验实例归属，迟到结果不更新已关闭或切换的视图。仅保存小型 UI 状态，不把 EditorView、完整文档和语法树留在位置缓存里。
 
 只读由 `EditorState.readOnly`、不可编辑 DOM 和拒绝内容变更的事务过滤共同保证；同时阻止内容区域的输入、粘贴、剪切与拖放。不提供编辑保存、补全、诊断、格式化、执行、LSP 或新的原生写文件命令。
@@ -37,11 +39,11 @@
 
 ## 验证
 
-- `npm test`：528 项通过。新增语言映射、全部语法加载、只读事务、内容指纹回归。
+- `npm test`：546 项通过。新增语言映射、文件类型映射、全部语法加载、只读事务、内容指纹回归。
 - `npm run build -- --manifest`、`npm run check:ui`：通过。
 - 样式和对比度审计：通过；新 CSS 纳入审计，动态编辑器主题使用既有语义 token。
-- `node tests/code-reader.browser.mjs`：明暗主题通过。实际键盘输入/删除/粘贴/剪切、beforeinput、拖放均不改文档；复制、Java/Python 高亮、查找、跳行、折叠与恢复、手动语言、换行、Diff/对话返回、刷新和重试、外部内容变化、空文件、CRLF、四万行文件、600px 窗口、200% CSS 缩放、动态主题切换均覆盖。四万行文件挂载的代码行少于 300 行。
-- `node tests/markdown-reader.browser.mjs`：明暗主题通过，保留 Markdown 的阅读、链接、目录、查找与位置恢复；更新专注模式在源码阅读中的预期。
+- `node tests/code-reader.browser.mjs`：明暗主题通过。实际键盘输入/删除/粘贴/剪切、beforeinput、拖放均不改文档；复制、Java/Python 高亮、查找、跳行、折叠与恢复、手动语言、换行、Diff/对话返回、重新打开和重试、外部内容变化、空文件、CRLF、四万行文件、600px 窗口、200% CSS 缩放、动态主题切换均覆盖。四万行文件挂载的代码行少于 300 行。
+- `node tests/markdown-reader.browser.mjs`：明暗主题通过，保留 Markdown 的阅读、复制原文、链接、目录、查找与位置恢复；不再提供 Markdown 源码模式。
 - `node tests/preview-tabs.browser.mjs`：明暗主题标签页回归通过。
 
 预览：`/tests/preview.html?fixture=sidebar&theme=light&document=code`（或 `theme=dark`），打开「文件」后选择 Greeter.java / greeter.py。测试使用 1421 端口的 mock bridge，不访问真实模型、不修改桌面存储。

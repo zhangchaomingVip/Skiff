@@ -9,6 +9,7 @@ import { readFile } from "../workbench/projectWorkbench";
 import { findDocumentText, type DocumentSearch } from "../workbench/documentSearch";
 import { usePreviewScroll, type PreviewScroll } from "../workbench/usePreviewScroll";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
+import { CopyButton } from "./CopyButton";
 import { ImagePreview } from "./ImagePreview";
 import { Button, Input } from "./ui";
 import "./markdown-reader.css";
@@ -169,6 +170,7 @@ export function MarkdownReader({ text, root, path, state, anchor, onAnchorHandle
 		<div className="document-toolbar" role="toolbar" aria-label={t("documentTools")}>
 			<Button ref={outlineButton} size="compact" variant="ghost" aria-expanded={outline} onClick={() => { setOutline(!outline); state.outline = !outline; }}>{t("outline")}{headings.length > 0 && <span className="document-heading-count">{headings.length}</span>}</Button>
 			<Button ref={findButton} size="compact" variant="ghost" onClick={openFind} title={t("findDocument")}>{t("find")}</Button>
+			<CopyButton text={text} label={t("copyMarkdown")} />
 			<Button size="compact" variant="ghost" aria-pressed={focused} onClick={onFocusReading}>{focused ? t("exitFocus") : t("focus")}</Button>
 		</div>
 		{finding && <div className="document-find" role="search" aria-label={t("documentSearch")} onKeyDown={(event) => {

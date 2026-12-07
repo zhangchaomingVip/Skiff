@@ -7,6 +7,7 @@ import type { Project } from "../chat/workspace";
 import { commitFiles, listDirectory, rollbackFiles, selectedChangeCounts, type DirectoryEntry, type DirectoryPage, type FileWorkbenchTab, type GitEntry, type PreviewMode } from "../workbench/projectWorkbench";
 import { projectGitCache, useProjectGitStatus } from "../workbench/useProjectGitStatus";
 import { Icon } from "./Icon";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { Button, Dialog, IconButton, TextArea } from "./ui";
 import { WorkbenchProjectPicker } from "./WorkbenchProjectPicker";
 import { WorkbenchHeaderActions, WorkbenchHeaderActionsContext } from "./WorkbenchHeaderActions";
@@ -25,7 +26,7 @@ function TreeRow({ project, entry, gitKind, depth, expanded, page, loading, erro
 	return <>
 		<button className="file-tree-row" data-git-kind={gitKind} aria-description={gitKind ? fileGitLabels[gitKind] : undefined} style={{ paddingLeft: `${10 + depth * 16}px` }} title={entry.path} onContextMenu={(event) => openFileMenu(event, entry.path)} onClick={() => directory ? onToggle(entry.path) : entry.kind === "file" && onOpen(project, entry.path, "file")}>
 			<span className={`file-tree-chevron ${expanded ? "expanded" : ""}`}>{directory && <Icon name="chevron" />}</span>
-			<Icon name={directory ? "folder" : entry.kind === "link" ? "share" : "file"} />
+			{directory ? <Icon name="folder" /> : entry.kind === "link" ? <Icon name="share" /> : <FileTypeIcon path={entry.name} />}
 			<span>{entry.name}</span>
 		</button>
 		{directory && expanded && <div role="group">

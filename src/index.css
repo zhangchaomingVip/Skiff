@@ -92,6 +92,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .file-tree-row { width: 100%; height: 28px; display: flex; align-items: center; gap: var(--space-1-5); padding-right: var(--space-2); border: 0; background: transparent; color: var(--secondary); font-size: var(--font-size-sm); text-align: left; }
 .file-tree-row:hover, .file-tree-row:focus-visible { background: var(--hover); color: var(--text); }
 .file-tree-row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tree-row > svg, .file-type-icon { flex: none; }
 .file-tree-chevron { width: 14px; height: 16px; flex: 0 0 14px; display: grid; place-items: center; transition: transform var(--transition-fast); }
 .file-tree-chevron svg { width: 13px; height: 13px; }
 .file-tree-chevron.expanded { transform: rotate(90deg); }
@@ -147,6 +148,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .preview-header { height: 42px; flex: 0 0 42px; display: flex; align-items: stretch; gap: var(--space-2); padding: 0 var(--space-2); border-bottom: 1px solid var(--border); background: var(--panel-2); }
 .preview-header > .ui-button, .preview-header > .ui-icon-button { align-self: center; }
 .preview-header > .ui-button svg { transform: rotate(-90deg); }
+/* Reader tool trigger is portalled into the header by the reader itself. */
+.preview-reader-tools { display: contents; }
+.preview-reader-tools > .ui-button, .preview-reader-tools > .ui-icon-button { align-self: center; }
 .preview-tabs { min-width: 0; flex: 1; display: flex; align-items: center; gap: var(--space-1); overflow-x: auto; padding: var(--space-1) var(--space-0-5); scrollbar-width: thin; }
 .preview-tab { min-width: 0; max-width: 280px; height: 30px; flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-0-5); padding-right: var(--space-1); border: 1px solid transparent; border-radius: var(--radius-lg); color: var(--preview-tab-color, var(--secondary)); }
 .preview-tab:hover { background: var(--hover); }
@@ -157,12 +161,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .preview-tab-open { min-width: 0; height: 100%; flex: 0 1 auto; display: flex; align-items: center; gap: var(--space-1-5); border: 0; border-radius: inherit; background: transparent; padding: 0 var(--space-1) 0 var(--space-2); font-size: var(--font-size-sm); }
 .preview-tab-open > svg { flex-shrink: 0; }
 .preview-tab-open > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preview-subheader { min-height: 52px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
-.preview-subheader > div:first-child { min-width: 0; display: flex; flex-direction: column; }
-.preview-subheader span { overflow: hidden; color: var(--muted); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
-.preview-mode { display: flex; border: 1px solid var(--border); border-radius: var(--radius-base); overflow: hidden; }
-.preview-mode button { min-width: 54px; height: 26px; border: 0; background: transparent; color: var(--muted); font-size: var(--font-size-xs); }
-.preview-mode button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
+.preview-menu { min-width: 172px; }
 .preview-content { min-height: 0; flex: 1; overflow: auto; position: relative; }
 .preview-state { height: 100%; min-height: 220px; display: grid; place-items: center; align-content: center; gap: var(--space-2); padding: var(--space-8); color: var(--muted); text-align: center; }
 .preview-state p { margin: 0; color: var(--text); }
@@ -845,6 +844,7 @@ body.scrollbar-frozen .messages:hover::-webkit-scrollbar-thumb:hover { backgroun
 .sidebar-menu { position: fixed; z-index: 40; min-width: 152px; padding: var(--space-1); display: flex; flex-direction: column; gap: 1px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
 .sidebar-menu button { display: flex; align-items: center; gap: var(--space-2); width: 100%; border: 0; border-radius: var(--radius-sm); background: transparent; padding: 7px var(--space-3); text-align: left; font-size: var(--font-size-sm); color: var(--text); }
 .sidebar-menu button:hover:not(:disabled) { background: var(--hover); }
+.sidebar-menu button:disabled { color: var(--muted); cursor: default; }
 .sidebar-menu button.danger { color: var(--danger); }
 .sidebar-menu-divider { height: 1px; margin: 2px var(--space-1); background: var(--border); }
 .rename-input { min-width: 0; width: 100%; border: 1px solid var(--accent); border-radius: var(--radius-xs); color: var(--text); background: var(--bg); padding: 5px; font-size: var(--font-size-base); }

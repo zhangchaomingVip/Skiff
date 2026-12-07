@@ -17,9 +17,22 @@ try {
 			await page.locator(`.file-tree-row[title="${path}"]`).click();
 			await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		};
+		const reopen = async (path) => {
+			await page.getByRole("button", { name: `关闭 ${path.split("/").pop()}`, exact: true }).click();
+			await page.locator('.code-reader[data-language-status="ready"]').waitFor();
+			await page.locator(`.file-tree-row[title="${path}"]`).click();
+		};
 		const editor = page.getByRole("textbox", { name: "源码内容", exact: true });
-		const toolbar = page.getByRole("toolbar", { name: "代码阅读工具" });
-		const mode = (name) => page.getByRole("group", { name: "预览模式" }).getByRole("button", { name, exact: true });
+		const panel = page.getByRole("dialog", { name: "代码阅读工具", exact: true });
+		const toolsButton = page.getByRole("button", { name: "代码阅读工具", exact: true });
+		const toolButton = (name) => panel.getByRole("button", { name, exact: true });
+		const openTools = async () => { if (!await panel.isVisible()) await toolsButton.click(); };
+		const closeTools = async () => { if (await panel.isVisible()) await page.keyboard.press("Escape"); };
+		const pick = async (name) => { await openTools(); await toolButton(name).click(); await closeTools(); };
+		const viewMode = async (name) => {
+			await page.locator(".preview-header").click({ button: "right" });
+			await page.getByRole("menuitem", { name, exact: true }).click();
+		};
 		await page.goto(`${origin}/tests/preview.html?fixture=sidebar&theme=${theme}&document=code`);
 		await page.waitForFunction(() => document.querySelector(".sidebar")?.dataset.connected === "true");
 		// The editor is deferred until a source file is opened.
@@ -32,6 +45,8 @@ try {
 		assert.equal(await editor.getAttribute("aria-readonly"), "true");
 		assert.equal((await state()).readOnly, true);
 		assert.equal(await page.locator(".code-token-keyword").first().evaluate((element) => getComputedStyle(element).color !== getComputedStyle(element.closest(".cm-editor")).color), true);
+		assert.equal(await page.locator(".preview-subheader").count(), 0);
+		assert.equal(await page.locator('.file-tree-row[title="Greeter.java"] .file-type-icon').getAttribute("data-file-type"), "java");
 		const original = (await state()).text;
 		await editor.focus();
 		await page.keyboard.press("Control+a");
@@ -48,23 +63,27 @@ try {
 			element.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
 		});
 		assert.equal((await state()).text, original, "Typing, deletion, paste, cut, beforeinput and drop cannot change the document");
-		await toolbar.getByRole("button", { name: "复制文件内容", exact: true }).click();
-		await toolbar.getByText("已复制").waitFor();
+		await openTools();
+		await toolButton("复制文件内容").click();
+		await panel.getByText("已复制").waitFor();
+		await closeTools();
 		assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n"), original);
 		await editor.focus();
 		await page.keyboard.press("Control+Home");
-		await toolbar.getByRole("button", { name: "折叠全部", exact: true }).click();
+		await pick("折叠全部");
 		assert.ok((await state()).folds > 0);
 		await open("greeter.py");
 		assert.equal(await page.locator(".code-reader").getAttribute("data-language"), "python");
 		await page.locator(".code-token-keyword").first().waitFor();
+		await page.locator(".code-token-function").first().waitFor();
+		assert.equal(await page.locator('.file-tree-row[title="greeter.py"] .file-type-icon').getAttribute("data-file-type"), "python");
 		await page.screenshot({ path: `dist/code-reader/${theme}-python.png`, animations: "disabled" });
 		await page.locator(".preview-tab-open").filter({ hasText: "Greeter.java" }).click();
 		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		assert.ok((await state()).folds > 0, "Fold state survives switching tabs");
-		await toolbar.getByRole("button", { name: "展开全部", exact: true }).click();
+		await pick("展开全部");
 		await page.screenshot({ path: `dist/code-reader/${theme}-java.png`, animations: "disabled" });
-		await toolbar.getByRole("button", { name: "查找", exact: true }).click();
+		await pick("查找");
 		const find = page.getByRole("textbox", { name: "查找代码", exact: true });
 		await find.fill("greet");
 		await find.dispatchEvent("keyup", { key: "t" });
@@ -73,7 +92,7 @@ try {
 		assert.equal(await page.locator('.cm-search input[name="replace"], .cm-search button[name="replace"]').count(), 0, "Read-only search has no replacement controls");
 		await find.press("Escape");
 		await page.locator(".cm-search").waitFor({ state: "hidden" });
-		await toolbar.getByRole("button", { name: "跳行", exact: true }).click();
+		await pick("跳行");
 		await page.getByRole("textbox", { name: /^跳转到行/ }).fill("20");
 		await page.getByRole("textbox", { name: /^跳转到行/ }).press("Enter");
 		await page.waitForFunction(async () => (await (await import("/tests/code-reader.fixture.mjs")).inspectCodeReader()).line === 20);
@@ -85,15 +104,17 @@ try {
 		await page.keyboard.press("Escape");
 		await open("notes.unknown");
 		assert.equal(await page.locator(".code-reader").getAttribute("data-language"), "text");
+		await openTools();
 		await page.getByRole("combobox", { name: "代码语言" }).selectOption("java");
+		await closeTools();
 		await page.locator('.code-reader[data-language="java"][data-language-status="ready"]').waitFor();
 		await page.locator(".code-token-keyword").first().waitFor();
 		await open("long.py");
-		await toolbar.getByRole("button", { name: "换行", exact: true }).click();
+		await pick("换行");
 		await page.locator(".cm-lineWrapping").waitFor();
 		const lines = (await state()).lines;
 		assert.equal(lines, (await page.evaluate(() => window.codeFixture.files["long.py"].split("\n").length)));
-		await toolbar.getByRole("button", { name: "跳行", exact: true }).click();
+		await pick("跳行");
 		await page.getByRole("textbox", { name: /^跳转到行/ }).fill("2000");
 		await page.getByRole("textbox", { name: /^跳转到行/ }).press("Enter");
 		await page.waitForFunction(async () => (await (await import("/tests/code-reader.fixture.mjs")).inspectCodeReader()).line === 2000);
@@ -101,16 +122,18 @@ try {
 		const { topLine, topOffset } = await state();
 		const top = { topLine, topOffset };
 		assert.ok(await page.locator(".cm-line").count() < 300, "Only visible code lines are mounted");
-		await mode("Diff").click();
+		await viewMode("查看 Diff");
 		await page.locator(".diff-preview").waitFor();
 		assert.equal(await page.locator(".cm-editor").count(), 0);
-		await mode("文件").click();
+		await viewMode("查看文件");
 		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		await page.waitForFunction(async (top) => {
 			const actual = await (await import("/tests/code-reader.fixture.mjs")).inspectCodeReader();
 			return actual.topLine === top.topLine && Math.abs(actual.topOffset - top.topOffset) < 2;
 		}, top);
-		assert.equal(await toolbar.getByRole("button", { name: "换行", exact: true }).getAttribute("aria-pressed"), "true");
+		await openTools();
+		assert.equal(await toolButton("换行").getAttribute("aria-pressed"), "true");
+		await closeTools();
 		await page.getByRole("button", { name: "返回对话", exact: true }).click();
 		await tool("文件").click();
 		await editor.waitFor();
@@ -118,30 +141,36 @@ try {
 			const actual = await (await import("/tests/code-reader.fixture.mjs")).inspectCodeReader();
 			return actual.topLine === top.topLine && Math.abs(actual.topOffset - top.topOffset) < 2;
 		}, top);
-		await page.getByRole("button", { name: "刷新文件预览" }).click();
+		assert.equal(await page.getByRole("button", { name: "刷新文件预览", exact: true }).count(), 0);
+		await reopen("long.py");
 		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		await page.waitForFunction(async (top) => {
 			const actual = await (await import("/tests/code-reader.fixture.mjs")).inspectCodeReader();
 			return actual.topLine === top.topLine && Math.abs(actual.topOffset - top.topOffset) < 2;
 		}, top);
 		await open("Greeter.java");
-		await toolbar.getByRole("button", { name: "折叠全部", exact: true }).click();
+		await pick("折叠全部");
 		await page.evaluate(() => { window.codeFixture.files["Greeter.java"] = "public class Updated {\n    public int count() { return 42; }\n}\n"; window.codeFixture.revision++; });
-		await page.getByRole("button", { name: "刷新文件预览" }).click();
+		await reopen("Greeter.java");
 		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		assert.ok((await state()).text.includes("class Updated"));
 		assert.equal((await state()).folds, 0, "External file changes discard obsolete fold positions");
+		await page.getByRole("button", { name: "关闭 Greeter.java", exact: true }).click();
+		await page.locator('.code-reader[data-language-status="ready"]').waitFor();
 		await page.evaluate(() => { window.codeFixture.failure = true; });
-		await page.getByRole("button", { name: "刷新文件预览" }).click();
+		await page.locator('.file-tree-row[title="Greeter.java"]').click();
+		await page.getByRole("button", { name: "重试", exact: true }).waitFor();
 		await page.getByRole("button", { name: "重试", exact: true }).click();
 		await editor.waitFor();
-		await toolbar.getByRole("button", { name: "专注阅读", exact: true }).click();
+		await pick("专注阅读");
 		assert.equal(await page.locator(".workbench-panel").count(), 0);
-		await toolbar.getByRole("button", { name: "退出专注", exact: true }).click();
+		await pick("退出专注");
 		await page.locator(".workbench-panel").waitFor();
 		await open("crlf.py");
-		await toolbar.getByRole("button", { name: "复制文件内容", exact: true }).click();
-		await toolbar.getByText("已复制").waitFor();
+		await openTools();
+		await toolButton("复制文件内容").click();
+		await panel.getByText("已复制").waitFor();
+		await closeTools();
 		assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.evaluate(() => window.codeFixture.files["crlf.py"]));
 		await open("empty.py");
 		assert.equal((await state()).text, "");
@@ -151,9 +180,14 @@ try {
 		assert.ok(await page.locator(".cm-line").count() < 300);
 		await open("greeter.py");
 		await page.setViewportSize({ width: 600, height: 850 });
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 		const drawer = page.getByRole("dialog", { name: "项目与对话导航" });
-		if (await drawer.isVisible()) await page.keyboard.press("Escape");
-		await toolbar.getByRole("button", { name: "换行", exact: true }).click();
+		await page.waitForFunction(() => document.querySelector("dialog[open]") !== null, undefined, { timeout: 2000 }).catch(() => {});
+		if (await drawer.isVisible()) {
+			await page.keyboard.press("Escape");
+			await drawer.waitFor({ state: "hidden" });
+		}
+		await pick("换行");
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 		await page.screenshot({ path: `dist/code-reader/${theme}-narrow.png`, animations: "disabled" });
 		await page.setViewportSize({ width: 1440, height: 1000 });
@@ -166,6 +200,6 @@ try {
 		assert.deepEqual(await page.evaluate(() => window.codeFixture.writes), []);
 		assert.deepEqual(errors, []);
 		await page.close();
-		console.log(`${theme}: readonly input/copy, Java/Python highlighting, search, goto, folds, virtual scrolling, refresh, Diff, focus, narrow and zoom passed.`);
+		console.log(`${theme}: readonly input/copy, Java/Python highlighting, search, goto, folds, virtual scrolling, reopen, Diff, focus, narrow and zoom passed.`);
 	}
 } finally { await browser.close(); }

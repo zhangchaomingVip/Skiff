@@ -369,25 +369,25 @@ const entries = {
 		"上一文档",
 		"Previous document"
 	],
-	"refreshFilePreview": [
-		"刷新文件预览",
-		"Refresh file preview"
+	"copyFilePath": [
+		"复制文件路径",
+		"Copy file path"
 	],
-	"previewMode": [
-		"预览模式",
-		"Preview mode"
+	"copyFileName": [
+		"复制文件名",
+		"Copy file name"
 	],
-	"read": [
-		"阅读",
-		"Read"
+	"viewDiff": [
+		"查看 Diff",
+		"View diff"
 	],
-	"file": [
-		"文件",
-		"File"
+	"viewFile": [
+		"查看文件",
+		"View file"
 	],
-	"source": [
-		"源码",
-		"Source"
+	"diffNeedsGit": [
+		"当前项目未使用 Git，无法查看 Diff",
+		"This project does not use Git, so diff is unavailable"
 	],
 	"loadingCodeReader": [
 		"正在加载代码阅读器…",
@@ -413,17 +413,13 @@ const entries = {
 		"文件超过预览上限",
 		"File exceeds the preview size limit"
 	],
-	"thisDocumentIsLargeConsiderReadingItsSource": [
-		"这篇文档较长，建议使用源码阅读",
-		"This document is large. Consider reading its source."
+	"thisDocumentIsLargeAndMayTakeAWhileToRender": [
+		"这篇文档较大，渲染可能需要一些时间",
+		"This document is large and may take a while to render."
 	],
 	"renderOnDemandToAvoidDelaysWhenOpeningLarge": [
 		"按需渲染可避免打开大型文档时卡顿",
 		"Render on demand to avoid delays when opening large documents"
-	],
-	"viewSource": [
-		"查看源码",
-		"View source"
 	],
 	"renderAnyway": [
 		"仍然渲染",

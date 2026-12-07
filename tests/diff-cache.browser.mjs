@@ -68,9 +68,11 @@ try {
 		await openDiff("src/App.tsx");
 		await waitDiff("src/App.tsx");
 		assert.equal(await calls(), 2, "Returning from chat and reopening a closed tab retain the cached Diff");
-		await page.getByRole("group", { name: "预览模式" }).getByRole("button", { name: "文件", exact: true }).click();
+		await page.locator(".preview-header").click({ button: "right" });
+		await page.getByRole("menuitem", { name: "查看文件", exact: true }).click();
 		await page.locator(".source-preview").waitFor();
-		await page.getByRole("group", { name: "预览模式" }).getByRole("button", { name: "Diff", exact: true }).click();
+		await page.locator(".preview-header").click({ button: "right" });
+		await page.getByRole("menuitem", { name: "查看 Diff", exact: true }).click();
 		await waitDiff("src/App.tsx");
 		assert.equal(await calls(), 2, "File/Diff switches reuse the Diff cache");
 

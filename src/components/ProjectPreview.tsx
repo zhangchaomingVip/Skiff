@@ -1,9 +1,12 @@
 import { renderMessage } from "../i18n/message";
 import { i18n as uiI18n } from "../i18n/core";
 import { useTranslation } from "../i18n/react";
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { previewId, readFile, type DiffPreview, type FilePreview, type PreviewMode, type PreviewTab } from "../workbench/projectWorkbench";
 import { Icon } from "./Icon";
+import { FileTypeIcon } from "./FileTypeIcon";
+import { CopyButton } from "./CopyButton";
 import { Button, IconButton } from "./ui";
 import { useProjectGitStatus } from "../workbench/useProjectGitStatus";
 import { projectDiffCache } from "../workbench/projectDiffCache";
@@ -35,7 +38,7 @@ function PreviewFileTab({ item, active, onActivate, onClose }: { item: PreviewTa
 	const { status } = useProjectGitStatus({ path: item.root });
 	const kind = status?.entries.find((entry) => entry.path.replaceAll("\\", "/") === item.path.replaceAll("\\", "/"))?.kind;
 	return <div className={`preview-tab ${active ? "active" : ""}`} data-git-kind={kind} role="tab" aria-selected={active} title={`${item.projectName} · ${item.path}`}>
-		<button className="preview-tab-open" onClick={() => onActivate(item.id)}><Icon name="file" /><span>{item.name}</span></button>
+		<button className="preview-tab-open" onClick={() => onActivate(item.id)}><FileTypeIcon path={item.name} /><span>{item.name}</span></button>
 		<IconButton className="preview-tab-close" size="compact" variant="ghost" aria-label={uiI18n.t("interactionMessages:closeFile", { name: item.name })} title={uiI18n.t("interactionMessages:closeFile", { name: item.name })} onClick={() => onClose(item.id)}><Icon name="close" size={14} /></IconButton>
 	</div>;
 }
@@ -53,6 +56,9 @@ export function ProjectPreview({ tabs, activeId, revision, onActivate, onClose, 
 	const codePositions = useRef(new Map<string, CodeReaderMemory>());
 	const transientPosition = useRef<PreviewScroll>({ top: 0, left: 0 });
 	const [history, setHistory] = useState<{ tab: PreviewTab; position: ReaderState }[]>([]);
+	const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+	const [menu, setMenu] = useState<{ x: number; y: number }>();
+	const menuRef = useRef<HTMLDivElement>(null);
 	const [anchor, setAnchor] = useState<{ id: string; fragment: string; serial: number }>();
 	const [largeAllowed, setLargeAllowed] = useState<string>();
 	const positionKey = JSON.stringify([tab?.root, tab?.path, tab?.mode]);
@@ -70,7 +76,7 @@ export function ProjectPreview({ tabs, activeId, revision, onActivate, onClose, 
 		if (!tab) return;
 		setHistory((items) => [...items, { tab, position: { ...position } }].slice(-32));
 		const id = previewId(tab.projectId, path);
-		// Following a document link explicitly requests reading, even if its tab previously showed source.
+		// Following a document link explicitly requests the rendered reading view.
 		positions.current.set(JSON.stringify([tab.root, path, "file"]), { top: 0, left: 0, outline: false, finding: false, query: "" });
 		setAnchor({ id, fragment, serial: Date.now() });
 		onOpen({ ...tab, id, path, name: path.split("/").pop() ?? path, mode: "file" });
@@ -85,10 +91,35 @@ export function ProjectPreview({ tabs, activeId, revision, onActivate, onClose, 
 		onOpen(previous.tab);
 	};
 	useEffect(() => { tabList.current?.querySelector(".preview-tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [activeId]);
+	useLayoutEffect(() => {
+		if (!menu || !menuRef.current) return;
+		const node = menuRef.current;
+		const bounds = node.getBoundingClientRect();
+		node.style.left = `${Math.max(4, Math.min(menu.x, window.innerWidth - bounds.width - 4))}px`;
+		node.style.top = `${Math.max(4, Math.min(menu.y, window.innerHeight - bounds.height - 4))}px`;
+		node.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+	}, [menu]);
+	useEffect(() => {
+		if (!menu) return;
+		const close = () => setMenu(undefined);
+		const pointer = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) close(); };
+		const key = (event: KeyboardEvent) => { if (event.key === "Escape" || event.key === "Tab") close(); };
+		const scroll = (event: Event) => { if (!menuRef.current?.contains(event.target as Node)) close(); };
+		window.addEventListener("pointerdown", pointer);
+		window.addEventListener("keydown", key);
+		window.addEventListener("resize", close);
+		window.addEventListener("scroll", scroll, true);
+		return () => {
+			window.removeEventListener("pointerdown", pointer);
+			window.removeEventListener("keydown", key);
+			window.removeEventListener("resize", close);
+			window.removeEventListener("scroll", scroll, true);
+		};
+	}, [menu]);
 	const key = JSON.stringify([tab?.id, tab?.mode, tab?.root, tab?.path, gitVersion, refresh, revision]);
 	const cached = tab?.mode === "diff" ? projectDiffCache.get(tab.root, tab.path) : undefined;
 	const { result, loading, error } = preview?.key === key ? preview : { result: cached, loading: !!tab && !cached, error: undefined };
-	const refreshPreview = () => {
+	const retryPreview = () => {
 		if (tab?.mode === "diff") projectDiffCache.invalidate(tab.root, tab.path);
 		setRefresh((value) => value + 1);
 	};
@@ -108,25 +139,43 @@ export function ProjectPreview({ tabs, activeId, revision, onActivate, onClose, 
 	const markdown = isMarkdownFile(tab.path);
 	const reading = markdown && tab.mode === "file" && typeof text === "string";
 	const large = reading && text.length > 300_000 && largeAllowed !== key;
-	const sourceReading = !reading && tab.mode !== "diff" && typeof text === "string";
-	return <section className="project-preview" aria-label={uiI18n.t("interactionContent:filePreview")}>
+	const codeReading = !reading && tab.mode !== "diff" && typeof text === "string";
+	const openMenu = (event: MouseEvent<HTMLElement>) => {
+		if (!tab || document.querySelector("dialog[open]")) return;
+		event.preventDefault();
+		setMenu({ x: event.clientX, y: event.clientY });
+	};
+	const copyText = async (value: string) => {
+		setMenu(undefined);
+		try { await navigator.clipboard.writeText(value); } catch { /* Clipboard permission is best-effort. */ }
+	};
+	const absolutePath = `${tab.root.replaceAll("\\", "/").replace(/\/+$/, "")}/${tab.path}`;
+	const viewMode = (mode: PreviewMode) => { setMenu(undefined); onMode(tab.id, mode); };
+	return <section className="project-preview" aria-label={uiI18n.t("interactionContent:filePreview")} onContextMenu={openMenu}>
 		<header className="preview-header">
 			<Button size="compact" variant="ghost" onClick={onBack}><Icon name="arrow" />{uiI18n.t("interactionContent:backToChat")}</Button>
 			<div className="preview-tabs" ref={tabList} role="tablist" aria-label={uiI18n.t("interactionContent:openFiles")}>{tabs.map((item) => <PreviewFileTab key={item.id} item={item} active={item.id === tab.id} onActivate={onActivate} onClose={onClose} />)}</div>
+			<div className="document-view-actions">
+				<div className="preview-reader-tools" ref={setToolsSlot} />
+				{focused && !codeReading && (!reading || large) && <Button size="compact" variant="ghost" onClick={onFocusReading}>{uiI18n.t("interactionContent:exitFocus")}</Button>}
+				{history.length > 0 && <Button size="compact" variant="ghost" onClick={goBack} title={uiI18n.t("interactionMessages:backToFile", { name: history[history.length - 1].tab.name })}>{uiI18n.t("interactionContent:previousDocument")}</Button>}
+			</div>
 		</header>
-		<div className="preview-subheader"><div><strong>{tab.name}</strong><span title={`${tab.projectName} · ${tab.path}`}>{tab.projectName} / {tab.path}</span></div><div className="document-view-actions">
-			{focused && !sourceReading && (!reading || large) && <Button size="compact" variant="ghost" onClick={onFocusReading}>{uiI18n.t("interactionContent:exitFocus")}</Button>}
-			{history.length > 0 && <Button size="compact" variant="ghost" onClick={goBack} title={uiI18n.t("interactionMessages:backToFile", { name: history[history.length - 1].tab.name })}>{uiI18n.t("interactionContent:previousDocument")}</Button>}
-			<Button size="compact" variant="ghost" onClick={refreshPreview} aria-label={uiI18n.t("interactionContent:refreshFilePreview")} title={uiI18n.t("interactionContent:refreshFilePreview")}><Icon name="refresh" size={14} /></Button>
-			<div className="preview-mode" role="group" aria-label={uiI18n.t("interactionContent:previewMode")}><button aria-pressed={tab.mode === "file"} onClick={() => onMode(tab.id, "file")}>{markdown ? uiI18n.t("interactionContent:read") : uiI18n.t("interactionContent:file")}</button>{markdown && <button aria-pressed={tab.mode === "source"} onClick={() => onMode(tab.id, "source")}>{uiI18n.t("interactionContent:source")}</button>}<button aria-pressed={tab.mode === "diff"} onClick={() => onMode(tab.id, "diff")}>Diff</button></div>
-		</div></div>
-		{reading && !large ? <MarkdownReader key={positionKey + key} text={text} root={tab.root} path={tab.path} state={position} anchor={anchor?.id === tab.id ? anchor : undefined} onAnchorHandled={anchorHandled} onOpen={navigate} focused={focused} onFocusReading={onFocusReading} /> : sourceReading ? <Suspense fallback={<div className="preview-state">{uiI18n.t("interactionContent:loadingCodeReader")}</div>}><CodeReader key={positionKey + key} content={text} path={tab.path} memory={codePosition} focused={focused} onFocusReading={onFocusReading} /></Suspense> : <ScrollPreview key={loading ? `${positionKey}-loading` : positionKey} position={typeof text === "string" && !large || image ? position : transientPosition.current}>
+		{menu && createPortal(<div ref={menuRef} className="sidebar-menu preview-menu" role="menu" aria-label={tab.name} style={{ left: menu.x, top: menu.y }} onContextMenu={(event) => event.preventDefault()}>
+			<button type="button" role="menuitem" onClick={() => void copyText(absolutePath)}><Icon name="file" size={14} />{uiI18n.t("interactionContent:copyFilePath")}</button>
+			<button type="button" role="menuitem" onClick={() => void copyText(tab.name)}><Icon name="copy" size={14} />{uiI18n.t("interactionContent:copyFileName")}</button>
+			<div className="sidebar-menu-divider" />
+			{tab.mode === "diff"
+				? <button type="button" role="menuitem" onClick={() => viewMode("file")}><Icon name="file" size={14} />{uiI18n.t("interactionContent:viewFile")}</button>
+				: <button type="button" role="menuitem" disabled={!git.status} title={git.status ? undefined : uiI18n.t("interactionContent:diffNeedsGit")} onClick={() => viewMode("diff")}><Icon name="fileChanges" size={14} />{uiI18n.t("interactionContent:viewDiff")}</button>}
+		</div>, document.body)}
+		{reading && !large ? <MarkdownReader key={positionKey + key} text={text} root={tab.root} path={tab.path} state={position} anchor={anchor?.id === tab.id ? anchor : undefined} onAnchorHandled={anchorHandled} onOpen={navigate} focused={focused} onFocusReading={onFocusReading} /> : codeReading ? <Suspense fallback={<div className="preview-state">{uiI18n.t("interactionContent:loadingCodeReader")}</div>}><CodeReader key={positionKey + key} content={text} path={tab.path} memory={codePosition} focused={focused} onFocusReading={onFocusReading} toolsSlot={toolsSlot} /></Suspense> : <ScrollPreview key={loading ? `${positionKey}-loading` : positionKey} position={typeof text === "string" && !large || image ? position : transientPosition.current}>
 			{loading && <div className="preview-state">{uiI18n.t("interactionContent:loading")}</div>}
-			{error && <div className="preview-state error"><Icon name="alert" size={20} /><p>{uiI18n.t("interactionContent:cannotPreviewThisFile")}</p><span>{renderMessage(error)}</span><Button size="compact" onClick={refreshPreview}>{uiI18n.t("interactionContent:retry")}</Button></div>}
+			{error && <div className="preview-state error"><Icon name="alert" size={20} /><p>{uiI18n.t("interactionContent:cannotPreviewThisFile")}</p><span>{renderMessage(error)}</span><Button size="compact" onClick={retryPreview}>{uiI18n.t("interactionContent:retry")}</Button></div>}
 			{result?.kind === "binary" && <div className="preview-state"><Icon name="file" size={24} /><p>{uiI18n.t("interactionContent:binaryContentCannotBePreviewedAsText")}</p></div>}
 			{result?.kind === "tooLarge" && <div className="preview-state"><Icon name="file" size={24} /><p>{uiI18n.t("interactionContent:fileExceedsThePreviewSizeLimit")}</p><span>{(result.size / 1024 / 1024).toFixed(1)} MB</span></div>}
 			{image && <ImageFilePreview content={image.content} mimeType={image.mimeType} name={tab.name} />}
-			{large && <div className="preview-state"><p>{uiI18n.t("interactionContent:thisDocumentIsLargeConsiderReadingItsSource")}</p><span>{uiI18n.t("interactionContent:renderOnDemandToAvoidDelaysWhenOpeningLarge")}</span><Button size="compact" onClick={() => onMode(tab.id, "source")}>{uiI18n.t("interactionContent:viewSource")}</Button><Button size="compact" variant="ghost" onClick={() => setLargeAllowed(key)}>{uiI18n.t("interactionContent:renderAnyway")}</Button></div>}
+			{large && <div className="preview-state"><p>{uiI18n.t("interactionContent:thisDocumentIsLargeAndMayTakeAWhileToRender")}</p><span>{uiI18n.t("interactionContent:renderOnDemandToAvoidDelaysWhenOpeningLarge")}</span><CopyButton text={text} label={uiI18n.t("readers:copyMarkdown")} /><Button size="compact" variant="ghost" onClick={() => setLargeAllowed(key)}>{uiI18n.t("interactionContent:renderAnyway")}</Button></div>}
 			{tab.mode === "diff" && typeof text === "string" && <><DiffText content={text} />{(result as DiffPreview).truncated && <div className="workbench-limit">{uiI18n.t("interactionContent:diffExceeds2MbOnlyTheFirstPartIs")}</div>}</>}
 		</ScrollPreview>}
 	</section>;

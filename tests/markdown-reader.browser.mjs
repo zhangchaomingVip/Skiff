@@ -8,11 +8,14 @@ await mkdir("dist/markdown-reader", { recursive: true });
 
 try {
 	for (const theme of ["light", "dark"]) {
-		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, permissions: ["clipboard-read", "clipboard-write"] });
 		page.setDefaultTimeout(12000);
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(error.message));
-		const mode = (name) => page.getByRole("group", { name: "预览模式" }).getByRole("button", { name, exact: true });
+		const viewMode = async (name) => {
+			await page.locator(".preview-header").click({ button: "right" });
+			await page.getByRole("menuitem", { name, exact: true }).click();
+		};
 		const tool = (name) => page.getByRole("navigation", { name: "工作区工具" }).getByRole("button", { name, exact: true });
 		const open = (path) => page.locator(`.file-tree-row[title="${path}"]`).click();
 		const reader = page.locator(".document-scroll");
@@ -29,7 +32,9 @@ try {
 		await open("docs");
 		await open("docs/followup.md");
 		await body.locator("h1").waitFor();
-		assert.equal(await mode("阅读").getAttribute("aria-pressed"), "true");
+		assert.equal(await page.locator(".preview-mode").count(), 0, "The preview header has no mode toggle");
+		assert.equal(await page.locator(".diff-preview").count(), 0);
+		assert.equal(await page.locator(".preview-subheader").count(), 0);
 		assert.equal(await body.locator("table").count(), 1);
 		assert.equal(await body.locator('input[type="checkbox"]:checked').count(), 1);
 		assert.equal(await body.locator(".source-lines, .sources-pill, .citation-badge, .code-expand").count(), 0);
@@ -38,6 +43,10 @@ try {
 		await page.waitForFunction(() => document.querySelector(".document-image img")?.naturalWidth > 0);
 		assert.equal(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth), true, "Paragraphs and tables never widen the document scroller");
 		assert.equal(await body.evaluate((element) => getComputedStyle(element).fontSize), "16px");
+		await page.getByRole("button", { name: "复制 Markdown 原文", exact: true }).click();
+		await page.getByRole("button", { name: "复制 Markdown 原文", exact: true }).getByText("已复制").waitFor();
+		assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n"), await page.evaluate(() => window.readerFixture.files["docs/followup.md"]));
+		assert.equal(await page.locator('.file-tree-row[title="docs/followup.md"] .file-type-icon').getAttribute("data-file-type"), "markdown");
 		await page.screenshot({ path: `dist/markdown-reader/${theme}.png`, animations: "disabled" });
 
 		await page.getByRole("button", { name: "目录", exact: false }).filter({ hasNot: page.locator("svg") }).first().click();
@@ -65,12 +74,9 @@ try {
 		await page.waitForFunction(() => !document.querySelector(".document-find"));
 
 		await scrollTo(650);
-		await mode("源码").click();
-		await page.locator(".source-preview").waitFor();
-		assert.ok((await page.locator(".source-preview").innerText()).includes("# 前端联调跟进"));
-		await mode("Diff").click();
+		await viewMode("查看 Diff");
 		await page.locator(".diff-preview").waitFor();
-		await mode("阅读").click();
+		await viewMode("查看文件");
 		await body.locator("h1").waitFor();
 		await page.waitForFunction(() => Math.abs(document.querySelector(".document-scroll").scrollTop - 650) < 3);
 		await open("docs/api.md");
@@ -111,13 +117,16 @@ try {
 		await page.getByRole("dialog", { name: "图片预览" }).waitFor();
 		await page.keyboard.press("Escape");
 		await scrollTo(400);
-		await page.getByRole("button", { name: "刷新文件预览" }).click();
-		await page.waitForFunction(() => Math.abs(document.querySelector(".document-scroll")?.scrollTop - 400) < 3);
+		assert.equal(await page.getByRole("button", { name: "刷新文件预览", exact: true }).count(), 0);
+		await page.getByRole("button", { name: "关闭 followup.md", exact: true }).click();
+		await body.locator("h1").waitFor();
 		await page.evaluate(() => { window.readerFixture.failNext = true; });
-		await page.getByRole("button", { name: "刷新文件预览" }).click();
+		await open("docs/followup.md");
 		await page.getByText("无法预览这个文件", { exact: true }).waitFor();
 		await page.getByRole("button", { name: "重试", exact: true }).click();
 		await page.waitForFunction(() => Math.abs(document.querySelector(".document-scroll")?.scrollTop - 400) < 3);
+		// Reopening changed FIFO order; keep only the source document before the four-document navigation.
+		await page.getByRole("button", { name: "关闭 api.md", exact: true }).click();
 		// Four linked documents exceed the three-tab FIFO cap; back must reopen evicted documents.
 		await body.getByRole("link", { name: "接口约定", exact: true }).click();
 		await body.locator("h1").filter({ hasText: "接口约定" }).waitFor();
@@ -136,15 +145,17 @@ try {
 		await page.getByRole("button", { name: "退出专注", exact: true }).click();
 		await page.locator(".workbench-panel").waitFor();
 		await page.getByRole("button", { name: "专注阅读", exact: true }).click();
-		await mode("源码").click();
-		await page.getByRole("toolbar", { name: "代码阅读工具" }).getByRole("button", { name: "退出专注", exact: true }).click();
+		assert.equal(await page.locator(".workbench-panel").count(), 0);
+		await viewMode("查看 Diff");
+		await page.locator(".diff-preview").waitFor();
 		await page.locator(".workbench-panel").waitFor();
-		await mode("阅读").click();
+		await viewMode("查看文件");
 		await body.locator("h1").waitFor();
 		await scrollTo(0);
 		await page.setViewportSize({ width: 600, height: 850 });
 		const drawer = page.getByRole("dialog", { name: "项目与对话导航" });
-		if (await drawer.isVisible()) await page.keyboard.press("Escape");
+		await page.waitForFunction(() => document.querySelector("dialog[open]") !== null, undefined, { timeout: 2000 }).catch(() => {});
+		if (await drawer.isVisible()) { await page.keyboard.press("Escape"); await drawer.waitFor({ state: "hidden" }); }
 		await reader.waitFor({ state: "visible" });
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 		assert.equal(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth), true);
@@ -155,16 +166,16 @@ try {
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await tool("文件").click();
 		await open("docs/large.md");
-		await page.getByText("这篇文档较长，建议使用源码阅读", { exact: true }).waitFor();
-		await page.getByRole("button", { name: "查看源码", exact: true }).click();
-		await page.locator(".source-preview").waitFor();
+		await page.getByText("这篇文档较大，渲染可能需要一些时间", { exact: true }).waitFor();
+		assert.equal(await page.getByRole("button", { name: "查看源码", exact: true }).count(), 0);
+		await page.getByRole("button", { name: "仍然渲染", exact: true }).click();
+		await body.locator("h1").filter({ hasText: "大型文档" }).waitFor();
 		await open("docs/empty.md");
 		await reader.waitFor();
 		assert.equal(await body.innerText(), "");
 		await open("docs/plain.ts");
 		await page.locator(".source-preview").waitFor();
-		assert.equal(await mode("文件").getAttribute("aria-pressed"), "true");
-		assert.equal(await mode("阅读").count(), 0);
+		assert.equal(await page.locator(".diff-preview").count(), 0, "Plain source files open in view mode");
 		// A slow old file read must not replace the newly selected Markdown document.
 		await page.evaluate(() => {
 			const invoke = window.__TAURI_INTERNALS__.invoke;
@@ -199,6 +210,6 @@ try {
 		await chatCode.locator(".code-block pre.wrap").waitFor();
 		assert.deepEqual(errors, []);
 		await page.close();
-		console.log(`${theme}: Markdown/GFM, safe links and images, headings, search, modes, refresh, scroll restore, focus, narrow layout and large files passed.`);
+		console.log(`${theme}: Markdown/GFM, copy source, safe links and images, headings, search, reading/Diff modes, reopen/retry, scroll restore, focus, narrow layout and large files passed.`);
 	}
 } finally { await browser.close(); }

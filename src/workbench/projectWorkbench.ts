@@ -83,7 +83,7 @@ export function selectedChangeCounts(entries: GitEntry[], selected: string[]) {
 	return counts;
 }
 
-export type PreviewMode = "file" | "source" | "diff";
+export type PreviewMode = "file" | "diff";
 export interface PreviewTab {
 	id: string;
 	projectId: string;
@@ -123,7 +123,7 @@ export function projectRelativePath(root: string, path: string): string | undefi
 export function openPreviewTab(tabs: PreviewTab[], incoming: Omit<PreviewTab, "id">, limit = 3): { tabs: PreviewTab[]; activeId: string } {
 	const id = previewId(incoming.projectId, incoming.path);
 	const existing = tabs.findIndex((tab) => tab.id === id);
-	if (existing >= 0) return { tabs: tabs.map((tab, index) => index === existing ? { ...tab, mode: incoming.mode === "file" && tab.mode === "source" ? "source" : incoming.mode } : tab), activeId: id };
+	if (existing >= 0) return { tabs: tabs.map((tab, index) => index === existing ? { ...tab, mode: incoming.mode } : tab), activeId: id };
 	const next = [...tabs, { ...incoming, id }];
 	return { tabs: next.slice(Math.max(0, next.length - limit)), activeId: id };
 }
